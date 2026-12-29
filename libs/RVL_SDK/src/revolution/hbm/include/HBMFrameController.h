@@ -1,6 +1,6 @@
 #ifndef HOME_BUTTON_MINI_LIB_FRAME_CONTROLLER_H
 #define HOME_BUTTON_MINI_LIB_FRAME_CONTROLLER_H
-#include <revolution/HBM/HBMTypes.h>
+#include <revolution/hbm/HBMTypes.h>
 
 namespace homebutton {
 

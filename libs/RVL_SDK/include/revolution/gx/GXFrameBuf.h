@@ -1,8 +1,8 @@
 #ifndef RVL_SDK_GX_FRAMEBUF_H
 #define RVL_SDK_GX_FRAMEBUF_H
 #include <types.h>
-#include <revolution/GX/GXTypes.h>
-#include <revolution/VI/vitypes.h>
+#include <revolution/gx/GXTypes.h>
+#include <revolution/vi/vitypes.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

@@ -11,6 +11,11 @@ namespace atn {
 // The count and the elements are those of static_vector: Event::Manager::Execute calls the same empty (0x803D6EDC).
 template <typename T, int N>
 class static_deque : public static_container<T, N> {
+protected:
+    // Names of a base class that depends on a template parameter are not found without this
+    using static_container<T, N>::mItems;
+    using static_container<T, N>::m_size;
+
 public:
     // Two classes as in the deque of the Microsoft standard library (Dinkumware): the position is in const_iterator,
     // and the operators of iterator go through a pointer to that base class. The game shows it: the size is read again

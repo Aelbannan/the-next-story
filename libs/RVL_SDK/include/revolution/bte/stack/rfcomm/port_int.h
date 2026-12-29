@@ -25,10 +25,10 @@
 #ifndef PORT_INT_H
 #define PORT_INT_H
 
-#include "revolution/BTE/include/bt_target.h"
-#include "revolution/BTE/gki/common/gki.h"
-#include "revolution/BTE/stack/include/rfcdefs.h"
-#include "revolution/BTE/stack/include/port_api.h"
+#include "revolution/bte/include/bt_target.h"
+#include "revolution/bte/gki/common/gki.h"
+#include "revolution/bte/stack/include/rfcdefs.h"
+#include "revolution/bte/stack/include/port_api.h"
 
 /* Local events passed to the PORT state machine
 */

@@ -14,8 +14,8 @@
 
 #include <harness_catalog.h>
 
-#include "revolution/BTE/stack/rfcomm/rfc_int.h"
-#include "revolution/BTE/include/bt_trace.h"
+#include "revolution/bte/stack/rfcomm/rfc_int.h"
+#include "revolution/bte/include/bt_trace.h"
 
 /* FCS helpers (defined in rfc_utils.c) */
 #define RFCOMM_SABME_FCS(p, cr, dlci)   rfc_calc_fcs(3, (p))

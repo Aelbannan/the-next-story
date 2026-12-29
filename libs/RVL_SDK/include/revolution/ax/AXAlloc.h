@@ -2,7 +2,7 @@
 #define RVL_SDK_AX_ALLOC_H
 #include <types.h>
 
-#include <revolution/AX/AXVPB.h>
+#include <revolution/ax/AXVPB.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

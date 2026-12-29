@@ -9,7 +9,7 @@
 
 #include <string.h>
 
-#include "revolution/BTE/stack/include/bt_types.h"
+#include "revolution/bte/stack/include/bt_types.h"
 
 /* ------------------------------------------------------------------ */
 /*  Return codes / constants (from btm_api.h)                          */

@@ -23,15 +23,15 @@
 
 /* Include platform-specific over-rides */
 #if (defined(NFC_STANDALONE) && (NFC_STANDALONE == TRUE))
-    #include "revolution/BTE/include/gki_target.h"
+    #include "revolution/bte/include/gki_target.h"
 #else
     /* For non-nfc_standalone, include Bluetooth definitions */
-    #include "revolution/BTE/include/bt_target.h"
+    #include "revolution/bte/include/bt_target.h"
 #endif
 
 
 
-#include "revolution/BTE/stack/include/bt_types.h"
+#include "revolution/bte/stack/include/bt_types.h"
 
 /* Error codes */
 #define GKI_SUCCESS         0x00

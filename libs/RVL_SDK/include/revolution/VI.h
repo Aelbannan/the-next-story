@@ -1,13 +1,15 @@
 #ifndef RVL_SDK_PUBLIC_VI_H
 #define RVL_SDK_PUBLIC_VI_H
+#include <types.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#include <revolution/VI/vi.h>
-#include <revolution/VI/vi3in1.h>
-#include <revolution/VI/vihardware.h>
-#include <revolution/VI/vitypes.h>
+#include <revolution/vi/vi.h>
+#include <revolution/vi/vi3in1.h>
+#include <revolution/vi/vihardware.h>
+#include <revolution/vi/vitypes.h>
 
 #ifdef __cplusplus
 }

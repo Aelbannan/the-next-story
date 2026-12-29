@@ -2,7 +2,7 @@
 #define RVL_SDK_OS_THREAD_H
 #include <types.h>
 
-#include <revolution/OS/OSContext.h>
+#include <revolution/os/OSContext.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

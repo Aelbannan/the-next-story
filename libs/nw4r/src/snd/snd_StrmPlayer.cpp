@@ -8,7 +8,7 @@ namespace nw4r {
 namespace snd {
 namespace detail {
 
-u8 StrmPlayer::sLoadBuffer[LOAD_BUFFER_SIZE] __attribute__((aligned(32)));
+ALIGN(32) u8 StrmPlayer::sLoadBuffer[LOAD_BUFFER_SIZE];
 OSMutex StrmPlayer::sLoadBufferMutex;
 bool StrmPlayer::sStaticInitFlag;
 
@@ -924,7 +924,7 @@ void StrmPlayer::UpdatePlayingBlockIndex() {
         if (mStrmInfo.loopFlag) {
             mPlayingDataBlockIndex = mLoopStartBlockIndex;
 
-            if (mLoopCounter < LONG_MAX) {
+            if (mLoopCounter < INT32_MAX) {
                 mLoopCounter++;
             }
 

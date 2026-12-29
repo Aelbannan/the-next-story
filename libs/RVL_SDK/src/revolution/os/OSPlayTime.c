@@ -8,13 +8,13 @@
 #include <revolution/VI.h>
 #include <revolution/ESP.h>
 #include <revolution/NAND.h>
-#include <revolution/OS/OSStateTM.h>
-#include <revolution/OS/OSReset.h>
-#include <revolution/OS/OSInterrupt.h>
-#include <revolution/OS/OSCache.h>
-#include <revolution/OS/OSThread.h>
-#include <revolution/OS/OSAlarm.h>
-#include <revolution/OS/OSError.h>
+#include <revolution/os/OSStateTM.h>
+#include <revolution/os/OSReset.h>
+#include <revolution/os/OSInterrupt.h>
+#include <revolution/os/OSCache.h>
+#include <revolution/os/OSThread.h>
+#include <revolution/os/OSAlarm.h>
+#include <revolution/os/OSError.h>
 
 // Internal struct for the AI DMA fade double-buffer
 typedef struct FadeAIData {

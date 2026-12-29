@@ -6,9 +6,9 @@
 // Last trace string; definition at file end keeps it last in .data.
 #include <string.h>
 
-#include "revolution/BTE/stack/rfcomm/rfc_int.h"
-#include "revolution/BTE/stack/btm/btm_int.h"
-#include "revolution/BTE/include/bt_trace.h"
+#include "revolution/bte/stack/rfcomm/rfc_int.h"
+#include "revolution/bte/stack/btm/btm_int.h"
+#include "revolution/bte/include/bt_trace.h"
 
 /* ------------------------------------------------------------------ */
 /*  Forward declarations                                               */

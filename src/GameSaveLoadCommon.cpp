@@ -135,8 +135,8 @@ void GameSaveLoadCommon::ReadSaveDataList() {
 
     // NAND reads to buffers that are aligned to 32 bytes. The alignment of header shows in the stack frame, that of
     // safeBuffer alone does not change the code.
-    unsigned char header[HEADER_SIZE] ALIGN(32);
-    unsigned char safeBuffer[0x8000] ALIGN(32);
+    ALIGN(32) unsigned char header[HEADER_SIZE];
+    ALIGN(32) unsigned char safeBuffer[0x8000];
     NANDFileInfo info;
     char name[0x100];
     char home[64];

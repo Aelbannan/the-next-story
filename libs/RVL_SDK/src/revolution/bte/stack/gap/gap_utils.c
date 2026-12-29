@@ -5,7 +5,7 @@
 // back-to-front (last retail function first) so the emitted .text order and
 // the .data string-pool order match the retail object.
 
-#include <revolution/BTE/stack/include/btm_api.h>
+#include <revolution/bte/stack/include/btm_api.h>
 #include <string.h>
 
 

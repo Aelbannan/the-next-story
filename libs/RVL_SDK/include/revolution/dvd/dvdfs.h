@@ -2,7 +2,7 @@
 #define RVL_SDK_DVD_FS_H
 #include <types.h>
 
-#include <revolution/DVD/dvd.h>
+#include <revolution/dvd/dvd.h>
 
 #include <revolution/OS.h>
 #ifdef __cplusplus

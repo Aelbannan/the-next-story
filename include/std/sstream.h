@@ -2,6 +2,11 @@
 #ifndef STD_SSTREAM_H
 #define STD_SSTREAM_H
 
+#ifndef __MWERKS__
+// The port uses the native library. Below is the MSL version of the Wii, for reference.
+#include <sstream>
+#else
+
 #include "std/istream.h"
 
 namespace std {
@@ -259,5 +264,7 @@ private:
 };
 
 }  // namespace std
+
+#endif  // __MWERKS__
 
 #endif  // STD_SSTREAM_H

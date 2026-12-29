@@ -1,4 +1,4 @@
-#include "revolution/WUD/WUDInternal.h"
+#include "revolution/wud/WUDInternal.h"
 
 #include <revolution/BTE.h>
 #include <revolution/OS.h>

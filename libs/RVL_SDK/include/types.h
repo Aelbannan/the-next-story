@@ -12,11 +12,11 @@
 #include <stdint.h>
 #endif
 
-#include <compat.h>
-#include <decomp.h>
-#include <lang.h>
-#include <macros.h>
-#include <build_settings.h>
+#include "compat.h"
+#include "decomp.h"
+#include "lang.h"
+#include "macros.h"
+#include "build_settings.h"
 
 typedef unsigned long long u64;
 typedef signed long long s64;

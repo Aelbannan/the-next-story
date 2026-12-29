@@ -1,6 +1,6 @@
 #include "StrapTask.h"
 
-#include <revolution/sc.h>
+#include <revolution/SC.h>
 #include <stdio.h>
 
 #include "GameTextList.h"

@@ -1,64 +1,11 @@
 /**
- * Compatability macros for language parsers such as Clangd and Intellisense
+ * Compatibility macros and portable intrinsics for non-MWCC (PC/macOS/Linux/Android) builds.
  */
 
 #ifndef COMPAT_H
 #define COMPAT_H
 
-/******************************************************************************
- *
- * Detect language parsers
- *
- ******************************************************************************/
-
-// Detect Visual Studio Intellisense
-#if defined(__INTELLISENSE__)
-#define COMPAT_INTELLISENSE
-#endif
-
-// Detect Clangd
-#if defined(__clang__)
-#define COMPAT_CLANGD
-#endif
-
-// Define macro to test for ANY language parser
-#if defined(COMPAT_INTELLISENSE) || defined(COMPAT_CLANGD)
-#define COMPAT_ANY
-#endif
-
-/******************************************************************************
- *
- * Common parser fixes
- *
- ******************************************************************************/
-
-#if defined(COMPAT_ANY)
-
-// Hide assembly keywords
-#define register
-#define asm
-
-// Hide inline assembly
-#define ASM(...)
-#define ASM_VOLATILE(...)
-
-// Hide attributes
-#define __attribute__(...)
-#define __declspec(...)
-
-// Fix decltype
-#define DECLTYPE(x) __decltype(x)
-
-// Hide memory-mapped symbols
-#define DECL_ADDRESS(...)
-
-// Hide flexible arrays
-#define FLEXIBLE_ARRAY(NAME) NAME[0]
-
-// Fix __vec2x32float__
-typedef int __vec2x32float__;
-
-#else
+#if defined(__MWERKS__)
 
 // Keep inline assembly
 #define ASM asm
@@ -73,94 +20,199 @@ typedef int __vec2x32float__;
 // Allow flexible arrays
 #define FLEXIBLE_ARRAY(NAME) NAME[]
 
+#else // Non-MWCC: Clang, GCC, MSVC (PC / macOS / Linux / Android)
+
+#ifdef __cplusplus
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <cstdint>
+#else
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
 #endif
 
-/******************************************************************************
- *
- * Intellisense fixes
- *
- ******************************************************************************/
-
-#if defined(COMPAT_INTELLISENSE)
-
-// Redirect compiler intrinsics
-#define __alloca(...)
-#define __memclr(...)
-
+// C++17 removed the `register` storage class specifier.
+#ifdef __cplusplus
+#define register
 #endif
 
-/******************************************************************************
- *
- * Clangd fixes
- *
- ******************************************************************************/
+#define ASM(...)
+#define ASM_VOLATILE(...)
 
-#if defined(COMPAT_CLANGD)
+#ifdef __cplusplus
+#define DECLTYPE(x) decltype(x)
+#else
+#define DECLTYPE(x) __typeof__(x)
+#endif
 
-// Redirect compiler intrinsics
+#define DECL_ADDRESS(...)
+#define FLEXIBLE_ARRAY(NAME) NAME[]
+
+#if !defined(_MSC_VER)
+#define __declspec(...)
+#endif
+
+// Two floats in one register, see nw4r/math/math_triangular.cpp
+typedef struct __vec2x32float__ {
+    float ps0;
+    float ps1;
+} __vec2x32float__;
+
+// Memory / allocation intrinsics
+#if defined(_MSC_VER)
+#include <malloc.h>
+#include <intrin.h>
+#define __alloca _alloca
+#else
 #define __alloca __builtin_alloca
-#define __memclr(var, size) __builtin_memset((var), 0, size)
-#define offsetof __builtin_offsetof
-
-// Fix variadic argument macros
-// TODO(kiwi) gotta be a less intrusive way
-#undef va_start
-#define va_start(...)
-#undef va_arg
-#define va_arg(v, t) t()
-
 #endif
 
-/******************************************************************************
- *
- * PowerPC compiler intrinsics
- *
- ******************************************************************************/
+#define __memclr(var, size) memset((var), 0, (size))
 
-#if defined(COMPAT_ANY)
+// Portable PowerPC math / bit intrinsics
+static inline double __tns_fabs(double x) { return fabs(x); }
+static inline float __tns_fabsf(float x) { return fabsf(x); }
+static inline int __tns_abs(int x) { return abs(x); }
+static inline long __tns_labs(long x) { return labs(x); }
 
-// Hide PowerPC intrinsics
-#define __abs(...) 0
-#define __cntlzw(...) 0
-#define __dcbf(...)
-#define __dcbst(...)
-#define __dcbt(...)
-#define __dcbtst(...)
-#define __dcbz(...)
-#define __divw(...) 0
-#define __divwu(...) 0
-#define __eieio(...)
-#define __fabs(...) 0
-#define __fabsf(...) 0
-#define __fmadd(...) 0
-#define __fmadds(...) 0
-#define __fmsub(...) 0
-#define __fmsubs(...) 0
-#define __fnabs(...) 0
-#define __fnabsf(...) 0
-#define __fnmadd(...) 0
-#define __fnmadds(...) 0
-#define __fnmsub(...) 0
-#define __fnmsubs(...) 0
-#define __fres(...) 0
-#define __frsqrte(...) 0
-#define __fsel(...) 0
-#define __isync(...)
-#define __labs(...) 0
-#define __lhbrx(...) 0
-#define __lwbrx(...) 0
-#define __mffs(...) 0
-#define __mulhw(...) 0
-#define __mulhwu(...) 0
-#define __rlwimi(...) 0
-#define __rlwinm(...) 0
-#define __rlwnm(...) 0
-#define __setflm(...)
-#define __sthbrx(...)
-#define __strcpy(...)
-#define __stwbrx(...)
-#define __sync(...)
-
+static inline uint32_t __tns_cntlzw(uint32_t x) {
+    if (x == 0) return 32;
+#if defined(_MSC_VER)
+    unsigned long idx;
+    _BitScanReverse(&idx, x);
+    return 31u - (uint32_t)idx;
+#else
+    return (uint32_t)__builtin_clz(x);
 #endif
+}
 
+static inline double __tns_fsel(double a, double b, double c) {
+    return a >= 0.0 ? b : c;
+}
+
+static inline double __tns_frsqrte(double x) {
+    return 1.0 / sqrt(x);
+}
+
+static inline float __tns_fres(float x) {
+    return 1.0f / x;
+}
+
+static inline uint32_t __tns_rotl32(uint32_t v, unsigned int sh) {
+    sh &= 31u;
+    return sh == 0 ? v : ((v << sh) | (v >> (32u - sh)));
+}
+
+static inline uint32_t __tns_ppc_mask(unsigned int mb, unsigned int me) {
+    uint32_t m1 = 0xFFFFFFFFu >> mb;
+    uint32_t m2 = 0xFFFFFFFFu << (31u - me);
+    return (mb <= me) ? (m1 & m2) : (m1 | m2);
+}
+
+static inline uint32_t __tns_rlwinm(uint32_t v, unsigned int sh, unsigned int mb, unsigned int me) {
+    return __tns_rotl32(v, sh) & __tns_ppc_mask(mb, me);
+}
+
+static inline uint32_t __tns_rlwimi(uint32_t dst, uint32_t src, unsigned int sh, unsigned int mb, unsigned int me) {
+    uint32_t mask = __tns_ppc_mask(mb, me);
+    return (dst & ~mask) | (__tns_rotl32(src, sh) & mask);
+}
+
+static inline uint16_t __tns_bswap16(uint16_t x) {
+#if defined(_MSC_VER)
+    return _byteswap_ushort(x);
+#else
+    return __builtin_bswap16(x);
 #endif
+}
+
+static inline uint32_t __tns_bswap32(uint32_t x) {
+#if defined(_MSC_VER)
+    return _byteswap_ulong(x);
+#else
+    return __builtin_bswap32(x);
+#endif
+}
+
+static inline uint16_t __tns_lhbrx(const void* base, intptr_t offset) {
+    uint16_t v;
+    memcpy(&v, (const uint8_t*)base + offset, sizeof(v));
+    return __tns_bswap16(v);
+}
+
+static inline uint32_t __tns_lwbrx(const void* base, intptr_t offset) {
+    uint32_t v;
+    memcpy(&v, (const uint8_t*)base + offset, sizeof(v));
+    return __tns_bswap32(v);
+}
+
+static inline void __tns_sthbrx(uint16_t val, void* base, intptr_t offset) {
+    uint16_t v = __tns_bswap16(val);
+    memcpy((uint8_t*)base + offset, &v, sizeof(v));
+}
+
+static inline void __tns_stwbrx(uint32_t val, void* base, intptr_t offset) {
+    uint32_t v = __tns_bswap32(val);
+    memcpy((uint8_t*)base + offset, &v, sizeof(v));
+}
+
+static inline int32_t __tns_mulhw(int32_t a, int32_t b) {
+    return (int32_t)(((int64_t)a * (int64_t)b) >> 32);
+}
+
+static inline uint32_t __tns_mulhwu(uint32_t a, uint32_t b) {
+    return (uint32_t)(((uint64_t)a * (uint64_t)b) >> 32);
+}
+
+// Clears the whole 32-byte block that the address is in
+static inline void __tns_dcbz(void* base, intptr_t offset) {
+    memset((void*)(((uintptr_t)base + (uintptr_t)offset) & ~(uintptr_t)31), 0, 32);
+}
+
+#define __abs(x) __tns_abs(x)
+#define __labs(x) __tns_labs(x)
+#define __fabs(x) __tns_fabs(x)
+#define __fabsf(x) __tns_fabsf(x)
+#define __fnabs(x) (-__tns_fabs(x))
+#define __fnabsf(x) (-__tns_fabsf(x))
+#define __cntlzw(x) __tns_cntlzw(x)
+#define __fsel(a, b, c) __tns_fsel((a), (b), (c))
+#define __frsqrte(x) __tns_frsqrte(x)
+#define __fres(x) __tns_fres(x)
+#define __fmadd(a, b, c) ((a) * (b) + (c))
+#define __fmadds(a, b, c) ((float)((a) * (b) + (c)))
+#define __fmsub(a, b, c) ((a) * (b) - (c))
+#define __fmsubs(a, b, c) ((float)((a) * (b) - (c)))
+#define __fnmadd(a, b, c) (-((a) * (b) + (c)))
+#define __fnmadds(a, b, c) ((float)(-((a) * (b) + (c))))
+#define __fnmsub(a, b, c) (-((a) * (b) - (c)))
+#define __fnmsubs(a, b, c) ((float)(-((a) * (b) - (c))))
+#define __rlwinm(v, sh, mb, me) __tns_rlwinm((v), (sh), (mb), (me))
+#define __rlwimi(dst, src, sh, mb, me) __tns_rlwimi((dst), (src), (sh), (mb), (me))
+#define __rlwnm(v, sh, mb, me) __tns_rlwinm((v), (sh), (mb), (me))
+#define __lhbrx(base, off) __tns_lhbrx((base), (off))
+#define __lwbrx(base, off) __tns_lwbrx((base), (off))
+#define __sthbrx(val, base, off) __tns_sthbrx((val), (base), (off))
+#define __stwbrx(val, base, off) __tns_stwbrx((val), (base), (off))
+#define __dcbf(base, off) ((void)(base), (void)(off))
+#define __dcbst(base, off) ((void)(base), (void)(off))
+#define __dcbt(base, off) ((void)(base), (void)(off))
+#define __dcbtst(base, off) ((void)(base), (void)(off))
+#define __dcbz(base, off) __tns_dcbz((base), (off))
+#define __divw(a, b) ((int32_t)(a) / (int32_t)(b))
+#define __divwu(a, b) ((uint32_t)(a) / (uint32_t)(b))
+#define __mulhw(a, b) __tns_mulhw((a), (b))
+#define __mulhwu(a, b) __tns_mulhwu((a), (b))
+#define __mffs() (0.0)
+#define __setflm(x) ((void)(x))
+#define __sync() ((void)0)
+#define __isync() ((void)0)
+#define __eieio() ((void)0)
+#define __strcpy(dst, src) strcpy((dst), (src))
+
+#endif // __MWERKS__
+
+#endif // COMPAT_H

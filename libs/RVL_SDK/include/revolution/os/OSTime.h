@@ -2,7 +2,7 @@
 #define RVL_SDK_OS_TIME_H
 #include <types.h>
 
-#include <revolution/OS/OSHardware.h>
+#include <revolution/os/OSHardware.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

@@ -9,9 +9,9 @@
 #define RVL_SDK_OS_HARDWARE_H
 #include <types.h>
 
-#include <revolution/DVD/dvd.h>
-#include <revolution/OS/OSAddress.h>
-#include <revolution/OS/OSThread.h>
+#include <revolution/dvd/dvd.h>
+#include <revolution/os/OSAddress.h>
+#include <revolution/os/OSThread.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -164,7 +164,7 @@ OS_DEF_GLOBAL_ARR(u8, SC_PRDINFO, [0x100],               0x80003800);
 /**
  * PI hardware globals
  */
-volatile u32 DECL_HW_REGS(PI) DECL_ADDRESS(0xCC003000);
+extern volatile u32 DECL_HW_REGS(PI) DECL_ADDRESS(0xCC003000);
 typedef enum {
     PI_INTSR,    //!< 0xCC003000
     PI_INTMR,    //!< 0xCC003004
@@ -217,7 +217,7 @@ typedef enum {
 /**
  * MI hardware registers
  */
-volatile u16 DECL_HW_REGS(MI) DECL_ADDRESS(0xCC004000);
+extern volatile u16 DECL_HW_REGS(MI) DECL_ADDRESS(0xCC004000);
 typedef enum {
     MI_PAGE_MEM0_H, //!< 0xCC004000
     MI_PAGE_MEM0_L, //!< 0xCC004002
@@ -260,7 +260,7 @@ typedef enum {
 /**
  * DI hardware registers
  */
-volatile u32 DECL_HW_REGS(DI) DECL_ADDRESS(0xCD006000);
+extern volatile u32 DECL_HW_REGS(DI) DECL_ADDRESS(0xCD006000);
 typedef enum {
     DI_DMA_ADDR = 5, // !< 0xCD006014
     DI_CONFIG = 9,   // !< 0xCD006024

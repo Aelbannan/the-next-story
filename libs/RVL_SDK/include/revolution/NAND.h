@@ -4,16 +4,18 @@
 
 #ifndef RVL_SDK_PUBLIC_NAND_H
 #define RVL_SDK_PUBLIC_NAND_H
+#include <types.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#include <revolution/NAND/NANDCheck.h>
-#include <revolution/NAND/NANDCore.h>
-#include <revolution/NAND/NANDErrorMessage.h>
-#include <revolution/NAND/NANDLogging.h>
-#include <revolution/NAND/NANDOpenClose.h>
-#include <revolution/NAND/nand.h>
+#include <revolution/nand/NANDCheck.h>
+#include <revolution/nand/NANDCore.h>
+#include <revolution/nand/NANDErrorMessage.h>
+#include <revolution/nand/NANDLogging.h>
+#include <revolution/nand/NANDOpenClose.h>
+#include <revolution/nand/nand.h>
 
 #ifdef __cplusplus
 }

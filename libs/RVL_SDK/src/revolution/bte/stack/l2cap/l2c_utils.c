@@ -10,12 +10,12 @@
 
 // Last trace string; definition at file end keeps it last in .data.
 
-#include <revolution/BTE/include/bt_target.h>
-#include <revolution/BTE/stack/include/bt_types.h>
-#include <revolution/BTE/gki/common/gki.h>
-#include <revolution/BTE/stack/include/l2c_api.h>
-#include <revolution/BTE/stack/include/l2cdefs.h>
-#include <revolution/BTE/include/bt_trace.h>
+#include <revolution/bte/include/bt_target.h>
+#include <revolution/bte/stack/include/bt_types.h>
+#include <revolution/bte/gki/common/gki.h>
+#include <revolution/bte/stack/include/l2c_api.h>
+#include <revolution/bte/stack/include/l2cdefs.h>
+#include <revolution/bte/include/bt_trace.h>
 
 /*******************************************************************************
  * Internal constants (normally in l2c_int.h)

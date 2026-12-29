@@ -8,9 +8,9 @@
 #include <harness_catalog.h>
 #include <string.h>
 
-#include "revolution/BTE/include/bt_target.h"
-#include "revolution/BTE/stack/include/bt_types.h"
-#include "revolution/BTE/stack/include/sdp_api.h"
+#include "revolution/bte/include/bt_target.h"
+#include "revolution/bte/stack/include/bt_types.h"
+#include "revolution/bte/stack/include/sdp_api.h"
 
 /* SDP trace control block (retail global `sdp_cb`, trace level at 0x4630). */
 extern unsigned char sdp_cb[];

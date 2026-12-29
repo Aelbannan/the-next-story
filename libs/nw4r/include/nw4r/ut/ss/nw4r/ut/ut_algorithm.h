@@ -33,15 +33,7 @@ inline T Abs(T x) {
 
 template <>
 f32 inline Abs(register f32 x) {
-    register f32 ax;
-
-    // clang-format off
-    asm {
-        fabs ax, x
-    }
-    // clang-format on
-
-    return ax;
+    return __fabsf(x);
 }
 
 /**
@@ -61,8 +53,8 @@ inline bool TestBit(T t, int pos) {
 /**
  * Pointer operations
  */
-inline u32 GetIntPtr(const void *pPtr) {
-    return reinterpret_cast<u32>(pPtr);
+inline uintptr_t GetIntPtr(const void *pPtr) {
+    return reinterpret_cast<uintptr_t>(pPtr);
 }
 
 template <typename T>
@@ -79,7 +71,10 @@ inline s32 GetOffsetFromPtr(const void *pStart, const void *pEnd) {
 }
 
 inline int ComparePtr(const void *pPtr1, const void *pPtr2) {
-    return static_cast<int>(GetIntPtr(pPtr1) - GetIntPtr(pPtr2));
+    // Subtracting could lose the sign of a 64-bit difference
+    uintptr_t addr1 = GetIntPtr(pPtr1);
+    uintptr_t addr2 = GetIntPtr(pPtr2);
+    return addr1 < addr2 ? -1 : (addr1 > addr2 ? 1 : 0);
 }
 
 /**
@@ -87,25 +82,26 @@ inline int ComparePtr(const void *pPtr1, const void *pPtr2) {
  */
 template <typename T>
 inline T RoundUp(T t, unsigned int alignment) {
-    return (alignment + t - 1) & ~(alignment - 1);
+    // The mask must be as wide as T
+    return (static_cast<T>(alignment) + t - 1) & ~(static_cast<T>(alignment) - 1);
 }
 
 template <typename T>
 inline void *RoundUp(T *pPtr, unsigned int alignment) {
-    u32 value = reinterpret_cast<u32>(pPtr);
-    u32 rounded = (alignment + value - 1) & ~(alignment - 1);
+    uintptr_t mask = alignment - 1;
+    uintptr_t rounded = (GetIntPtr(pPtr) + mask) & ~mask;
     return reinterpret_cast<void *>(rounded);
 }
 
 template <typename T>
 inline T RoundDown(T t, unsigned int alignment) {
-    return t & ~(alignment - 1);
+    return t & ~(static_cast<T>(alignment) - 1);
 }
 
 template <typename T>
 inline void *RoundDown(T *pPtr, unsigned int alignment) {
-    u32 value = reinterpret_cast<u32>(pPtr);
-    u32 rounded = value & ~(alignment - 1);
+    uintptr_t mask = alignment - 1;
+    uintptr_t rounded = GetIntPtr(pPtr) & ~mask;
     return reinterpret_cast<void *>(rounded);
 }
 

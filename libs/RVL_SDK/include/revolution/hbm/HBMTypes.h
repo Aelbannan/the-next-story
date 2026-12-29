@@ -1,5 +1,7 @@
 #ifndef HOME_BUTTON_MINI_LIB_TYPES_H
 #define HOME_BUTTON_MINI_LIB_TYPES_H
+#include <types.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif

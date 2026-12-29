@@ -3,8 +3,8 @@
 #include <harness_catalog.h>
 #include <string.h>
 
-#include "revolution/BTE/stack/rfcomm/rfc_int.h"
-#include "revolution/BTE/include/bt_trace.h"
+#include "revolution/bte/stack/rfcomm/rfc_int.h"
+#include "revolution/bte/include/bt_trace.h"
 
 /* L2CAP configuration block as laid out in the retail BTE (0x3C bytes).
  * DEBT: l2c_api.h still carries the newer 0x48-byte tL2CAP_CFG_INFO

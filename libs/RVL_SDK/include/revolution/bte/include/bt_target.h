@@ -74,7 +74,7 @@
 #ifndef BUILDCFG
 #define BUILDCFG
 #endif
-#include "revolution/BTE/gki/platform/data_types.h"
+#include "revolution/bte/gki/platform/data_types.h"
 
 
 #ifndef BTIF_HSAG_SERVICE_NAME
@@ -86,9 +86,9 @@
 #endif
 
 /* Include common GKI definitions used by this platform */
-#include "revolution/BTE/include/gki_target.h"
+#include "revolution/bte/include/gki_target.h"
 
-#include "revolution/BTE/stack/include/bt_types.h"   /* This must be defined AFTER buildcfg.h */
+#include "revolution/bte/stack/include/bt_types.h"   /* This must be defined AFTER buildcfg.h */
 
 
 //------------------Added from Bluedroid buildcfg.h---------------------

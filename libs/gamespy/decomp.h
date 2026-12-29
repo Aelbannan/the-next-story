@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../RVL_SDK/include/decomp.h"
 #include <rk_types.h>
 
 typedef struct ps_f32 {
@@ -36,8 +37,4 @@ typedef struct ps_f32 {
 #define static_order_hints
 #define order_hint_access(var) (void)(var)
 
-#endif
-
-#ifdef __clang__
-#define __cntlzw(x) __builtin_clz(x)
 #endif

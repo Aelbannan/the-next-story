@@ -266,11 +266,11 @@ MemoryScope::~MemoryScope() {
 
 }  // namespace atn
 
-void* operator new(unsigned long size, MemoryTag tag, const char* file, const char* func, int line) {
+void* operator new(size_t size, MemoryTag tag, const char* file, const char* func, int line) {
     return atn::MemoryManager::Instance()->Alloc(size, tag, file, func, line);
 }
 
-void* operator new(unsigned long size) {
+void* operator new(size_t size) {
     return atn::MemoryManager::Instance()->Alloc(size, MEMORY_TAG_0, "", "", 0);
 }
 
@@ -278,16 +278,16 @@ void operator delete(void* block) {
     atn::MemoryManager::Instance()->Free(block);
 }
 
-void* operator new[](unsigned long size, MemoryTag tag, const char* file, const char* func, int line) {
+void* operator new[](size_t size, MemoryTag tag, const char* file, const char* func, int line) {
     return atn::MemoryManager::Instance()->Alloc(size, tag, file, func, line);
 }
 
-void* operator new[](unsigned long size, unsigned long align, MemoryTag tag, const char* file, const char* func,
+void* operator new[](size_t size, size_t align, MemoryTag tag, const char* file, const char* func,
                      int line) {
     return atn::MemoryManager::Instance()->Alloc(size, align, tag);
 }
 
-void* operator new[](unsigned long size) {
+void* operator new[](size_t size) {
     return atn::MemoryManager::Instance()->Alloc(size, MEMORY_TAG_0, "", "", 0);
 }
 

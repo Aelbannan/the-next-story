@@ -21,7 +21,7 @@
 #ifndef BT_TYPES_H
 #define BT_TYPES_H
 
-#include "revolution/BTE/gki/platform/data_types.h"
+#include "revolution/bte/gki/platform/data_types.h"
 
 #ifdef _WIN32
 #ifdef BLUESTACK_TESTER

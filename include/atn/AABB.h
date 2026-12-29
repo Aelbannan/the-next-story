@@ -10,62 +10,25 @@
 
 namespace atn {
 
-// Smaller and larger components of v and of a box so far. Inline asm: the seven copies in AABB::GetTransformed use
-// these fixed registers. The name is descriptive.
+// Smaller and larger components of v and of a box so far. The name is descriptive.
 inline void MinMax(register Vector3* outMin, register Vector3* outMax,
                    register const Vector3* src, register const Vector3* min,
                    register const Vector3* max) {
-    asm {
-        psq_lu f0, 0(src), 0, 0
-        lfs f1, 8(src)
-        psq_lu f2, 0(min), 0, 0
-        lfs f3, 8(min)
-        psq_lu f4, 0(max), 0, 0
-        lfs f5, 8(max)
-        ps_sub f6, f0, f2
-        fsub f7, f1, f3
-        ps_sub f8, f0, f4
-        fsub f9, f1, f5
-        ps_sel f6, f6, f2, f0
-        fsel f7, f7, f3, f1
-        ps_sel f8, f8, f0, f4
-        fsel f9, f9, f1, f5
-        psq_stu f6, 0(outMin), 0, 0
-        stfs f7, 8(outMin)
-        psq_stu f8, 0(outMax), 0, 0
-        stfs f9, 8(outMax)
-    }
+    // Everything is read before the first write, because the arguments may be the same objects.
+    const Vector3 v(*src);
+    const Vector3 lo(*min);
+    const Vector3 hi(*max);
+    outMin->Set(v.x >= lo.x ? lo.x : v.x, v.y >= lo.y ? lo.y : v.y, v.z >= lo.z ? lo.z : v.z);
+    outMax->Set(v.x >= hi.x ? v.x : hi.x, v.y >= hi.y ? v.y : hi.y, v.z >= hi.z ? v.z : hi.z);
 }
 
-// Smaller and larger components of two vectors. Inline asm: the copies of MinMax in the game use fixed registers too.
+// Smaller and larger components of two vectors.
 inline void MinVector(register Vector3* out, register const Vector3* a, register const Vector3* b) {
-    asm {
-        psq_lu f0, 0(a), 0, 0
-        lfs f1, 8(a)
-        psq_lu f2, 0(b), 0, 0
-        lfs f3, 8(b)
-        ps_sub f4, f0, f2
-        fsub f5, f1, f3
-        ps_sel f6, f4, f2, f0
-        fsel f7, f5, f3, f1
-        psq_stu f6, 0(out), 0, 0
-        stfs f7, 8(out)
-    }
+    out->Set(a->x >= b->x ? b->x : a->x, a->y >= b->y ? b->y : a->y, a->z >= b->z ? b->z : a->z);
 }
 
 inline void MaxVector(register Vector3* out, register const Vector3* a, register const Vector3* b) {
-    asm {
-        psq_lu f0, 0(a), 0, 0
-        lfs f1, 8(a)
-        psq_lu f2, 0(b), 0, 0
-        lfs f3, 8(b)
-        ps_sub f4, f0, f2
-        fsub f5, f1, f3
-        ps_sel f6, f4, f0, f2
-        fsel f7, f5, f1, f3
-        psq_stu f6, 0(out), 0, 0
-        stfs f7, 8(out)
-    }
+    out->Set(a->x >= b->x ? a->x : b->x, a->y >= b->y ? a->y : b->y, a->z >= b->z ? a->z : b->z);
 }
 
 // sizeof 0x18 (AABBTree node 0x80045D7C, union 0x80070C98, volume 0x8006FDD8).

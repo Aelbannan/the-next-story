@@ -6,8 +6,8 @@
 
 #include <string.h>
 #include <decomp.h>
-#include "revolution/BTE/stack/include/bt_types.h"
-#include "revolution/BTE/stack/include/hcidefs.h"
+#include "revolution/bte/stack/include/bt_types.h"
+#include "revolution/bte/stack/include/hcidefs.h"
 
 /* LogMsg_2 / LogMsg_4 (varargs beyond p1) */
 extern void LogMsg_2(UINT32 trace_set_mask, const char *fmt_str, UINT32 p1, UINT32 p2);

@@ -2,6 +2,11 @@
 #ifndef STD_ISTREAM_H
 #define STD_ISTREAM_H
 
+#ifndef __MWERKS__
+// The port uses the native library. Below is the MSL version of the Wii, for reference.
+#include <istream>
+#else
+
 #include "std/ostream.h"
 
 namespace std {
@@ -34,5 +39,7 @@ template <class charT, class traits>
 basic_iostream<charT, traits>::basic_iostream(basic_streambuf<charT, traits>* sb) : basic_istream<charT, traits>(sb) {}
 
 }  // namespace std
+
+#endif  // __MWERKS__
 
 #endif  // STD_ISTREAM_H

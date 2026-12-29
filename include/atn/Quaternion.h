@@ -16,16 +16,12 @@ public:
     Quaternion(float x_, float y_, float z_, float w_) : x(x_), y(y_), z(z_), w(w_) {}
     Quaternion(const Quaternion& other) { *this = other; }
 
-    // 0x80149888. Inline asm: copies in the game use these fixed registers whatever code surrounds them.
+    // 0x80149888.
     Quaternion& operator=(const Quaternion& other) {
-        register const Quaternion* src = &other;
-        register Quaternion* dst = this;
-        asm {
-            psq_l f1, 0(src), 0, 0
-            psq_l f2, 8(src), 0, 0
-            psq_st f1, 0(dst), 0, 0
-            psq_st f2, 8(dst), 0, 0
-        }
+        x = other.x;
+        y = other.y;
+        z = other.z;
+        w = other.w;
         return *this;
     }
 

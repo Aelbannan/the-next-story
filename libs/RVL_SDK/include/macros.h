@@ -5,6 +5,8 @@
 #ifndef MACROS_H
 #define MACROS_H
 
+#include <stdint.h>
+
 /******************************************************************************
  *
  * Strings
@@ -46,11 +48,11 @@
 // Round up value
 #define ROUND_UP(x, align) (((x) + (align) - 1) & (-(align)))
 #define ROUND_UP_PTR(x, align)                                                 \
-    ((void*)((((u32)(x)) + (align) - 1) & (~((align) - 1))))
+    ((void*)((((uintptr_t)(x)) + ((uintptr_t)(align) - 1)) & (~((uintptr_t)(align) - 1))))
 
 // Round down value
 #define ROUND_DOWN(x, align) ((x) & (-(align)))
-#define ROUND_DOWN_PTR(x, align) ((void*)(((u32)(x)) & (~((align) - 1))))
+#define ROUND_DOWN_PTR(x, align) ((void*)(((uintptr_t)(x)) & (~((uintptr_t)(align) - 1))))
 
 // Distance between pointers
 #define PTR_DISTANCE(start, end) ((u8*)(end) - (u8*)(start))
@@ -83,13 +85,23 @@
  *
  ******************************************************************************/
 
-// Alignment attribute
+// Alignment attribute. Goes in front of the declaration, or behind the word struct: MSVC accepts no other place.
+#if defined(_MSC_VER) && !defined(__clang__)
+#define ALIGN(x) __declspec(align(x))
+#else
 #define ALIGN(x) __attribute__((aligned(x)))
+#endif
 
 // Place a symbol in a specific ELF section
+#if defined(__MWERKS__)
 #define DECL_SECTION(x) __declspec(section x)
-
-// Give a symbol weak linkage
 #define DECL_WEAK __declspec(weak)
+#elif defined(_MSC_VER) && !defined(__clang__) // clang-cl has weak symbols
+#define DECL_SECTION(x)
+#define DECL_WEAK
+#else
+#define DECL_SECTION(x)
+#define DECL_WEAK __attribute__((weak))
+#endif
 
 #endif

@@ -1,6 +1,8 @@
 #ifndef HCCHUNKFILE_H
 #define HCCHUNKFILE_H
 
+#include <types.h>
+
 namespace atn {
 
 // Turns the byte order of a number. The names are descriptive.

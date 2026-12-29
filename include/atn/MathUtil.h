@@ -2,6 +2,10 @@
 #ifndef ATN_MATHUTIL_H
 #define ATN_MATHUTIL_H
 
+#include <math.h>
+
+#include <revolution/OS.h>
+
 static const float PI = 3.1415927f;
 
 // Absolute value by a comparison, unlike fabsf. Its argument is computed three times in the "equal" of AnimEngine.cpp,
@@ -44,14 +48,10 @@ T Lerp(const T& a, const T& b, float rate) {
     return (b - a) * rate + a;
 }
 
-// Reads a number of 16 bits with the scale in GQR6. Inline asm: C++ cannot use that register. Inlined in
-// atn/ChunkFile.cpp and atn/LayerOcclusionCPU.cpp; the name and the place are descriptive.
-inline float ReadScaledValue(register const short* value) {
-    register float result;
-    asm {
-        psq_l result, 0(value), 1, 6
-    }
-    return result;
+// Reads a number of 16 bits with the scale that OSSetGQR6 has set, like psq_l with GQR6. The name and the place are
+// descriptive.
+inline float ReadScaledValue(const short* value) {
+    return ldexpf((float)*value, -OSGetGQR6LoadScale());
 }
 
 }  // namespace atn

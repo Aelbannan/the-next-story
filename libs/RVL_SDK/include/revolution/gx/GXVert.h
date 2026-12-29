@@ -2,7 +2,7 @@
 #define RVL_SDK_GX_VERT_H
 #include <types.h>
 
-#include <revolution/GX/GXHardware.h>
+#include <revolution/gx/GXHardware.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

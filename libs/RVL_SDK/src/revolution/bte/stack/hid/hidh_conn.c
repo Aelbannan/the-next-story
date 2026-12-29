@@ -7,9 +7,9 @@
 #define HID_HOST_MAX_DEVICES 16
 
 #include <harness_catalog.h>
-#include <revolution/BTE/stack/include/bt_types.h>
-#include <revolution/BTE/stack/include/hiddefs.h>
-#include <revolution/BTE/stack/include/hcidefs.h>
+#include <revolution/bte/stack/include/bt_types.h>
+#include <revolution/bte/stack/include/hiddefs.h>
+#include <revolution/bte/stack/include/hcidefs.h>
 
 /* ------------------------------------------------------------------ */
 /*  BTE type helpers.                                                  */

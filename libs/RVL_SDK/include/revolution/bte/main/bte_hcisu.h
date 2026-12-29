@@ -1,7 +1,7 @@
 #ifndef BTE_HCISU_H
 #define BTE_HCISU_H
 
-#include "revolution/BTE/stack/include/bt_types.h"
+#include "revolution/bte/stack/include/bt_types.h"
 
 /* HC_BT_HDR - HCI buffer header (size 0x08) */
 typedef struct {

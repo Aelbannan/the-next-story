@@ -2,6 +2,16 @@
 #ifndef STD_BASIC_STRING_H
 #define STD_BASIC_STRING_H
 
+#ifndef __MWERKS__
+// The port uses the native library. Below is the MSL version of the Wii, for reference.
+#include <algorithm>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wchar.h>
+#include <string>
+#else
+
 #include <algorithm>
 #include <iterator>
 #include <memory>
@@ -781,5 +791,7 @@ typedef basic_string<char> string;
 typedef basic_string<wchar_t> wstring;
 
 }  // namespace std
+
+#endif  // __MWERKS__
 
 #endif  // STD_BASIC_STRING_H

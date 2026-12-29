@@ -10,8 +10,7 @@ namespace nw4r {
 namespace snd {
 namespace detail {
 
-u8 AxManager::sZeroBuffer[AxManager::ZERO_BUFFER_SIZE]
-    __attribute__((aligned(32)));
+ALIGN(32) u8 AxManager::sZeroBuffer[AxManager::ZERO_BUFFER_SIZE];
 
 const BiquadFilterCallback*
     AxManager::sBiquadFilterCallbackTable[BIQUAD_FILTER_TYPE_NUM];
@@ -388,7 +387,7 @@ void AxManager::AuxCallbackFunc(void* pChans, void* pContext) {
     void* buffer[AX_DPL2_MAX];
 
     void** ppChans = static_cast<void**>(pChans);
-    AuxBus bus = static_cast<AuxBus>(reinterpret_cast<u32>(pContext));
+    AuxBus bus = static_cast<AuxBus>(reinterpret_cast<uintptr_t>(pContext));
 
     if (GetInstance().GetOutputMode() == OUTPUT_MODE_DPL2) {
         num = AX_DPL2_MAX;

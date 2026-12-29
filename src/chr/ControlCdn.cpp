@@ -13,7 +13,7 @@
 #include "atn/StringUtil.h"
 #include "chr/ControlDamage.h"
 #include "db/CharaParam.h"
-#include "revolution/mtx.h"
+#include "revolution/MTX.h"
 
 namespace chr {
 

@@ -8,11 +8,11 @@
 #include <harness_catalog.h>
 #include <string.h>
 
-#include "revolution/BTE/include/bt_target.h"
-#include "revolution/BTE/stack/include/bt_types.h"
-#include "revolution/BTE/stack/include/sdp_api.h"
-#include "revolution/BTE/stack/btm/btm_int.h"
-#include "revolution/BTE/stack/include/btu.h"
+#include "revolution/bte/include/bt_target.h"
+#include "revolution/bte/stack/include/bt_types.h"
+#include "revolution/bte/stack/include/sdp_api.h"
+#include "revolution/bte/stack/btm/btm_int.h"
+#include "revolution/bte/stack/include/btu.h"
 
 /* Discovery slice of tBTM_CB. The retail layout places these fields at fixed
    offsets within the global btm_cb. The leading pad aligns disc_timer_ent

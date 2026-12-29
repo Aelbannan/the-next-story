@@ -2,6 +2,12 @@
 #ifndef STD_ALGORITHM_MORE_H
 #define STD_ALGORITHM_MORE_H
 
+#ifndef __MWERKS__
+// The port uses the native library. Below is the MSL version of the Wii, for reference.
+#include <algorithm>
+#include <functional>
+#else
+
 #include <algorithm>
 #include <functional>
 
@@ -57,5 +63,7 @@ inline T* unique(T* first, T* last) {
 }
 
 }  // namespace std
+
+#endif  // __MWERKS__
 
 #endif  // STD_ALGORITHM_MORE_H

@@ -2,6 +2,11 @@
 #ifndef STD_PAIR_H
 #define STD_PAIR_H
 
+#ifndef __MWERKS__
+// The port uses the native library. Below is the MSL version of the Wii, for reference.
+#include <utility>
+#else
+
 namespace std {
 
 template <class T1, class T2>
@@ -24,5 +29,7 @@ inline pair<T1, T2> make_pair(T1 a, T2 b) {
 }
 
 }  // namespace std
+
+#endif  // __MWERKS__
 
 #endif  // STD_PAIR_H

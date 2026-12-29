@@ -1,4 +1,4 @@
-#include <revolution/BTE/gki/platform/gki_int.h>
+#include <revolution/bte/gki/platform/gki_int.h>
 
 #if (GKI_NUM_TOTAL_BUF_POOLS > 16)
 #error Number of pools out of range (16 Max)!

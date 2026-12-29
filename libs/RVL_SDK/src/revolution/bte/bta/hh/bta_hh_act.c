@@ -7,16 +7,16 @@
 
 #include <harness_catalog.h>
 
-#include <revolution/BTE/gki/platform/data_types.h>
-#include <revolution/BTE/stack/include/bt_types.h>
-#include <revolution/BTE/bta/include/bd.h>
-#include <revolution/BTE/bta/include/bta_hh_api.h>
-#include <revolution/BTE/bta/sys/bta_sys.h>
-#include <revolution/BTE/stack/include/hiddefs.h>
-#include <revolution/BTE/stack/include/hidh_api.h>
-#include <revolution/BTE/stack/include/sdp_api.h>
-#include <revolution/BTE/include/bt_trace.h>
-#include <revolution/BTE/gki/common/gki.h>
+#include <revolution/bte/gki/platform/data_types.h>
+#include <revolution/bte/stack/include/bt_types.h>
+#include <revolution/bte/bta/include/bd.h>
+#include <revolution/bte/bta/include/bta_hh_api.h>
+#include <revolution/bte/bta/sys/bta_sys.h>
+#include <revolution/bte/stack/include/hiddefs.h>
+#include <revolution/bte/stack/include/hidh_api.h>
+#include <revolution/bte/stack/include/sdp_api.h>
+#include <revolution/bte/include/bt_trace.h>
+#include <revolution/bte/gki/common/gki.h>
 
 /* ------------------------------------------------------------------ */
 /*  Local constants                                                    */

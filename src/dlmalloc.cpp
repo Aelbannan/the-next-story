@@ -13,9 +13,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-// The game treats it as noreturn: no jump follows the calls (0x8022A298).
-extern "C" __declspec(noreturn) void abort();
-
 #define ONLY_MSPACES 1
 #define HAVE_MMAP 0
 #define HAVE_MORECORE 0

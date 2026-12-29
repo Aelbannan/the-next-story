@@ -1,7 +1,7 @@
 #ifndef HOME_BUTTON_MINI_LIB_ANM_CONTROLLER_H
 #define HOME_BUTTON_MINI_LIB_ANM_CONTROLLER_H
 #include <HBMFrameController.h>
-#include <revolution/HBM/HBMTypes.h>
+#include <revolution/hbm/HBMTypes.h>
 
 #include <nw4hbm/lyt.h>
 

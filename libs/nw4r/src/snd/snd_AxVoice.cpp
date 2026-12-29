@@ -164,7 +164,14 @@ void AxVoice::VoiceCallback(void* pArg) {
     ut::AutoInterruptLock lock;
 
     AXVPB* pVpb = static_cast<AXVPB*>(pArg);
+#if defined(__MWERKS__)
     AxVoice* p = reinterpret_cast<AxVoice*>(pVpb->userContext);
+#else
+    AxVoice* p = AxVoiceManager::GetInstance().FindAxVoice(pVpb);
+    if (p == NULL) {
+        return;
+    }
+#endif
 
     p->mVpb.Clear();
     AxVoiceManager::GetInstance().ReserveForFreeAxVoice(p);

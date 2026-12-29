@@ -4,8 +4,8 @@
 // BTM_SEC_SERVICE_ARRAY_SIZE = 2 (BTM_SEC_MAX_SERVICES <= 64).
 
 #include <string.h>
-#include "revolution/BTE/stack/include/bt_types.h"
-#include "revolution/BTE/stack/include/btm_api.h"
+#include "revolution/bte/stack/include/bt_types.h"
+#include "revolution/bte/stack/include/btm_api.h"
 
 /* ------------------------------------------------------------------ */
 /*  Local struct matching the retail binary layout exactly.           */

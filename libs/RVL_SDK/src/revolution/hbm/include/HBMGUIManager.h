@@ -1,6 +1,6 @@
 #ifndef HOME_BUTTON_MINI_LIB_GUI_MANAGER_H
 #define HOME_BUTTON_MINI_LIB_GUI_MANAGER_H
-#include <revolution/HBM/HBMTypes.h>
+#include <revolution/hbm/HBMTypes.h>
 
 #include <nw4hbm/lyt.h>
 #include <nw4hbm/ut.h>

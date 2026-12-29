@@ -2,7 +2,7 @@
 #define RVL_SDK_MTX_MTXVEC_H
 #include <types.h>
 
-#include <revolution/MTX/mtxtypes.h>
+#include <revolution/mtx/mtxtypes.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

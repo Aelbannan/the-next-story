@@ -1,5 +1,5 @@
 #include <revolution/IPC.h>
-#include <revolution/NWC24/NWC24Internal.h>
+#include <revolution/nwc24/NWC24Internal.h>
 #include <revolution/OS.h>
 #include <revolution/so/SOInternal.h>
 #include <revolution/version.h>

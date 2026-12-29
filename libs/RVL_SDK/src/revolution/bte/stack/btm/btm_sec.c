@@ -78,9 +78,9 @@
 #define BTM_SEC_MODE_LINK               3
 #define BTM_LKEY_TYPE_IGNORE            0xff
 
-#include "revolution/BTE/include/bt_target.h"
-#include "revolution/BTE/stack/include/bt_types.h"
-#include "revolution/BTE/include/bt_trace.h"
+#include "revolution/bte/include/bt_target.h"
+#include "revolution/bte/stack/include/bt_types.h"
+#include "revolution/bte/include/bt_trace.h"
 
 /* ------------------------------------------------------------------ */
 /*  Local constants (Wii build values; bt_target.h defaults differ)   */

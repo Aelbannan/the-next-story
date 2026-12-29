@@ -5,7 +5,7 @@
  *
  ******************************************************************************/
 
-#include <revolution/BTE/bta/include/bta_hh_api.h>
+#include <revolution/bte/bta/include/bta_hh_api.h>
 
 #define BTA_HH_NUM_SUPPORTED_TOD 4
 #define BTA_HH_SDP_DB_SIZE 1024

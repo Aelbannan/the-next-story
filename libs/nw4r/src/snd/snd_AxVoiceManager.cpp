@@ -154,8 +154,14 @@ AxVoice* AxVoiceManager::AcquireAxVoice(u32 priority,
         return NULL;
     }
 
+#if defined(__MWERKS__)
     AXVPB* pVpb = AXAcquireVoice(priority, AxVoice::VoiceCallback,
                                  reinterpret_cast<u32>(pVoice));
+#else
+    // The user context is 32-bit and cannot hold a pointer here. The callback
+    // finds the voice with FindAxVoice instead.
+    AXVPB* pVpb = AXAcquireVoice(priority, AxVoice::VoiceCallback, 0);
+#endif
     if (pVpb == NULL) {
         Free(pVoice);
         return NULL;
@@ -184,6 +190,26 @@ void AxVoiceManager::ReserveForFreeAxVoice(AxVoice* pVoice) {
     pVoice->mReserveForFreeFlag = true;
     ReserveForFree(pVoice);
 }
+
+#if !defined(__MWERKS__)
+AxVoice* AxVoiceManager::FindAxVoice(const AXVPB* pVpb) {
+    ut::AutoInterruptLock lock;
+
+    NW4R_UT_LINKLIST_FOREACH (it, mActiveVoiceList, {
+        if (it->mVpb == pVpb) {
+            return &*it;
+        }
+    })
+
+    NW4R_UT_LINKLIST_FOREACH (it, mFreeReservedVoiceList, {
+        if (it->mVpb == pVpb) {
+            return &*it;
+        }
+    })
+
+    return NULL;
+}
+#endif
 
 void AxVoiceManager::FreeAllReservedAxVoice() {
     while (!mFreeReservedVoiceList.IsEmpty()) {

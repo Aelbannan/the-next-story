@@ -2,6 +2,14 @@
 #ifndef STD_VECTOR_H
 #define STD_VECTOR_H
 
+#ifndef __MWERKS__
+// The port uses the native library. Below is the MSL version of the Wii, for reference.
+#include <algorithm>
+#include <limits>
+#include <string.h>
+#include <vector>
+#else
+
 #include <algorithm>
 #include <limits>
 #include <memory>
@@ -711,5 +719,7 @@ public:
 };
 
 }  // namespace std
+
+#endif  // __MWERKS__
 
 #endif  // STD_VECTOR_H

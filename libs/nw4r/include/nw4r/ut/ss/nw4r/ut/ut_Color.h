@@ -3,14 +3,14 @@
 
 #include "nw4r/types_nw4r.h"
 #include "nw4r/ut/ut_Forward.h"
-#include <revolution/GX/GXTypes.h>
+#include <revolution/gx/GXTypes.h>
 
 #include <revolution/GX.h> // IWYU pragma: export
 
 namespace nw4r {
 namespace ut {
 
-class Color : public GXColor {
+class ALIGN_DECL(4) Color : public GXColor {
 public:
     Color() {
         *this = WHITE;
@@ -87,7 +87,7 @@ public:
     static const u32 GRAY  = 0x808080FF;
     static const u32 WHITE = 0xFFFFFFFF;
     // clang-format on
-} ALIGN_DECL(4);
+};
 
 } // namespace ut
 } // namespace nw4r

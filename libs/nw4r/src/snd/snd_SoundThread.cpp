@@ -72,9 +72,9 @@ void SoundThread::SoundThreadProc() {
     while (true) {
         OSReceiveMessage(&mMsgQueue, &msg, OS_MSG_BLOCKING);
 
-        if (reinterpret_cast<u32>(msg) == MSG_AX_CALLBACK) {
+        if (reinterpret_cast<uintptr_t>(msg) == MSG_AX_CALLBACK) {
             FrameProcess();
-        } else if (reinterpret_cast<u32>(msg) == MSG_SHUTDOWN) {
+        } else if (reinterpret_cast<uintptr_t>(msg) == MSG_SHUTDOWN) {
             break;
         }
     }

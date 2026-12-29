@@ -2,7 +2,7 @@
 #define RVL_SDK_GX_GEOMETRY_H
 #include <types.h>
 
-#include <revolution/GX/GXTypes.h>
+#include <revolution/gx/GXTypes.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

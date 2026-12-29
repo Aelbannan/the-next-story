@@ -298,7 +298,7 @@ bool StrmFileLoader::ReadAdpcBlockData(u16* pYN1, u16* pYN2, int block,
 
     mStream.Seek(offset, ut::FileStream::SEEK_ORIGIN_BEG);
 
-    u16 buffer[2 * 8] ALIGN(32);
+    ALIGN(32) u16 buffer[2 * 8];
     if (mStream.Read(buffer, sizeof(buffer)) != sizeof(buffer)) {
         return false;
     }

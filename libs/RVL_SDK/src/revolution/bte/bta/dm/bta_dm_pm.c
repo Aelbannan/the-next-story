@@ -3,10 +3,10 @@
 
 #include <string.h>
 
-#include <revolution/BTE/gki/common/gki.h>
-#include <revolution/BTE/bta/include/bd.h>
-#include <revolution/BTE/bta/sys/bta_sys.h>
-#include <revolution/BTE/stack/include/btm_api.h>
+#include <revolution/bte/gki/common/gki.h>
+#include <revolution/bte/bta/include/bd.h>
+#include <revolution/bte/bta/sys/bta_sys.h>
+#include <revolution/bte/stack/include/btm_api.h>
 #include <revolution/bte/bta/dm/bta_dm_int.h>
 
 /* DM PM timer event id (BTA_SYS_EVT_START(BTA_ID_DM) + 10) */

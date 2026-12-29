@@ -2,7 +2,7 @@
 #define RVL_SDK_MEM_HEAP_COMMON_H
 #include <types.h>
 
-#include <revolution/MEM/mem_list.h>
+#include <revolution/mem/mem_list.h>
 
 #include <revolution/OS.h>
 

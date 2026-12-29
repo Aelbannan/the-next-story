@@ -123,8 +123,10 @@ extern "C" {
 #define _tcscat strcat
 #define _tcslen strlen
 
+#ifndef _WIN32
 char* _strlwr(char* string);
 char* _strupr(char* string);
+#endif
 
 char* goastrdup(const char* src);
 unsigned short* goawstrdup(const unsigned short* src);
@@ -141,8 +143,8 @@ PRE_ALIGN(16);
 static char _mempool[MEMPOOL_SIZE]	POST_ALIGN(16);
 
 */
-#define PRE_ALIGN(x) // not needed
-#define POST_ALIGN(x) __attribute__((aligned(32)))
+#define PRE_ALIGN(x) ALIGN(x)
+#define POST_ALIGN(x)
 
 #define DIM(x) (sizeof(x) / sizeof((x)[0]))
 

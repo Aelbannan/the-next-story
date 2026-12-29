@@ -2,7 +2,7 @@
 #define RVL_SDK_IPC_PROFILE_H
 #include <types.h>
 
-#include <revolution/IPC/ipcclt.h>
+#include <revolution/ipc/ipcclt.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

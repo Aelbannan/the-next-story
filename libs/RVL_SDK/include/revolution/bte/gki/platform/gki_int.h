@@ -33,7 +33,7 @@
  ******************************************************************************/
 #ifndef GKI_INT_H
 #define GKI_INT_H
-#include "revolution/BTE/gki/common/gki_common.h"
+#include "revolution/bte/gki/common/gki_common.h"
 
 /**********************************************************************
 ** OS specific definitions

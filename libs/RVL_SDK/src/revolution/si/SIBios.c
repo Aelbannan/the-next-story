@@ -1,6 +1,6 @@
 #include <revolution/OS.h>
 #include <revolution/SI.h>
-#include <revolution/OS/OSSerial.h>
+#include <revolution/os/OSSerial.h>
 #include <revolution/VI.h>
 
 typedef enum {

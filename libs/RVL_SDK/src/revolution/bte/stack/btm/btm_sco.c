@@ -1,9 +1,9 @@
 #include <harness_catalog.h>
 
-#include "revolution/BTE/include/bt_target.h"
-#include "revolution/BTE/stack/include/bt_types.h"
-#include "revolution/BTE/gki/common/gki.h"
-#include "revolution/BTE/stack/include/hcidefs.h"
+#include "revolution/bte/include/bt_target.h"
+#include "revolution/bte/stack/include/bt_types.h"
+#include "revolution/bte/gki/common/gki.h"
+#include "revolution/bte/stack/include/hcidefs.h"
 
 /* btm_cb (retail .bss at 0x805BC2F8, size 0x27C4) is declared in btm_int.h as
    the Broadcom tBTM_CB whose overall layout does not match the Wii binary.
@@ -15,7 +15,7 @@
    rename it out of the way and declare our own retail-layout extern below
    (same per-TU overlay pattern as btm_pm.c / btm_dev.c). */
 #define btm_cb btm_cb_sdk
-#include "revolution/BTE/stack/btm/btm_int.h"
+#include "revolution/bte/stack/btm/btm_int.h"
 #undef btm_cb
 
 extern void LogMsg_0(UINT32 trace_set_mask, const char *fmt_str);

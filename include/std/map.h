@@ -2,6 +2,11 @@
 #ifndef STD_MAP_H
 #define STD_MAP_H
 
+#ifndef __MWERKS__
+// The port uses the native library. Below is the MSL version of the Wii, for reference.
+#include <map>
+#else
+
 #include <functional>
 #include <memory>
 #include <msl_utility>
@@ -752,5 +757,7 @@ public:
 };
 
 }  // namespace std
+
+#endif  // __MWERKS__
 
 #endif  // STD_MAP_H

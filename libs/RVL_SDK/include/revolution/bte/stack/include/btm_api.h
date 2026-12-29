@@ -39,9 +39,9 @@
 #ifndef BTM_API_H
 #define BTM_API_H
 
-#include "revolution/BTE/include/bt_target.h"
-#include "revolution/BTE/stack/include/sdp_api.h"
-#include "revolution/BTE/stack/include/hcidefs.h"
+#include "revolution/bte/include/bt_target.h"
+#include "revolution/bte/stack/include/sdp_api.h"
+#include "revolution/bte/stack/include/hcidefs.h"
 
 /*****************************************************************************
 **  DEVICE CONTROL and COMMON

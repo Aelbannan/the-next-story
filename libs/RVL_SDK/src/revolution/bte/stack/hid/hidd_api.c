@@ -1,10 +1,10 @@
 #include <string.h>
 
-#include <revolution/BTE/gki/common/gki.h>
-#include <revolution/BTE/stack/include/bt_types.h>
-#include <revolution/BTE/include/bt_trace.h>
-#include <revolution/BTE/stack/include/l2c_api.h>
-#include <revolution/BTE/stack/include/hiddefs.h>
+#include <revolution/bte/gki/common/gki.h>
+#include <revolution/bte/stack/include/bt_types.h>
+#include <revolution/bte/include/bt_trace.h>
+#include <revolution/bte/stack/include/l2c_api.h>
+#include <revolution/bte/stack/include/hiddefs.h>
 
 /* HID Device control block - defined in hidd_mgmt.c */
 /* Layout reconstructed from retail ASM offsets */

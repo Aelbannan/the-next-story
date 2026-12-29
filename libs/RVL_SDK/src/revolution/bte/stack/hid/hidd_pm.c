@@ -2,10 +2,10 @@
 // Power-management functions for the HID Device role.
 
 #include <string.h>
-#include <revolution/BTE/gki/common/gki.h>
-#include <revolution/BTE/stack/include/bt_types.h>
-#include <revolution/BTE/stack/include/btm_api.h>
-#include <revolution/BTE/stack/include/btu.h>
+#include <revolution/bte/gki/common/gki.h>
+#include <revolution/bte/stack/include/bt_types.h>
+#include <revolution/bte/stack/include/btm_api.h>
+#include <revolution/bte/stack/include/btu.h>
 
 // ------------------------------------------------------------------
 // hd_cb - HID device control block (BSS, size 0x144).

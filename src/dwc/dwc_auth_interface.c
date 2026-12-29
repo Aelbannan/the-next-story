@@ -128,7 +128,7 @@ typedef struct UserIdFile {
 
 static AuthResult s_auth_result;
 static ServiceLocatorResult s_svl_result;
-static UserIdFile s_save_data ALIGN(32);
+ALIGN(32) static UserIdFile s_save_data;
 static AuthWork* s_auth_work;
 static volatile int s_auth_state;  // volatile shows in 0x806D0980, 0x806D0C30 and 0x806D2BD0
 static DWC_AuthServer s_authserver;

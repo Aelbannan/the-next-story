@@ -67,8 +67,8 @@ typedef struct {
 static void THPAudioMixCallback(void);
 
 static THPSimpleControl SimpleControl;
-static u8 WorkBuffer[64] ALIGN(32);
-static s16 SoundBuffer[2][SOUND_BUFFER_SIZE / 2] ALIGN(32);
+ALIGN(32) static u8 WorkBuffer[64];
+ALIGN(32) static s16 SoundBuffer[2][SOUND_BUFFER_SIZE / 2];
 
 static BOOL Initialized;
 static s32 SoundBufferIndex;

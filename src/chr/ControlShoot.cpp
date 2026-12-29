@@ -5,7 +5,7 @@
 #include "MP/Manager2.h"
 #include "atn/MatrixUtil.h"
 #include "chr/ControlExtern.h"
-#include "revolution/mtx.h"
+#include "revolution/MTX.h"
 
 namespace chr {
 

@@ -17,7 +17,7 @@ public:
 
     int mTimer;  // +0x00: calls until the data is sent
     int mSize;   // +0x04
-    char mBuffer[BUFFER_SIZE] __attribute__((aligned(32)));  // +0x20
+    ALIGN(32) char mBuffer[BUFFER_SIZE];  // +0x20
 
     PPDATA() { Clear(); }
 

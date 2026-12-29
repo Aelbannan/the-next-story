@@ -9,7 +9,7 @@
 #include "GimmickCommon.h"
 #include "Np131LivingArmor.h"
 #include "atn/MatrixUtil.h"
-#include "revolution/mtx.h"
+#include "revolution/MTX.h"
 
 namespace chr {
 

@@ -15,7 +15,7 @@
  * Define ResName pascal string for file resource groups.
  */
 #define NW4R_G3D_RESFILE_NAME_DEF(VAR, STR)                                    \
-    nw4r::g3d::ResNameData27 ResNameData_##VAR ALIGN(32) = {sizeof(STR) - 1,   \
+    ALIGN(32) nw4r::g3d::ResNameData27 ResNameData_##VAR = {sizeof(STR) - 1,   \
                                                             STR}
 
 /**
@@ -79,7 +79,7 @@
     static const char* ResClassName() { return #TCLS; }                        \
                                                                                \
     explicit TCLS(void* p = NULL) : nw4r::g3d::ResCommon<TDATA>(p) {          \
-        NW4R_ASSERT(!((u32)p & ALIGN));                                        \
+        NW4R_ASSERT(!((uintptr_t)p & ALIGN));                                  \
     }                                                                          \
                                                                                \
     /* MWCC parses deferred inline bodies last-declared first, so declaring */ \

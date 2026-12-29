@@ -2,6 +2,11 @@
 #ifndef STD_STREAMBUF_H
 #define STD_STREAMBUF_H
 
+#ifndef __MWERKS__
+// The port uses the native library. Below is the MSL version of the Wii, for reference.
+#include <streambuf>
+#else
+
 #include "std/ios.h"
 
 namespace std {
@@ -159,5 +164,7 @@ ostreambuf_iterator<charT, traits>& ostreambuf_iterator<charT, traits>::operator
 }
 
 }  // namespace std
+
+#endif  // __MWERKS__
 
 #endif  // STD_STREAMBUF_H

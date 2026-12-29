@@ -2,6 +2,11 @@
 #ifndef STD_IOS_H
 #define STD_IOS_H
 
+#ifndef __MWERKS__
+// The port uses the native library. Below is the MSL version of the Wii, for reference.
+#include <ios>
+#else
+
 #include <stdexcept>
 
 #include "std/basic_string.h"
@@ -240,5 +245,7 @@ private:
 };
 
 }  // namespace std
+
+#endif  // __MWERKS__
 
 #endif  // STD_IOS_H

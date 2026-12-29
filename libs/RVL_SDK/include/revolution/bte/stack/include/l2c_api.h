@@ -26,9 +26,9 @@
 #ifndef L2C_API_H
 #define L2C_API_H
 
-#include "revolution/BTE/include/bt_target.h"
-#include "revolution/BTE/stack/include/l2cdefs.h"
-#include "revolution/BTE/stack/include/hcidefs.h"
+#include "revolution/bte/include/bt_target.h"
+#include "revolution/bte/stack/include/l2cdefs.h"
+#include "revolution/bte/stack/include/hcidefs.h"
 
 /*****************************************************************************
 **  Constants

@@ -2,7 +2,7 @@
 #define RVL_SDK_IPC_MAIN_H
 #include <types.h>
 
-#include <revolution/IPC/ipcHardware.h>
+#include <revolution/ipc/ipcHardware.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

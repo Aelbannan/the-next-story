@@ -2,7 +2,7 @@
 #define RVL_SDK_NAND_CORE_H
 #include <types.h>
 
-#include <revolution/NAND/nand.h>
+#include <revolution/nand/nand.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

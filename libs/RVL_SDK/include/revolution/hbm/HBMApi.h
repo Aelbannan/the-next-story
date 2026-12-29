@@ -1,10 +1,12 @@
 #ifndef HOME_BUTTON_MINI_LIB_API_H
 #define HOME_BUTTON_MINI_LIB_API_H
+#include <types.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#include <revolution/HBM/HBMTypes.h>
+#include <revolution/hbm/HBMTypes.h>
 
 void HBMCreate(const HBMDataInfo* pHBInfo);
 void HBMCreateSound(void* soundData, void* memBuf, u32 memSize);

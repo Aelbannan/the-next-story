@@ -38,7 +38,7 @@
 #ifndef BTE_H
 #define BTE_H
 
-#include "revolution/BTE/include/bt_target.h"
+#include "revolution/bte/include/bt_target.h"
 
 /* by default on shutdown, baudrate is reset 115kbits. this should NOT be need for platforms
  * that kill BTE driver and remove/reset BT chip
@@ -123,7 +123,7 @@ typedef struct tBAUD_REG_tag {
     UINT8 ExplicitBaudRate3;
 } tBAUD_REG;
 
-#include "revolution/BTE/gki/common/gki.h"
+#include "revolution/bte/gki/common/gki.h"
 
 extern const tBAUD_REG baud_rate_regs[];
 

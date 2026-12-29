@@ -2,7 +2,7 @@
  * Modified from decompilation by riidefi in WiiCore
  */
 
-#include <revolution/OS/OSError.h>
+#include <revolution/os/OSError.h>
 
 #include <revolution/ARC.h>
 

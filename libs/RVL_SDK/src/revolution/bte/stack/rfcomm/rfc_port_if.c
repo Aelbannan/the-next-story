@@ -3,7 +3,7 @@
 
 #include <harness_catalog.h>
 
-#include "revolution/BTE/stack/rfcomm/rfc_int.h"
+#include "revolution/bte/stack/rfcomm/rfc_int.h"
 
 tRFC_CB rfc_cb;
 

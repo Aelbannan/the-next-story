@@ -4,10 +4,10 @@
 #include <string.h>
 
 /* BTE data types must come before any BTE headers */
-#include <revolution/BTE/gki/platform/data_types.h>
-#include <revolution/BTE/stack/include/bt_types.h>
-#include <revolution/BTE/bta/include/bd.h>
-#include <revolution/BTE/bta/include/bta_hh_api.h>
+#include <revolution/bte/gki/platform/data_types.h>
+#include <revolution/bte/stack/include/bt_types.h>
+#include <revolution/bte/bta/include/bd.h>
+#include <revolution/bte/bta/include/bta_hh_api.h>
 
 /* Trace/logging function declarations (from bt_trace.h, isolated to avoid dependency chain) */
 extern UINT8 appl_trace_level;

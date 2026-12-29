@@ -623,7 +623,7 @@ bool HitSphereTriangle(ColliResult* entry, const Sphere& sphere, const Triangle&
     // Not used, but the game aligns the stack frame to 64 here. None of the used values can have the alignment, that
     // would move them; only an unused local made of several Vector3 gives the same code. So it is the transformed
     // triangle; its name and type are not proven.
-    Triangle world __attribute__((aligned(64)));
+    ALIGN(64) Triangle world;
     Vector3 center = matrix * triangle.mCenter;
     float triangleRadius = triangle.mRadius * scale;
     Vector3 diff = center - sphere.mCenter;

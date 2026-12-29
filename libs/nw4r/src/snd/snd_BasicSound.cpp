@@ -193,7 +193,7 @@ void BasicSound::Update() {
         startPlayer = true;
     }
 
-    if (rPlayer.IsStarted() && mUpdateCounter < ULONG_MAX) {
+    if (rPlayer.IsStarted() && mUpdateCounter < UINT32_MAX) {
         mUpdateCounter++;
     }
 

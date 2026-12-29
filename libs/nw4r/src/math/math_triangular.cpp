@@ -71,6 +71,7 @@ f32 CosFIdx(f32 fidx) {
 }
 
 void SinCosFIdx(register f32* pSin, register f32* pCos, register f32 fidx) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     register u32 idx; // r31
     register f32 abs_fidx; // f31
     register f32 r; // f30
@@ -143,6 +144,23 @@ void SinCosFIdx(register f32* pSin, register f32* pCos, register f32 fidx) {
         psq_st result, 0(pSin), 1, 0;
     )
 
+#else
+    f32 abs_fidx = FAbs(fidx);
+
+    while (abs_fidx > 65536.0f) {
+        abs_fidx -= 65536.0f;
+    }
+
+    u16 whole = F32ToU16(abs_fidx);
+    f32 frac = abs_fidx - U16ToF32(whole);
+
+    const detail::SinCosSample& rSample = detail::gSinCosTbl[whole & 255];
+    f32 sin = rSample.sin_val + frac * rSample.sin_delta;
+    f32 cos = rSample.cos_val + frac * rSample.cos_delta;
+
+    *pCos = cos;
+    *pSin = (fidx < 0.0f) ? -sin : sin;
+#endif
 }
 
 

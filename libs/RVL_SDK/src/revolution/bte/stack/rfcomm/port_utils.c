@@ -5,9 +5,9 @@
 #include <harness_catalog.h>
 #include <string.h>
 
-#include "revolution/BTE/stack/rfcomm/rfc_int.h"
-#include "revolution/BTE/stack/btm/btm_int.h"
-#include "revolution/BTE/include/bt_trace.h"
+#include "revolution/bte/stack/rfcomm/rfc_int.h"
+#include "revolution/bte/stack/btm/btm_int.h"
+#include "revolution/bte/include/bt_trace.h"
 
 /* ========================================================================
  * port_select_mtu - select MTU and compute credit parameters

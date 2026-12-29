@@ -2,6 +2,11 @@
 #ifndef STD_IOSFWD_H
 #define STD_IOSFWD_H
 
+#ifndef __MWERKS__
+// The port uses the native library. Below is the MSL version of the Wii, for reference.
+#include <iosfwd>
+#else
+
 namespace std {
 
 // As in <iosfwd>. The compiler writes out the functions of class templates in the reverse order of these declarations:
@@ -17,5 +22,7 @@ template <class charT, class traits>
 class basic_ostream;
 
 }  // namespace std
+
+#endif  // __MWERKS__
 
 #endif  // STD_IOSFWD_H

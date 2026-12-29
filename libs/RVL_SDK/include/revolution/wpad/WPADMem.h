@@ -2,7 +2,7 @@
 #define RVL_SDK_WPAD_MEM_H
 #include <types.h>
 
-#include <revolution/WPAD/WPAD.h>
+#include <revolution/wpad/WPAD.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

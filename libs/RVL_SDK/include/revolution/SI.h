@@ -4,13 +4,15 @@
 
 #ifndef RVL_SDK_PUBLIC_SI_H
 #define RVL_SDK_PUBLIC_SI_H
+#include <types.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#include <revolution/SI/SIBios.h>
-#include <revolution/SI/SIHardware.h>
-#include <revolution/SI/SISamplingRate.h>
+#include <revolution/si/SIBios.h>
+#include <revolution/si/SIHardware.h>
+#include <revolution/si/SISamplingRate.h>
 
 #ifdef __cplusplus
 }

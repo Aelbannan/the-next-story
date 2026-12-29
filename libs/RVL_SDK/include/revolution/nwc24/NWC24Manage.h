@@ -2,7 +2,7 @@
 #define RVL_SDK_NWC24_MANAGE_H
 #include <types.h>
 
-#include <revolution/NWC24/NWC24Types.h>
+#include <revolution/nwc24/NWC24Types.h>
 
 #ifdef __cplusplus
 extern "C" {

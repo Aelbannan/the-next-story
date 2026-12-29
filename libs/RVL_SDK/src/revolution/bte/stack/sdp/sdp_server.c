@@ -16,10 +16,10 @@
 #define SDP_MAX_UUID_FILTERS 16
 #define SDP_MAX_ATTR_FILTERS 16
 
-#include "revolution/BTE/include/bt_target.h"
-#include "revolution/BTE/gki/common/gki.h"
-#include "revolution/BTE/stack/include/bt_types.h"
-#include "revolution/BTE/stack/include/l2c_api.h"
+#include "revolution/bte/include/bt_target.h"
+#include "revolution/bte/gki/common/gki.h"
+#include "revolution/bte/stack/include/bt_types.h"
+#include "revolution/bte/stack/include/l2c_api.h"
 
 /* ------------------------------------------------------------------ */
 /* SDP connection control block (sdp_int.h)                            */

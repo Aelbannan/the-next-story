@@ -27,6 +27,9 @@ public:
     void FreeAxVoice(AxVoice* pVoice);
 
     void ReserveForFreeAxVoice(AxVoice* pVoice);
+#if !defined(__MWERKS__)
+    AxVoice* FindAxVoice(const AXVPB* pVpb);
+#endif
     void FreeAllReservedAxVoice();
 
 public:

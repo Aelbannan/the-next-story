@@ -3,7 +3,7 @@
 // level to DEBUG, and initialises the connection subsystem.
 
 #include <string.h>
-#include <revolution/BTE/gki/platform/data_types.h>
+#include <revolution/bte/gki/platform/data_types.h>
 
 /* GAP control block structure -- defined here since no public header exists.
    Total size 0x3AC bytes, allocated as a global at 0x805CEAC0. */

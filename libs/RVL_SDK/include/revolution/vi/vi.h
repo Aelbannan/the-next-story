@@ -3,7 +3,7 @@
 #include <types.h>
 
 #include <revolution/GX.h>
-#include <revolution/VI/vitypes.h>
+#include <revolution/vi/vitypes.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

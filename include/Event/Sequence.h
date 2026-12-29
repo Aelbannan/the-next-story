@@ -569,4 +569,7 @@ inline Actor* FindActor(Action* action) {
 
 }  // namespace Event
 
+// The functions of DataManager<Actor> need the whole class. Not at the top, because Actor.h may include this file.
+#include "Event/Actor.h"
+
 #endif  // EVENT_SEQUENCE_H

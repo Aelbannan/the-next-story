@@ -191,7 +191,7 @@ int NHTTPi_SocRecv(NHTTPMutexInfo* mutexInfo, NHTTPRequestInfo* request, int soc
 
 // 0x8069C4A4: sends, the data of each call is aligned to 32 bytes
 int NHTTPi_SocSend_sub(int socket, const char* data, u32 size, int flags) {
-    char block[32] ALIGN(32);
+    ALIGN(32) char block[32];
     u32 length = (u32)data % 32 != 0 ? 32 - (u32)data % 32 : 0;
     int sent = 0;
     int result;

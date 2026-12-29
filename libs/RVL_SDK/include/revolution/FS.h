@@ -4,11 +4,13 @@
 
 #ifndef RVL_SDK_PUBLIC_FS_H
 #define RVL_SDK_PUBLIC_FS_H
+#include <types.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#include <revolution/FS/fs.h>
+#include <revolution/fs/fs.h>
 
 #ifdef __cplusplus
 }

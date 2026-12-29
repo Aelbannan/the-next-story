@@ -1,6 +1,11 @@
 #ifndef STD_LIST_H
 #define STD_LIST_H
 
+#ifndef __MWERKS__
+// The port uses the native library. Below is the MSL version of the Wii, for reference.
+#include <list>
+#else
+
 #include <memory>
 #include <msl_utility>
 
@@ -214,5 +219,7 @@ public:
 };
 
 }  // namespace std
+
+#endif  // __MWERKS__
 
 #endif  // STD_LIST_H

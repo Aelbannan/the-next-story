@@ -1,0 +1,132 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "compile-check",
+      "displayName": "64-bit Compile Check (no Aurora)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/compile-check",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "TNS_ENABLE_AURORA": "OFF"
+      }
+    },
+    {
+      "name": "windows-x64-msvc",
+      "displayName": "Windows x64 (Debug + Aurora, MSVC)",
+      "description": "Run it in an x64 developer prompt of Visual Studio",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/windows-x64-msvc",
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl",
+        "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreadedDLL",
+        "TNS_ENABLE_AURORA": "ON"
+      }
+    },
+    {
+      "name": "windows-x64-relwithdebinfo",
+      "displayName": "Windows x64 (RelWithDebInfo + Aurora, clang-cl)",
+      "description": "Run it in an x64 developer prompt of Visual Studio",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/windows-x64-relwithdebinfo",
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_C_COMPILER": "clang-cl",
+        "CMAKE_CXX_COMPILER": "clang-cl",
+        "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreadedDLL",
+        "TNS_ENABLE_AURORA": "ON"
+      }
+    },
+    {
+      "name": "macos-arm64",
+      "displayName": "macOS arm64 (Debug + Aurora)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/macos-arm64",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "TNS_ENABLE_AURORA": "ON"
+      }
+    },
+    {
+      "name": "linux-x64-relwithdebinfo",
+      "displayName": "Linux x64 (RelWithDebInfo + Aurora)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/linux-x64-relwithdebinfo",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "TNS_ENABLE_AURORA": "ON"
+      }
+    },
+    {
+      "name": "android-arm64-relwithdebinfo",
+      "displayName": "Android arm64-v8a (RelWithDebInfo + Aurora, Vulkan 1.1+)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/android-arm64-relwithdebinfo",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_TOOLCHAIN_FILE": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake",
+        "ANDROID_ABI": "arm64-v8a",
+        "ANDROID_PLATFORM": "android-28",
+        "ANDROID_STL": "c++_static",
+        "ANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES": "ON",
+        "TNS_ENABLE_AURORA": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "compile-check",
+      "configurePreset": "compile-check",
+      "targets": [
+        "tns_compile_all"
+      ]
+    },
+    {
+      "name": "windows-x64-msvc",
+      "configurePreset": "windows-x64-msvc",
+      "targets": [
+        "tns_compile_all"
+      ]
+    },
+    {
+      "name": "windows-x64-relwithdebinfo",
+      "configurePreset": "windows-x64-relwithdebinfo",
+      "targets": [
+        "tns_compile_all"
+      ]
+    },
+    {
+      "name": "macos-arm64",
+      "configurePreset": "macos-arm64",
+      "targets": [
+        "tns_compile_all"
+      ]
+    },
+    {
+      "name": "linux-x64-relwithdebinfo",
+      "configurePreset": "linux-x64-relwithdebinfo",
+      "targets": [
+        "tns_compile_all"
+      ]
+    },
+    {
+      "name": "android-arm64-relwithdebinfo",
+      "configurePreset": "android-arm64-relwithdebinfo",
+      "targets": [
+        "tns_compile_all"
+      ]
+    }
+  ]
+}

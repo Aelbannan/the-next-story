@@ -2,7 +2,7 @@
 #define HOME_BUTTON_MINI_LIB_BASE_H
 #include <HBMGUIManager.h>
 #include <HBMRes.h>
-#include <revolution/HBM/HBMTypes.h>
+#include <revolution/hbm/HBMTypes.h>
 
 #include <nw4hbm/lyt.h>
 #include <nw4hbm/ut.h>

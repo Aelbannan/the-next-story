@@ -170,7 +170,7 @@ public:
     int mHomeMenuWait;                // +0x174: the home button menu stays closed while this is positive
     NANDCommandBlock mBlock;          // +0x178
     NANDFileInfo mFileInfo;           // +0x234
-    unsigned char mSafeBuffer[0x8000] ALIGN(32);  // +0x2C0, for NANDSimpleSafeOpenAsync
+    ALIGN(32) unsigned char mSafeBuffer[0x8000];  // +0x2C0, for NANDSimpleSafeOpenAsync
     D2A_Task* mLayout;                // +0x82C0
 };
 

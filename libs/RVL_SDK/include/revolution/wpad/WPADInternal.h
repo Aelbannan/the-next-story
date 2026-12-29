@@ -3,9 +3,9 @@
 #include <types.h>
 
 // Public API
-#include <revolution/WPAD/WPAD.h>
-#include <revolution/WPAD/WPADHIDParser.h>
-#include <revolution/WPAD/WPADMem.h>
+#include <revolution/wpad/WPAD.h>
+#include <revolution/wpad/WPADHIDParser.h>
+#include <revolution/wpad/WPADMem.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -203,8 +203,8 @@ typedef struct WPADMPCertNum {
 typedef struct WPADCB {
     WPADGameInfo gameInfo; // at 0x0
     s32 gameInfoErr[2];    // at 0x38 (github.com/ACreTeam/cf-decomp)
-    u8 rxBufMain[RX_BUFFER_SIZE] ALIGN(32); // at 0x40
-    u8 rxBufs[2][RX_BUFFER_SIZE] ALIGN(32); // at 0xA0
+    ALIGN(32) u8 rxBufMain[RX_BUFFER_SIZE]; // at 0x40
+    ALIGN(32) u8 rxBufs[2][RX_BUFFER_SIZE]; // at 0xA0
     WPADCommandQueue stdCmdQueue;      // at 0x160
     WPADCommand stdCmdQueueList[24];   // at 0x16C
     WPADCommandQueue extCmdQueue;      // at 0x5EC

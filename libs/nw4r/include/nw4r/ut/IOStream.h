@@ -30,8 +30,8 @@ namespace nw4r {
 namespace ut {
 template <typename T>
 inline void* RoundUp(T* pPtr, unsigned int alignment) {
-    u32 value = reinterpret_cast<u32>(pPtr);
-    u32 rounded = (alignment + value - 1) & ~(alignment - 1);
+    uintptr_t mask = alignment - 1;
+    uintptr_t rounded = (reinterpret_cast<uintptr_t>(pPtr) + mask) & ~mask;
     return reinterpret_cast<void*>(rounded);
 }
 

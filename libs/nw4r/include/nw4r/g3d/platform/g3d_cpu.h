@@ -2,6 +2,8 @@
 #define NW4R_G3D_PLATFORM_CPU_H
 #include <nw4r/types_nw4r.h>
 
+#include <nw4r/math/math_arithmetic.h>
+
 #include <revolution/OS.h>
 
 namespace nw4r {
@@ -20,9 +22,7 @@ namespace fastcast {
  *
  ******************************************************************************/
 inline f32 U8_0ToF32(const u8* pPtr) {
-    f32 x;
-    OSu8tof32(const_cast<u8*>(pPtr), &x);
-    return x;
+    return static_cast<f32>(*pPtr);
 }
 
 /******************************************************************************
@@ -31,9 +31,7 @@ inline f32 U8_0ToF32(const u8* pPtr) {
  *
  ******************************************************************************/
 inline f32 U16_0ToF32(const u16* pPtr) {
-    f32 x;
-    OSu16tof32(const_cast<u16*>(pPtr), &x);
-    return x;
+    return static_cast<f32>(*pPtr);
 }
 
 /******************************************************************************
@@ -42,6 +40,7 @@ inline f32 U16_0ToF32(const u16* pPtr) {
  *
  ******************************************************************************/
 inline f32 S7_8ToF32(register const s16* pPtr) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     register f32 f;
 
     ASM (
@@ -49,9 +48,13 @@ inline f32 S7_8ToF32(register const s16* pPtr) {
     )
 
     return f;
+#else
+    return static_cast<f32>(*pPtr) * (1.0f / 256.0f);
+#endif
 }
 
 inline f32 S10_5ToF32(register const s16* pPtr) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     register f32 f;
 
     ASM (
@@ -59,6 +62,9 @@ inline f32 S10_5ToF32(register const s16* pPtr) {
     )
 
     return f;
+#else
+    return static_cast<f32>(*pPtr) * (1.0f / 32.0f);
+#endif
 }
 
 /******************************************************************************
@@ -67,12 +73,17 @@ inline f32 S10_5ToF32(register const s16* pPtr) {
  *
  ******************************************************************************/
 inline u8 F32ToU8_0(f32 f) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     u8 x;
     OSf32tou8(&f, &x);
     return x;
+#else
+    return math::detail::QuantizeF32<u8>(f);
+#endif
 }
 
 inline s16 F32ToS10_5(register f32 f) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     s16 x;
     register s16* pPtr = &x;
 
@@ -81,6 +92,9 @@ inline s16 F32ToS10_5(register f32 f) {
     )
 
     return x;
+#else
+    return math::detail::QuantizeF32<s16>(f * 32.0f);
+#endif
 }
 
 /******************************************************************************

@@ -9,12 +9,7 @@
 #include "atn/Task.h"
 #include "atn/Vector3.h"
 
-namespace std {
-template <class charT>
-struct char_traits;
-template <class charT, class traits>
-class basic_ostream;
-}  // namespace std
+#include <iosfwd>
 
 // Sets the key and group of the effects that the next Play calls create. The key can be any address: it is
 // only stored here and compared by EffectManager::GroupCheck and GroupClear.

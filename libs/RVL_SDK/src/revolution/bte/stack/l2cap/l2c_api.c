@@ -3,17 +3,17 @@
 
 #define REVOLUTION 1
 
-#include <revolution/BTE/include/bt_target.h>
-#include <revolution/BTE/stack/include/bt_types.h>
-#include <revolution/BTE/gki/common/gki.h>
+#include <revolution/bte/include/bt_target.h>
+#include <revolution/bte/stack/include/bt_types.h>
+#include <revolution/bte/gki/common/gki.h>
 #include <string.h>
 
-#include <revolution/BTE/stack/include/btm_api.h>
-#include <revolution/BTE/stack/include/btu.h>
-#include <revolution/BTE/stack/include/hcidefs.h>
-#include <revolution/BTE/stack/include/l2c_api.h>
-#include <revolution/BTE/stack/include/l2cdefs.h>
-#include <revolution/BTE/include/bt_trace.h>
+#include <revolution/bte/stack/include/btm_api.h>
+#include <revolution/bte/stack/include/btu.h>
+#include <revolution/bte/stack/include/hcidefs.h>
+#include <revolution/bte/stack/include/l2c_api.h>
+#include <revolution/bte/stack/include/l2cdefs.h>
+#include <revolution/bte/include/bt_trace.h>
 
 /* Link pool size in the retail l2cb. */
 #define L2C_MAX_LINKS               4

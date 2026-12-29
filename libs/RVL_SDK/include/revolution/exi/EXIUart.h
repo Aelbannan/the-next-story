@@ -2,7 +2,7 @@
 #define RVL_SDK_EXI_UART_H
 #include <types.h>
 
-#include <revolution/EXI/EXICommon.h>
+#include <revolution/exi/EXICommon.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

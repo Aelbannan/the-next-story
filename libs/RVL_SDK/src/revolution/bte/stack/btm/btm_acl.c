@@ -9,7 +9,7 @@
 #include <harness_catalog.h>
 #include "revolution/bte/stack/include/bt_types.h"
 #include "revolution/bte/stack/include/hcidefs.h"
-#include "revolution/BTE/gki/common/gki.h"
+#include "revolution/bte/gki/common/gki.h"
 
 extern void LogMsg_0(UINT32 trace_set_mask, const char *fmt_str);
 extern void LogMsg_1(UINT32 trace_set_mask, const char *fmt_str, UINT32 p1);

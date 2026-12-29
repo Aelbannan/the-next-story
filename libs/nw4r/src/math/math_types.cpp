@@ -5,6 +5,7 @@ namespace nw4r {
 namespace math {
 
 MTX33* MTX33Identity(register MTX33* pMtx) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     register f32 c_00 = 0.0f, c_10 = 1.0f;
     register f32 c_11;
 
@@ -20,9 +21,19 @@ MTX33* MTX33Identity(register MTX33* pMtx) {
     )
 
     return pMtx;
+#else
+    for (int row = 0; row < 3; row++) {
+        for (int col = 0; col < 3; col++) {
+            pMtx->m[row][col] = row == col ? 1.0f : 0.0f;
+        }
+    }
+
+    return pMtx;
+#endif
 }
 
 MTX33* MTX34ToMTX33(register MTX33* pOut, register const MTX34* pIn) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     register f32 row0a, row0b, row1a, row1b, row2a, row2b;
 
     ASM (
@@ -42,11 +53,24 @@ MTX33* MTX34ToMTX33(register MTX33* pOut, register const MTX34* pIn) {
     )
 
     return pOut;
+#else
+    // Copy the input first, the matrices may overlap
+    const _MTX34 in = *pIn;
+
+    for (int row = 0; row < 3; row++) {
+        for (int col = 0; col < 3; col++) {
+            pOut->m[row][col] = in.m[row][col];
+        }
+    }
+
+    return pOut;
+#endif
 }
 
 #define nofralloc
 
 MTX34* MTX34Zero(register MTX34* pMtx) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     register f32 c_zero = 0.0f;
 
     ASM (
@@ -59,10 +83,18 @@ MTX34* MTX34Zero(register MTX34* pMtx) {
     )
 
     return pMtx;
+#else
+    for (int i = 0; i < 3 * 4; i++) {
+        pMtx->a[i] = 0.0f;
+    }
+
+    return pMtx;
+#endif
 }
 
 MTX34* MTX34Scale(register MTX34* pOut, register const MTX34* pIn,
                   register const VEC3* pScale) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     register f32 xy, z;
     register f32 row0a, row0b;
     register f32 row1a, row1b;
@@ -95,10 +127,26 @@ MTX34* MTX34Scale(register MTX34* pOut, register const MTX34* pIn,
     )
 
     return pOut;
+#else
+    const f32 x = pScale->x;
+    const f32 y = pScale->y;
+    const f32 z = pScale->z;
+
+    // The translation column is copied unchanged
+    for (int row = 0; row < 3; row++) {
+        pOut->m[row][0] = pIn->m[row][0] * x;
+        pOut->m[row][1] = pIn->m[row][1] * y;
+        pOut->m[row][2] = pIn->m[row][2] * z;
+        pOut->m[row][3] = pIn->m[row][3];
+    }
+
+    return pOut;
+#endif
 }
 
 MTX34* MTX34Trans(register MTX34* pOut, register const MTX34* pIn,
                   register const VEC3* pTrans) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     register f32 xy, z;
     register f32 row0a, row0b;
     register f32 row1a, row1b;
@@ -148,6 +196,25 @@ MTX34* MTX34Trans(register MTX34* pOut, register const MTX34* pIn,
     )
 
     return pOut;
+#else
+    const f32 x = pTrans->x;
+    const f32 y = pTrans->y;
+    const f32 z = pTrans->z;
+
+    for (int row = 0; row < 3; row++) {
+        const f32 m0 = pIn->m[row][0];
+        const f32 m1 = pIn->m[row][1];
+        const f32 m2 = pIn->m[row][2];
+        const f32 m3 = pIn->m[row][3];
+
+        pOut->m[row][0] = m0;
+        pOut->m[row][1] = m1;
+        pOut->m[row][2] = m2;
+        pOut->m[row][3] = (m2 * z + m0 * x) + (m3 + m1 * y);
+    }
+
+    return pOut;
+#endif
 }
 
 MTX34* MTX34RotAxisFIdx(MTX34* pMtx, const VEC3* pAxis, f32 fidx) {
@@ -229,6 +296,7 @@ VEC3* VEC3TransformNormal(VEC3* pOut, const MTX34* pMtx, const VEC3* pVec) {
 }
 
 MTX44* MTX44Identity(register MTX44* pMtx) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     register f32 c_zero = 0.0f, c_one = 1.0f;
     register f32 c_01, c_10;
 
@@ -247,9 +315,19 @@ MTX44* MTX44Identity(register MTX44* pMtx) {
     )
 
     return pMtx;
+#else
+    for (int row = 0; row < 4; row++) {
+        for (int col = 0; col < 4; col++) {
+            pMtx->m[row][col] = row == col ? 1.0f : 0.0f;
+        }
+    }
+
+    return pMtx;
+#endif
 }
 
 MTX44* MTX44Copy(register MTX44* pDst, register const MTX44* pSrc) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     register f32 row0a, row0b;
     register f32 row1a, row1b;
     register f32 row2a, row2b;
@@ -276,6 +354,10 @@ MTX44* MTX44Copy(register MTX44* pDst, register const MTX44* pSrc) {
     )
 
     return pDst;
+#else
+    *pDst = *pSrc;
+    return pDst;
+#endif
 }
 
 } // namespace math

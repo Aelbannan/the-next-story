@@ -15,8 +15,8 @@
 #include <harness_catalog.h>
 #include <string.h>
 
-#include "revolution/BTE/stack/rfcomm/rfc_int.h"
-#include "revolution/BTE/include/bt_trace.h"
+#include "revolution/bte/stack/rfcomm/rfc_int.h"
+#include "revolution/bte/include/bt_trace.h"
 
 /* Continuation of PORT_Open after the multiplexer start handshake. */
 void port_open_continue(tPORT* p_port)

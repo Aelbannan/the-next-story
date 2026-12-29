@@ -1,6 +1,6 @@
 #include <revolution/OS.h>
 #include <revolution/WPAD.h>
-#include <revolution/WPAD/WPADInternal.h>
+#include <revolution/wpad/WPADInternal.h>
 
 void WPADiClearMemBlock(s32 chan) {
     WPADMemBlock* block = &__rvl_p_wpadcb[chan]->memBlock;

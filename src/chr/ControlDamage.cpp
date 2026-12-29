@@ -16,7 +16,7 @@
 #include "chr/ControlExtern.h"
 #include "db/ColliAttrTable.h"
 #include "gmk/ScriptParam.h"
-#include "revolution/mtx.h"
+#include "revolution/MTX.h"
 
 namespace chr {
 

@@ -3,7 +3,7 @@
 #include <types.h>
 
 // Public API
-#include <revolution/WUD/WUD.h>
+#include <revolution/wud/WUD.h>
 
 #include <revolution/BTE.h>
 #include <revolution/OS.h>

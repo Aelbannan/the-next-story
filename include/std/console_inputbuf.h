@@ -2,6 +2,11 @@
 #ifndef STD_CONSOLE_INPUTBUF_H
 #define STD_CONSOLE_INPUTBUF_H
 
+#ifndef __MWERKS__
+// The port uses the native library. Below is the MSL version of the Wii, for reference.
+#include <streambuf>
+#else
+
 #include <algorithm>
 #include <stdexcept>
 #include <stdio.h>
@@ -252,5 +257,7 @@ typename console_inputbuf<charT, traits>::int_type console_inputbuf<charT, trait
 }
 
 }  // namespace Metrowerks
+
+#endif  // __MWERKS__
 
 #endif  // STD_CONSOLE_INPUTBUF_H

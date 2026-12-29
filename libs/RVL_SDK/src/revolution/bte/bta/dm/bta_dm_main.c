@@ -1,10 +1,10 @@
 // Decompiled state machine dispatch tables and executors for BTA device manager.
 
 #include <types.h>
-#include <revolution/BTE/gki/common/gki.h>
-#include <revolution/BTE/gki/platform/data_types.h>
-#include <revolution/BTE/stack/include/bt_types.h>
-#include <revolution/BTE/bta/sys/bta_sys.h>
+#include <revolution/bte/gki/common/gki.h>
+#include <revolution/bte/gki/platform/data_types.h>
+#include <revolution/bte/stack/include/bt_types.h>
+#include <revolution/bte/bta/sys/bta_sys.h>
 #include <revolution/bte/bta/dm/bta_dm_int.h>
 
 /* --- DM control block --- */

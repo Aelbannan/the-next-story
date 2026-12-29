@@ -2,8 +2,8 @@
 #define RVL_SDK_OS_H
 #include <types.h>
 
-#include <revolution/OS/OSContext.h>
-#include <revolution/OS/OSExec.h>
+#include <revolution/os/OSContext.h>
+#include <revolution/os/OSExec.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

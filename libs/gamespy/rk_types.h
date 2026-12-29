@@ -54,7 +54,11 @@ typedef unk32 unk;
 #define MW_PRAG_PACKED
 #define MW_PRAG_NO_WARN_10216
 
+#ifdef _MSC_VER
 #define FORCE_INLINE __forceinline
+#else
+#define FORCE_INLINE inline __attribute__((always_inline))
+#endif
 #define NEVER_INLINE
 #endif
 
@@ -125,4 +129,4 @@ private:
 
 #define INLINE_ELSEWHERE(x)
 
-inline u32 min32(u32 a, u32 b) { return a <= b ? a : b; }
+static inline u32 min32(u32 a, u32 b) { return a <= b ? a : b; }

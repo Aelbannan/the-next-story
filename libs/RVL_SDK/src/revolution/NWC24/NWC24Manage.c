@@ -1,5 +1,5 @@
 #include <revolution/NWC24.h>
-#include <revolution/NWC24/NWC24Manage.h>
+#include <revolution/nwc24/NWC24Manage.h>
 #include <revolution/OS.h>
 #include <revolution/version.h>
 

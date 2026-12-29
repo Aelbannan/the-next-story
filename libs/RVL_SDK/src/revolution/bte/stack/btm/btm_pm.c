@@ -35,19 +35,19 @@
 
 #include <string.h>
 
-#include "revolution/BTE/include/bt_target.h"
-#include "revolution/BTE/include/bt_trace.h"
-#include "revolution/BTE/stack/include/bt_types.h"
-#include "revolution/BTE/gki/platform/data_types.h"
+#include "revolution/bte/include/bt_target.h"
+#include "revolution/bte/include/bt_trace.h"
+#include "revolution/bte/stack/include/bt_types.h"
+#include "revolution/bte/gki/platform/data_types.h"
 
 /* btm_int.h declares `extern tBTM_CB btm_cb;` whose layout does not match
  * retail; rename that declaration out of the way and declare our own
  * retail-layout extern below. */
 #define btm_cb btm_cb_sdk
-#include "revolution/BTE/stack/btm/btm_int.h"
+#include "revolution/bte/stack/btm/btm_int.h"
 #undef btm_cb
-#include "revolution/BTE/gki/common/gki.h"
-#include "revolution/BTE/stack/include/hcidefs.h"
+#include "revolution/bte/gki/common/gki.h"
+#include "revolution/bte/stack/include/hcidefs.h"
 
 /* Retail build was compiled without BTM_PM_STS_SSR in the status enum, so
  * PENDING/ERROR are 4/5 here instead of the header's 5/6.  The retail values

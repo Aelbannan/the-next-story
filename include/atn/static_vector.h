@@ -36,6 +36,11 @@ protected:
 // Names from LastWorld_tools.rso: atn::static_vector<T, N>.
 template <typename T, int MAX_SIZE>
 class static_vector : public static_container<T, MAX_SIZE> {
+protected:
+    // Names of a base class that depends on a template parameter are not found without this
+    using static_container<T, MAX_SIZE>::mItems;
+    using static_container<T, MAX_SIZE>::m_size;
+
 public:
     static_vector() {}
 

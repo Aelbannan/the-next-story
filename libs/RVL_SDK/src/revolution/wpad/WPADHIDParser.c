@@ -1,6 +1,6 @@
 #include <revolution/OS.h>
 #include <revolution/WPAD.h>
-#include <revolution/WPAD/WPADInternal.h>
+#include <revolution/wpad/WPADInternal.h>
 
 #include <errno.h>
 #include <math.h>

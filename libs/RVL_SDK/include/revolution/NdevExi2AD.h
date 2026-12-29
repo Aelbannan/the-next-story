@@ -1,5 +1,7 @@
 #ifndef RVL_SDK_PUBLIC_NDEV_EXI2_AD_H
 #define RVL_SDK_PUBLIC_NDEV_EXI2_AD_H
+#include <types.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif

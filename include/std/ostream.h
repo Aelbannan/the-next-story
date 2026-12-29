@@ -2,6 +2,11 @@
 #ifndef STD_OSTREAM_H
 #define STD_OSTREAM_H
 
+#ifndef __MWERKS__
+// The port uses the native library. Below is the MSL version of the Wii, for reference.
+#include <ostream>
+#else
+
 #include "std/num_put.h"
 #include "std/streambuf.h"
 
@@ -160,5 +165,7 @@ inline basic_ostream<charT, traits>& operator<<(basic_ostream<charT, traits>& os
 typedef basic_ostream<char, char_traits<char> > ostream;
 
 }  // namespace std
+
+#endif  // __MWERKS__
 
 #endif  // STD_OSTREAM_H

@@ -2,6 +2,11 @@
 #ifndef STD_STRINGFWD_H
 #define STD_STRINGFWD_H
 
+#ifndef __MWERKS__
+// The port uses the native library. Below is the MSL version of the Wii, for reference.
+#include <string>
+#else
+
 namespace std {
 
 template <class T>
@@ -16,5 +21,7 @@ template <typename charT, typename traits = char_traits<charT>, typename Allocat
 class basic_string;
 
 }  // namespace std
+
+#endif  // __MWERKS__
 
 #endif  // STD_STRINGFWD_H

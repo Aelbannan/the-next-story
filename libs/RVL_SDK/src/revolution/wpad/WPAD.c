@@ -3,7 +3,7 @@
 #include <revolution/OS.h>
 #include <revolution/SC.h>
 #include <revolution/WPAD.h>
-#include <revolution/WPAD/WPADInternal.h>
+#include <revolution/wpad/WPADInternal.h>
 #include <revolution/WUD.h>
 
 #include <string.h>

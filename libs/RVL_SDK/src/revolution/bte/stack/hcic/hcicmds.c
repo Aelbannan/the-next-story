@@ -2,7 +2,7 @@
 // Replace stubs with high-level C/C++ during decomp.
 
 #include <harness_catalog.h>
-#include "revolution/BTE/stack/include/bt_types.h"
+#include "revolution/bte/stack/include/bt_types.h"
 
 extern void *GKI_getpoolbuf(unsigned char pool_id);
 

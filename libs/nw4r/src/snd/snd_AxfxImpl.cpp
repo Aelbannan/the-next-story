@@ -44,7 +44,7 @@ u32 AxfxImpl::RestoreAlloc(AXFXAllocHook allocHook, AXFXFreeHook freeHook) {
     return mAllocatedSize;
 }
 
-void* AxfxImpl::Alloc(u32 size) {
+void* AxfxImpl::Alloc(size_t size) {
     u8* pBlock = static_cast<u8*>(
         MEMAllocFromFrmHeap(mCurrentFx->mHeap, size));
 

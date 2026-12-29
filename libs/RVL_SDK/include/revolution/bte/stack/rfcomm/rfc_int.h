@@ -25,8 +25,8 @@
 #ifndef RFC_INT_H
 #define RFC_INT_H
 
-#include "revolution/BTE/stack/include/l2c_api.h"
-#include "revolution/BTE/stack/rfcomm/port_int.h"
+#include "revolution/bte/stack/include/l2c_api.h"
+#include "revolution/bte/stack/rfcomm/port_int.h"
 
 /*
 ** Define MTU limits

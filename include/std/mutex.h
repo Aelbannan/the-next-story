@@ -2,6 +2,11 @@
 #ifndef STD_MUTEX_H
 #define STD_MUTEX_H
 
+#ifndef __MWERKS__
+// The port uses the native library. Below is the MSL version of the Wii, for reference.
+#include <mutex>
+#else
+
 namespace std {
 namespace {
 
@@ -41,5 +46,7 @@ inline void call_once(bool& flag, void (*function)()) {
 
 }  // namespace
 }  // namespace std
+
+#endif  // __MWERKS__
 
 #endif  // STD_MUTEX_H

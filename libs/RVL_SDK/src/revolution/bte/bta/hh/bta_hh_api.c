@@ -6,11 +6,11 @@
  * to the BTA HH task for processing.
  */
 
-#include "revolution/BTE/bta/include/bta_hh_api.h"
-#include "revolution/BTE/bta/sys/bta_sys.h"
-#include "revolution/BTE/gki/common/gki.h"
-#include "revolution/BTE/bta/include/bd.h"
-#include "revolution/BTE/include/bt_trace.h"
+#include "revolution/bte/bta/include/bta_hh_api.h"
+#include "revolution/bte/bta/sys/bta_sys.h"
+#include "revolution/bte/gki/common/gki.h"
+#include "revolution/bte/bta/include/bd.h"
+#include "revolution/bte/include/bt_trace.h"
 #include <string.h>
 
 /* BTA HH internal event codes (top byte = BTA_ID_HH = 0x17) */

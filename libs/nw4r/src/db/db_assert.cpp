@@ -31,6 +31,7 @@ namespace nw4r
             }
         }
 
+#if defined(__MWERKS__)
         // Stubbed in final
         static bool ShowMapInfoSubroutine_(u32 address, u8 preCRFlag)
         {
@@ -61,8 +62,10 @@ namespace nw4r
                 }
             }
         }
+#endif // __MWERKS__
 
         DECL_WEAK void VPanic(const char* file, int line, const char* fmt, std::va_list vlist, bool halt) {
+#if defined(__MWERKS__)
             register u32 stackPointer;
 
             // Get the stack pointer
@@ -71,13 +74,17 @@ namespace nw4r
             {
                 lwz stackPointer, 0(r1)
             }
+#endif
 
             OSDisableInterrupts();
             OSDisableScheduler();
             VISetPreRetraceCallback(nullptr);
             VISetPostRetraceCallback(nullptr);
 
+#if defined(__MWERKS__)
+            // Walks the PowerPC back chain
             ShowStack_(stackPointer);
+#endif
 
             if (sAssertionConsole != nullptr)
             {

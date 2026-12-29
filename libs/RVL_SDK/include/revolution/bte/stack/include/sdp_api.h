@@ -20,8 +20,8 @@
 #ifndef SDP_API_H
 #define SDP_API_H
 
-#include "revolution/BTE/include/bt_target.h"
-#include "revolution/BTE/stack/include/sdpdefs.h"
+#include "revolution/bte/include/bt_target.h"
+#include "revolution/bte/stack/include/sdpdefs.h"
 
 /*****************************************************************************
 **  Constants

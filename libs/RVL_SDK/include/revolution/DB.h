@@ -4,11 +4,13 @@
 
 #ifndef RVL_SDK_PUBLIC_DB_H
 #define RVL_SDK_PUBLIC_DB_H
+#include <types.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#include <revolution/DB/db.h>
+#include <revolution/db/db.h>
 
 #ifdef __cplusplus
 }

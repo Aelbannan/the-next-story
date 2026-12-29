@@ -2,7 +2,7 @@
 #define RVL_SDK_DVD_QUEUE_H
 #include <types.h>
 
-#include <revolution/DVD/dvd.h>
+#include <revolution/dvd/dvd.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

@@ -39,8 +39,8 @@
 #ifndef BTA_SYS_H
 #define BTA_SYS_H
 
-#include "revolution/BTE/include/bt_target.h"
-#include "revolution/BTE/gki/common/gki.h"
+#include "revolution/bte/include/bt_target.h"
+#include "revolution/bte/gki/common/gki.h"
 
 /*****************************************************************************
 **  Constants and data types

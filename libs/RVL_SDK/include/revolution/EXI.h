@@ -4,14 +4,16 @@
 
 #ifndef RVL_SDK_PUBLIC_EXI_H
 #define RVL_SDK_PUBLIC_EXI_H
+#include <types.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#include <revolution/EXI/EXIBios.h>
-#include <revolution/EXI/EXICommon.h>
-#include <revolution/EXI/EXIHardware.h>
-#include <revolution/EXI/EXIUart.h>
+#include <revolution/exi/EXIBios.h>
+#include <revolution/exi/EXICommon.h>
+#include <revolution/exi/EXIHardware.h>
+#include <revolution/exi/EXIUart.h>
 
 #ifdef __cplusplus
 }

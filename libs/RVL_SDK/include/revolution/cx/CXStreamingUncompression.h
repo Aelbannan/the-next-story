@@ -1,6 +1,8 @@
 #ifndef RVL_SDK_CX_CX_STREAMING_UNCOMPRESSION_H
 #define RVL_SDK_CX_CX_STREAMING_UNCOMPRESSION_H
 
+#include <types.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif

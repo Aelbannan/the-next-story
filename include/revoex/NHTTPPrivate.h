@@ -174,13 +174,13 @@ typedef struct NHTTPThreadInfo {
     OSMessage messages[3];                           // +0x020
     OSThread thread;                                 // +0x030
     BOOL isCreateCommThreadMessageQueue;             // +0x348
-    char commBuf[NHTTP_SEND_BUFFER_SIZE] ALIGN(32);  // +0x360
+    ALIGN(32) char commBuf[NHTTP_SEND_BUFFER_SIZE];  // +0x360
 } NHTTPThreadInfo;
 
 // The one object of the library, see NHTTPi_GetSystemInfoP.
 typedef struct NHTTPSysInfo {
     NHTTPBgnEndInfo bgnEndInfo;            // +0x000
-    NHTTPListInfo listInfo ALIGN(32);      // +0x800
+    ALIGN(32) NHTTPListInfo listInfo;      // +0x800
     NHTTPReqInfo reqInfo;                  // +0x808
     NHTTPMutexInfo mutexInfo;              // +0x80C
     NHTTPThreadInfo threadInfo;            // +0x840
@@ -227,7 +227,7 @@ typedef struct NHTTPConnectionInfo {
     int postSendSize;                   // +0x28
     int virtualContentLength;           // +0x2C
     NHTTPReqCallback requestCallback;   // +0x30
-    char recvBuffer[0x8000] ALIGN(32);  // +0x40
+    ALIGN(32) char recvBuffer[0x8000];  // +0x40
     int recvBufferOffset;               // +0x8040
     u32 recvBufferRemaining;            // +0x8044
 } NHTTPConnectionInfo;

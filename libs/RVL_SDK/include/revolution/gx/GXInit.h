@@ -2,9 +2,9 @@
 #define RVL_SDK_GX_INIT_H
 #include <types.h>
 
-#include <revolution/GX/GXFifo.h>
-#include <revolution/GX/GXTexture.h>
-#include <revolution/GX/GXTransform.h>
+#include <revolution/gx/GXFifo.h>
+#include <revolution/gx/GXTexture.h>
+#include <revolution/gx/GXTransform.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

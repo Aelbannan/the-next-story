@@ -12,27 +12,7 @@ namespace atn {
 class Matrix3x4 {
 public:
     Matrix3x4() {}
-    // Inline asm like the one of operator=; the game's copies do not go through that function. Both use pointers to
-    // float: with pointers to the class every copy counts one instruction more for the scheduler and the registers of
-    // the copy loops are swapped (0x80513EC8, 0x80090C58).
-    Matrix3x4(const Matrix3x4& other) {
-        register const float* src = (const float*)&other;
-        register float* dst = (float*)this;
-        asm {
-            psq_l f1, 0(src), 0, 0
-            psq_l f2, 8(src), 0, 0
-            psq_l f3, 16(src), 0, 0
-            psq_l f4, 24(src), 0, 0
-            psq_l f5, 32(src), 0, 0
-            psq_l f6, 40(src), 0, 0
-            psq_st f1, 0(dst), 0, 0
-            psq_st f2, 8(dst), 0, 0
-            psq_st f3, 16(dst), 0, 0
-            psq_st f4, 24(dst), 0, 0
-            psq_st f5, 32(dst), 0, 0
-            psq_st f6, 40(dst), 0, 0
-        }
-    }
+    Matrix3x4(const Matrix3x4& other) = default;
     // Inlined in atn::BlendMatrices and ModelBase::GetBoundSphere: the values are calculated from the last to
     // the first, like arguments.
     Matrix3x4(float m00, float m01, float m02, float m03, float m10, float m11, float m12, float m13, float m20,
@@ -51,26 +31,7 @@ public:
         m[2][3] = m23;
     }
 
-    // Inline asm: copies in the game use these fixed registers whatever code surrounds them.
-    Matrix3x4& operator=(const Matrix3x4& other) {
-        register const float* src = (const float*)&other;
-        register float* dst = (float*)this;
-        asm {
-            psq_l f1, 0(src), 0, 0
-            psq_l f2, 8(src), 0, 0
-            psq_l f3, 16(src), 0, 0
-            psq_l f4, 24(src), 0, 0
-            psq_l f5, 32(src), 0, 0
-            psq_l f6, 40(src), 0, 0
-            psq_st f1, 0(dst), 0, 0
-            psq_st f2, 8(dst), 0, 0
-            psq_st f3, 16(dst), 0, 0
-            psq_st f4, 24(dst), 0, 0
-            psq_st f5, 32(dst), 0, 0
-            psq_st f6, 40(dst), 0, 0
-        }
-        return *this;
-    }
+    Matrix3x4& operator=(const Matrix3x4& other) = default;
 
     // Also out of line at 0x8000D0F8; the name is descriptive. Reads the y, x and z of the last column in this order at
     // 0x8019A524, 0x8019EAF0, 0x8019F530 and 0x8019FBE0.

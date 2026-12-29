@@ -1,3 +1,8 @@
+#ifndef __MWERKS__
+#include "../RVL_SDK/include/macros.h"
+#include "../RVL_SDK/include/compat.h"
+#define AT_ADDRESS(addr)
+#else
 #pragma once
 
 #define MAX(x, y) ((x) > (y) ? (x) : (y))
@@ -37,3 +42,4 @@
 #define __attribute__(x)
 #define __declspec(x)
 #endif
+#endif  // __MWERKS__

@@ -1,0 +1,208 @@
+cmake_minimum_required(VERSION 3.25)
+
+project(TheNextStory LANGUAGES C CXX)
+
+if (ANDROID)
+    include(cmake/Android.cmake)
+endif ()
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Xcode 16.x (used on GitHub's macos-15 runner) gates std::jthread / std::stop_token
+# (needed by extern/aurora/lib/thread.hpp) behind -fexperimental-library.
+if (APPLE AND CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang")
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fexperimental-library>)
+    add_link_options(-fexperimental-library)
+endif ()
+
+# ---------------------------------------------------------------------------
+# Version: the file VERSION, unless a release build passes its tag as -DTNS_VERSION=X.Y.Z
+# ---------------------------------------------------------------------------
+set(TNS_VERSION "" CACHE STRING "Version of this build. Empty: from the file VERSION")
+set(TNS_VERSION_STRING "${TNS_VERSION}")
+if (TNS_VERSION_STRING STREQUAL "")
+    file(READ "${CMAKE_SOURCE_DIR}/VERSION" TNS_VERSION_STRING)
+    string(STRIP "${TNS_VERSION_STRING}" TNS_VERSION_STRING)
+endif ()
+if (NOT TNS_VERSION_STRING MATCHES "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$")
+    message(FATAL_ERROR "'${TNS_VERSION_STRING}' is not a version like 1.2.3 or 1.2.3-rc1")
+endif ()
+set(TNS_VERSION_MAJOR "${CMAKE_MATCH_1}")
+set(TNS_VERSION_MINOR "${CMAKE_MATCH_2}")
+set(TNS_VERSION_PATCH "${CMAKE_MATCH_3}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/VERSION")
+
+# The commit, which source archives do not have
+set(TNS_GIT_HASH "unknown")
+find_package(Git QUIET)
+if (GIT_FOUND)
+    execute_process(
+        COMMAND "${GIT_EXECUTABLE}" rev-parse --short=7 HEAD
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+        OUTPUT_VARIABLE _tns_git_hash OUTPUT_STRIP_TRAILING_WHITESPACE
+        RESULT_VARIABLE _tns_git_result ERROR_QUIET)
+    if (_tns_git_result EQUAL 0)
+        set(TNS_GIT_HASH "${_tns_git_hash}")
+        # Changes with every commit and checkout, so that the hash does not get old
+        execute_process(
+            COMMAND "${GIT_EXECUTABLE}" rev-parse --git-path logs/HEAD
+            WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+            OUTPUT_VARIABLE _tns_git_log OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+        get_filename_component(_tns_git_log "${_tns_git_log}" ABSOLUTE
+            BASE_DIR "${CMAKE_SOURCE_DIR}")
+        if (EXISTS "${_tns_git_log}")
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_tns_git_log}")
+        endif ()
+    endif ()
+endif ()
+
+set(TNS_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated")
+configure_file(cmake/version.h.in "${TNS_GENERATED_DIR}/tns_version.h" @ONLY)
+message(STATUS "The Next Story ${TNS_VERSION_STRING} (${TNS_GIT_HASH})")
+
+option(TNS_ENABLE_AURORA "Build with Aurora GX/SDL3 backend" ON)
+
+include(cmake/files.cmake)
+
+# Common interface target for all game & middleware libraries
+add_library(tns_common INTERFACE)
+
+target_compile_definitions(tns_common INTERFACE
+    NONMATCHING=1
+    TARGET_PC=1
+)
+
+# libs/PowerPC_EABI_Support/include and its stl/ are the C and C++ library of the Wii compiler. They must stay off
+# this list: the native library is used instead, and include/tns_platform has what that lacks.
+target_include_directories(tns_common INTERFACE
+    ${CMAKE_SOURCE_DIR}/include/tns_platform
+    ${CMAKE_SOURCE_DIR}/include
+    ${TNS_GENERATED_DIR}
+    ${CMAKE_SOURCE_DIR}/libs/nw4r/include
+    ${CMAKE_SOURCE_DIR}/libs/RVL_SDK/include
+    ${CMAKE_SOURCE_DIR}/libs/boost/include
+)
+
+if (WIN32)
+    target_compile_definitions(tns_common INTERFACE
+        _USE_MATH_DEFINES=1
+        NOMINMAX
+    )
+endif ()
+
+if (MSVC)
+    target_compile_options(tns_common INTERFACE
+        /utf-8          # the sources have Japanese texts
+        /bigobj
+        /fp:precise
+        /wd4068 # unknown pragma
+        /wd4100 # unreferenced formal parameter
+        /wd4244 # narrowing conversion
+        /wd4267 # size_t conversion
+        /wd4996 # deprecated POSIX/CRT names
+        # Casts of a pointer to a smaller integer. Clang and GCC refuse them in C++; MSVC would only warn.
+        /we4302
+        /we4311
+    )
+    target_compile_options(tns_common INTERFACE
+        # Rules of the standard that Clang and GCC enforce, above all for names in templates. They do let a text
+        # be a char*, and refuse to call a function of C that is not declared.
+        $<$<COMPILE_LANGUAGE:CXX>:/permissive->
+        $<$<COMPILE_LANGUAGE:CXX>:/Zc:strictStrings->
+        $<$<COMPILE_LANGUAGE:C>:/we4013>
+        # Or __cplusplus is 199711L, and lang.h defines the word override away
+        $<$<COMPILE_LANGUAGE:CXX>:/Zc:__cplusplus>
+        # CMake's /EHsc says that extern "C" functions never throw, but a thread may end that way inside of
+        # functions like OSExitThread: the functions that call them would skip their destructors.
+        $<$<COMPILE_LANGUAGE:CXX>:/EHs>
+        $<$<COMPILE_LANGUAGE:CXX>:/EHc->
+    )
+else ()
+    target_compile_options(tns_common INTERFACE
+        -fsigned-char # as on the Wii. ARM Linux and Android have an unsigned one.
+        -fno-strict-aliasing
+        -fno-delete-null-pointer-checks
+        -fwrapv
+        -ffp-contract=off
+        -Wno-unknown-pragmas
+        -Wno-multichar
+        -Wno-deprecated-declarations
+        -Wno-unused-parameter
+        -Wno-unused-variable
+        -Wno-unused-function
+        -Wno-sign-compare
+        -Wno-switch
+        $<$<COMPILE_LANGUAGE:CXX>:-Wno-reorder>
+        $<$<COMPILE_LANGUAGE:CXX>:-Wno-delete-non-virtual-dtor>
+        $<$<COMPILE_LANGUAGE:CXX>:-Wno-invalid-offsetof>
+    )
+endif ()
+
+# ---------------------------------------------------------------------------
+# Subsystem libraries
+# ---------------------------------------------------------------------------
+
+add_library(tns_nw4r OBJECT ${TNS_NW4R_SOURCES})
+target_link_libraries(tns_nw4r PRIVATE tns_common)
+set_property(SOURCE ${TNS_NW4R_UT_SS_SOURCES} APPEND PROPERTY
+    INCLUDE_DIRECTORIES ${CMAKE_SOURCE_DIR}/libs/nw4r/include/nw4r/ut/ss)
+
+add_library(tns_nw4hbm OBJECT ${TNS_NW4HBM_SOURCES})
+target_link_libraries(tns_nw4hbm PRIVATE tns_common)
+target_include_directories(tns_nw4hbm PRIVATE
+    ${CMAKE_SOURCE_DIR}/libs/RVL_SDK/src/revolution/hbm/include
+)
+
+# GameSpy, and DWC, which contains it
+set(TNS_GAMESPY_INCLUDE_DIRS
+    ${CMAKE_SOURCE_DIR}/libs/gamespy
+    ${CMAKE_SOURCE_DIR}/libs/gamespy/common
+    ${CMAKE_SOURCE_DIR}/libs/gamespy/common/revolution
+    ${CMAKE_SOURCE_DIR}/libs/gamespy/rvl/os
+    ${CMAKE_SOURCE_DIR}/libs/gamespy/GP
+    ${CMAKE_SOURCE_DIR}/libs/gamespy/gt2
+    ${CMAKE_SOURCE_DIR}/libs/gamespy/qr2
+    ${CMAKE_SOURCE_DIR}/libs/gamespy/ghttp
+    ${CMAKE_SOURCE_DIR}/libs/gamespy/gstats
+    ${CMAKE_SOURCE_DIR}/libs/gamespy/serverbrowsing
+    ${CMAKE_SOURCE_DIR}/libs/gamespy/natneg
+)
+
+add_library(tns_gamespy OBJECT ${TNS_GAMESPY_SOURCES})
+target_link_libraries(tns_gamespy PRIVATE tns_common)
+target_compile_definitions(tns_gamespy PRIVATE _REVOLUTION=1)
+target_include_directories(tns_gamespy PRIVATE ${TNS_GAMESPY_INCLUDE_DIRS})
+
+add_library(tns_atn OBJECT ${TNS_ATN_SOURCES})
+target_link_libraries(tns_atn PRIVATE tns_common)
+
+add_library(tns_game OBJECT ${TNS_GAME_SOURCES})
+target_link_libraries(tns_game PRIVATE tns_common)
+set_property(SOURCE ${TNS_DWC_SOURCES} APPEND PROPERTY COMPILE_DEFINITIONS _REVOLUTION=1)
+set_property(SOURCE ${TNS_DWC_SOURCES} APPEND PROPERTY INCLUDE_DIRECTORIES ${TNS_GAMESPY_INCLUDE_DIRS})
+
+# Aggregate target for Milestone 0 compile verification across all 5 subsystems
+add_custom_target(tns_compile_all
+    DEPENDS tns_nw4r tns_nw4hbm tns_gamespy tns_atn tns_game
+)
+
+# ---------------------------------------------------------------------------
+# Aurora (GX / WebGPU / SDL3 / DVD / WPAD / KPAD). Nothing links it yet.
+# ---------------------------------------------------------------------------
+if (TNS_ENABLE_AURORA)
+    if (NOT EXISTS "${CMAKE_SOURCE_DIR}/extern/aurora/CMakeLists.txt")
+        message(FATAL_ERROR "extern/aurora is empty. Run: git submodule update --init --recursive")
+    endif ()
+    set(AURORA_RVL ON CACHE BOOL "" FORCE)
+    set(AURORA_ENABLE_GX ON CACHE BOOL "" FORCE)
+    set(AURORA_ENABLE_DVD ON CACHE BOOL "" FORCE)
+    set(AURORA_ENABLE_CARD OFF CACHE BOOL "" FORCE)
+    set(AURORA_ENABLE_THP OFF CACHE BOOL "" FORCE)
+    set(AURORA_ENABLE_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(AURORA_ENABLE_TESTS OFF CACHE BOOL "" FORCE)
+    add_subdirectory(extern/aurora EXCLUDE_FROM_ALL)
+endif ()

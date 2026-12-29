@@ -5,7 +5,7 @@
 
 #include <revolution/MEM.h>
 #include <revolution/OS.h>
-#include <revolution/HBM/HBMTypes.h>
+#include <revolution/hbm/HBMTypes.h>
 #include <revolution/version.h>
 
 #include <nw4hbm/lyt/lyt_layout.h>

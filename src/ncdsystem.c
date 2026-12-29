@@ -52,9 +52,9 @@ static NCDConfig* ncdCommonBuffer = NULL;
 char __NCDVersion[] = "<< RVL_SDK - NCD \trelease build: Jun  9 2009 11:59:48 (0x4199_60831) >>";
 char* s_ncdVersion = __NCDVersion;
 
-static OSMutex ncdMutex ALIGN(32) = {0};
-static s32 ncdCommonResult[8] ALIGN(32) = {0};       // result and number of the current profile
-static IPCIOVector ncdCommonVector[4] ALIGN(32) = {0};
+ALIGN(32) static OSMutex ncdMutex = {0};
+ALIGN(32) static s32 ncdCommonResult[8] = {0};       // result and number of the current profile
+ALIGN(32) static IPCIOVector ncdCommonVector[4] = {0};
 
 s32 NCDGetCurrentIfConfig(NCDIfConfig* config) {
     s32 result = NCD_RESULT_SUCCESS;

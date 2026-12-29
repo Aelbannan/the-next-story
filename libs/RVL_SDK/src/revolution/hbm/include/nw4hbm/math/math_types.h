@@ -315,6 +315,7 @@ VEC3* VEC3TransformNormal(VEC3* pOut, const MTX34* pMtx, const VEC3* pVec);
 
 inline VEC3* VEC3Add(register VEC3* pOut, register const VEC3* pA,
                      register const VEC3* pB) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     register f32 work0, work1, work2;
 
     ASM (
@@ -332,9 +333,17 @@ inline VEC3* VEC3Add(register VEC3* pOut, register const VEC3* pA,
     )
 
     return pOut;
+#else
+    pOut->x = pA->x + pB->x;
+    pOut->y = pA->y + pB->y;
+    pOut->z = pA->z + pB->z;
+
+    return pOut;
+#endif
 }
 
 inline f32 VEC3Dot(register const VEC3* pA, register const VEC3* pB) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     register f32 dot;
     register f32 work0, work1, work2, work3;
 
@@ -354,9 +363,13 @@ inline f32 VEC3Dot(register const VEC3* pA, register const VEC3* pB) {
     )
 
     return dot;
+#else
+    return pA->x * pB->x + pA->y * pB->y + pA->z * pB->z;
+#endif
 }
 
 inline f32 VEC3LenSq(register const VEC3* pVec) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     register f32 work0, work1, work2;
 
     ASM (
@@ -373,10 +386,14 @@ inline f32 VEC3LenSq(register const VEC3* pVec) {
     )
 
     return work2;
+#else
+    return pVec->z * pVec->z + pVec->x * pVec->x + pVec->y * pVec->y;
+#endif
 }
 
 inline VEC3* VEC3Lerp(register VEC3* pOut, register const VEC3* pVec1,
                       register const VEC3* pVec2, register f32 t) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     register f32 work0, work1, work2;
 
     ASM (
@@ -398,10 +415,18 @@ inline VEC3* VEC3Lerp(register VEC3* pOut, register const VEC3* pVec1,
     )
 
     return pOut;
+#else
+    pOut->x = (pVec2->x - pVec1->x) * t + pVec1->x;
+    pOut->y = (pVec2->y - pVec1->y) * t + pVec1->y;
+    pOut->z = (pVec2->z - pVec1->z) * t + pVec1->z;
+
+    return pOut;
+#endif
 }
 
 inline VEC3* VEC3Scale(register VEC3* pOut, register const VEC3* pIn,
                        register f32 scale) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     register f32 work0, work1;
 
     ASM (
@@ -417,10 +442,18 @@ inline VEC3* VEC3Scale(register VEC3* pOut, register const VEC3* pIn,
     )
 
     return pOut;
+#else
+    pOut->x = pIn->x * scale;
+    pOut->y = pIn->y * scale;
+    pOut->z = pIn->z * scale;
+
+    return pOut;
+#endif
 }
 
 inline VEC3* VEC3Sub(register VEC3* pOut, register const VEC3* pA,
                      register const VEC3* pB) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     register f32 work0, work1, work2;
 
     ASM (
@@ -438,6 +471,13 @@ inline VEC3* VEC3Sub(register VEC3* pOut, register const VEC3* pA,
     )
 
     return pOut;
+#else
+    pOut->x = pA->x - pB->x;
+    pOut->y = pA->y - pB->y;
+    pOut->z = pA->z - pB->z;
+
+    return pOut;
+#endif
 }
 
 inline VEC3* VEC3Cross(VEC3* pOut, const VEC3* pA, const VEC3* pB) {

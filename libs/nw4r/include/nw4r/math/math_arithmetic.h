@@ -8,6 +8,7 @@
 #include <revolution/OS.h>
 
 #include <cmath>
+#include <limits>
 
 namespace nw4r {
 namespace math {
@@ -22,6 +23,32 @@ namespace detail {
 f32 FExp(f32 x);
 f32 FLog(f32 x);
 
+#if !defined(__MWERKS__) || defined(NONMATCHING)
+/**
+ * Portable version of a quantized store (psq_st): truncates towards zero and
+ * saturates to the range of the integer type. NaN saturates by its sign.
+ */
+template <typename T> inline T QuantizeF32(f32 x) {
+    const f32 min = static_cast<f32>(std::numeric_limits<T>::min());
+    const f32 max = static_cast<f32>(std::numeric_limits<T>::max());
+
+    if (x != x) {
+        return std::signbit(x) ? std::numeric_limits<T>::min()
+                               : std::numeric_limits<T>::max();
+    }
+
+    if (x <= min) {
+        return std::numeric_limits<T>::min();
+    }
+
+    if (x >= max) {
+        return std::numeric_limits<T>::max();
+    }
+
+    return static_cast<T>(x);
+}
+#endif
+
 } // namespace detail
 
 /******************************************************************************
@@ -32,6 +59,7 @@ f32 FLog(f32 x);
 f32 FrSqrt(f32 x);
 
 inline f32 FAbs(register f32 x) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     register f32 ax;
 
     ASM (
@@ -39,6 +67,9 @@ inline f32 FAbs(register f32 x) {
     )
 
     return ax;
+#else
+    return __fabsf(x);
+#endif
 }
 
 inline f32 FCeil(f32 x) {
@@ -54,6 +85,7 @@ inline f32 FFloor(f32 x) {
 }
 
 inline f32 FInv(register f32 x) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     register f32 work0, work1, work2, work3;
 
     ASM (
@@ -67,6 +99,11 @@ inline f32 FInv(register f32 x) {
     )
 
     return work0;
+#else
+    // One Newton-Raphson step on the reciprocal estimate, as in the asm
+    f32 est = __fres(x);
+    return -(x * (est * est) - (est + est));
+#endif
 }
 
 inline f32 FMod(f32 x, f32 y) {
@@ -94,6 +131,7 @@ inline f32 FLog(f32 x) {
 
 inline f32 FSelect(register f32 value, register f32 ge_zero,
                    register f32 lt_zero) {
+#if defined(__MWERKS__) && !defined(NONMATCHING)
     register f32 ret;
 
     ASM (
@@ -101,6 +139,9 @@ inline f32 FSelect(register f32 value, register f32 ge_zero,
     )
 
     return ret;
+#else
+    return value >= 0.0f ? ge_zero : lt_zero;
+#endif
 }
 
 /******************************************************************************
@@ -108,6 +149,7 @@ inline f32 FSelect(register f32 value, register f32 ge_zero,
  * Fastcast functions
  *
  ******************************************************************************/
+#if defined(__MWERKS__) && !defined(NONMATCHING)
 inline f32 U16ToF32(register u16 arg) {
     return __OSu16tof32(&arg);
 }
@@ -121,6 +163,29 @@ inline f32 S16ToF32(register s16 arg) {
 inline s16 F32ToS16(register f32 arg) {
     return __OSf32tos16(arg);
 }
+
+inline u8 F32ToU8(register f32 arg) {
+    return __OSf32tou8(arg);
+}
+#else
+inline f32 U16ToF32(u16 arg) {
+    return static_cast<f32>(arg);
+}
+inline u16 F32ToU16(f32 arg) {
+    return detail::QuantizeF32<u16>(arg);
+}
+
+inline f32 S16ToF32(s16 arg) {
+    return static_cast<f32>(arg);
+}
+inline s16 F32ToS16(f32 arg) {
+    return detail::QuantizeF32<s16>(arg);
+}
+
+inline u8 F32ToU8(f32 arg) {
+    return detail::QuantizeF32<u8>(arg);
+}
+#endif
 
 inline u32 F32AsU32(f32 arg) {
     return *reinterpret_cast<u32*>(&arg);

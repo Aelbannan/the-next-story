@@ -4,11 +4,13 @@
 
 #ifndef RVL_SDK_PUBLIC_ESP_H
 #define RVL_SDK_PUBLIC_ESP_H
+#include <types.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#include <revolution/ESP/esp.h>
+#include <revolution/esp/esp.h>
 
 #ifdef __cplusplus
 }

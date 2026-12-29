@@ -2,6 +2,11 @@
 #ifndef STD_LOCALE_FACETS_H
 #define STD_LOCALE_FACETS_H
 
+#ifndef __MWERKS__
+// The port uses the native library. Below is the MSL version of the Wii, for reference.
+#include <locale>
+#else
+
 #include <algorithm>
 
 #include "std/basic_string.h"
@@ -323,5 +328,7 @@ protected:
 };
 
 }  // namespace std
+
+#endif  // __MWERKS__
 
 #endif  // STD_LOCALE_FACETS_H

@@ -43,7 +43,7 @@ private:
         if (offset == 0) {
             return 0;
         }
-        int rest = (unsigned int)(mBuffer + offset) % 4;
+        int rest = (uintptr_t)(mBuffer + offset) % 4;
         if (rest != 0) {
             offset += 4 - rest;
         }

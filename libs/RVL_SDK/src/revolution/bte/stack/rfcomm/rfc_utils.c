@@ -3,9 +3,9 @@
 #include <harness_catalog.h>
 #include <string.h>
 
-#include "revolution/BTE/stack/include/btu.h"
-#include "revolution/BTE/stack/rfcomm/rfc_int.h"
-#include "revolution/BTE/include/bt_trace.h"
+#include "revolution/bte/stack/include/btu.h"
+#include "revolution/bte/stack/rfcomm/rfc_int.h"
+#include "revolution/bte/include/bt_trace.h"
 
 /* ------------------------------------------------------------------ */
 /*  rfc_crctable -- 256-byte CRC table at 0x80514E48                  */

@@ -47,11 +47,11 @@
 #ifndef BTA_API_H
 #define BTA_API_H
 
-#include "revolution/BTE/gki/platform/data_types.h"
-#include "revolution/BTE/include/bt_target.h"
-#include "revolution/BTE/stack/include/bt_types.h"
-#include "revolution/BTE/stack/include/btm_api.h"
-#include "revolution/BTE/stack/include/uipc_msg.h"
+#include "revolution/bte/gki/platform/data_types.h"
+#include "revolution/bte/include/bt_target.h"
+#include "revolution/bte/stack/include/bt_types.h"
+#include "revolution/bte/stack/include/btm_api.h"
+#include "revolution/bte/stack/include/uipc_msg.h"
 
 /*****************************************************************************
 **  Constants and data types

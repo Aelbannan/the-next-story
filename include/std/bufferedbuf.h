@@ -2,6 +2,11 @@
 #ifndef STD_BUFFEREDBUF_H
 #define STD_BUFFEREDBUF_H
 
+#ifndef __MWERKS__
+// The port uses the native library. Below is the MSL version of the Wii, for reference.
+#include <streambuf>
+#else
+
 #include <algorithm>
 #include <stdexcept>
 #include <stdio.h>
@@ -503,5 +508,7 @@ int bufferedbuf<charT, traits>::fill() {
 }
 
 }  // namespace Metrowerks
+
+#endif  // __MWERKS__
 
 #endif  // STD_BUFFEREDBUF_H

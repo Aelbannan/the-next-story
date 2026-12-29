@@ -12,14 +12,14 @@
 #include <harness_catalog.h>
 #include <string.h>
 
-#include <revolution/BTE/include/bt_target.h>
-#include <revolution/BTE/gki/common/gki.h>
-#include <revolution/BTE/stack/include/bt_types.h>
-#include <revolution/BTE/stack/include/sdpdefs.h>
-#include <revolution/BTE/stack/include/sdp_api.h>
-#include <revolution/BTE/stack/include/l2c_api.h>
-#include <revolution/BTE/stack/include/btu.h>
-#include <revolution/BTE/include/bt_trace.h>
+#include <revolution/bte/include/bt_target.h>
+#include <revolution/bte/gki/common/gki.h>
+#include <revolution/bte/stack/include/bt_types.h>
+#include <revolution/bte/stack/include/sdpdefs.h>
+#include <revolution/bte/stack/include/sdp_api.h>
+#include <revolution/bte/stack/include/l2c_api.h>
+#include <revolution/bte/stack/include/btu.h>
+#include <revolution/bte/include/bt_trace.h>
 
 /* ------------------------------------------------------------------------- */
 /* CCB / SDP control block (retail sdp_int.h layout)                         */

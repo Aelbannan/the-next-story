@@ -28,7 +28,7 @@ void SoundSystem::InitSoundSystem(s32 soundThreadPriority,
     param.soundThreadStackSize = 0x4000;
     param.dvdThreadPriority = dvdThreadPriority;
     param.dvdThreadStackSize = 0x4000;
-    static char defaultSoundSystemWork[0x155E0] ALIGN(32);
+    ALIGN(32) static char defaultSoundSystemWork[0x155E0];
     InitSoundSystem(param, defaultSoundSystemWork, 0x155E0);
 }
 

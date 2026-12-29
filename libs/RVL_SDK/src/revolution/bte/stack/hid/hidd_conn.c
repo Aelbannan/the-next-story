@@ -1,5 +1,5 @@
-#include <revolution/BTE/stack/include/bt_types.h>
-#include <revolution/BTE/stack/include/hiddefs.h>
+#include <revolution/bte/stack/include/bt_types.h>
+#include <revolution/bte/stack/include/hiddefs.h>
 
 /* LogMsg_0 is declared in bt_trace.h, but that header has unmet dependencies.
    Declare it directly here. */

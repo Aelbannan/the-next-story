@@ -1,7 +1,7 @@
 #include <harness_catalog.h>
 
-#include "revolution/BTE/stack/rfcomm/rfc_int.h"
-#include "revolution/BTE/include/bt_trace.h"
+#include "revolution/bte/stack/rfcomm/rfc_int.h"
+#include "revolution/bte/include/bt_trace.h"
 
 static tRFC_MCB* rfc_find_lcid_mcb(UINT16 lcid) {
     tRFC_MCB* p_mcb;

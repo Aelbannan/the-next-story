@@ -27,15 +27,15 @@
 #ifndef BTM_INT_H
 #define BTM_INT_H
 
-#include "revolution/BTE/include/bt_target.h"
-#include "revolution/BTE/gki/common/gki.h"
-#include "revolution/BTE/stack/include/hcidefs.h"
+#include "revolution/bte/include/bt_target.h"
+#include "revolution/bte/gki/common/gki.h"
+#include "revolution/bte/stack/include/hcidefs.h"
 
 #if RFCOMM_INCLUDED == TRUE
-#include "revolution/BTE/stack/include/rfcdefs.h"
+#include "revolution/bte/stack/include/rfcdefs.h"
 #endif
 
-#include "revolution/BTE/stack/include/btm_api.h"
+#include "revolution/bte/stack/include/btm_api.h"
 
 #if BTM_MAX_LOC_BD_NAME_LEN > 0
 typedef char tBTM_LOC_BD_NAME[BTM_MAX_LOC_BD_NAME_LEN + 1];

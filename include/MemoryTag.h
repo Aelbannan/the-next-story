@@ -1,6 +1,8 @@
 #ifndef MEMORYTAG_H
 #define MEMORYTAG_H
 
+#include <stddef.h>
+
 // Heap category passed to the tagged operator new. The type name comes from
 // __nw__FUl9MemoryTagPCcPCci in LastWorld_tools.rso; the enumerator names are unknown.
 enum MemoryTag {
@@ -21,10 +23,10 @@ enum MemoryTag {
     MEMORY_TAG_14 = 14
 };
 
-void* operator new(unsigned long size, MemoryTag tag, const char* file, const char* func, int line);
-void* operator new[](unsigned long size, MemoryTag tag, const char* file, const char* func, int line);  // 0x800846FC
+void* operator new(size_t size, MemoryTag tag, const char* file, const char* func, int line);
+void* operator new[](size_t size, MemoryTag tag, const char* file, const char* func, int line);  // 0x800846FC
 // 0x800848B4: with an alignment, for example 0x20 at 0x800B3B20.
-void* operator new[](unsigned long size, unsigned long align, MemoryTag tag, const char* file, const char* func,
+void* operator new[](size_t size, size_t align, MemoryTag tag, const char* file, const char* func,
                      int line);
 
 #endif  // MEMORYTAG_H

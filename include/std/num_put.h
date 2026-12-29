@@ -2,6 +2,11 @@
 #ifndef STD_NUM_PUT_H
 #define STD_NUM_PUT_H
 
+#ifndef __MWERKS__
+// The port uses the native library. Below is the MSL version of the Wii, for reference.
+#include <locale>
+#else
+
 #include <algorithm>
 #include <math.h>
 
@@ -666,5 +671,7 @@ template <class charT>
 locale::id numpunct<charT>::id;
 
 }  // namespace std
+
+#endif  // __MWERKS__
 
 #endif  // STD_NUM_PUT_H

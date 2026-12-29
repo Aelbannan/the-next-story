@@ -1,7 +1,7 @@
 #ifndef RVL_SDK_AXFX_CHORUS_EXP_DPL2_H
 #define RVL_SDK_AXFX_CHORUS_EXP_DPL2_H
 #include <types.h>
-#include <revolution/AXFX/AXFXChorusExp.h>
+#include <revolution/axfx/AXFXChorusExp.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

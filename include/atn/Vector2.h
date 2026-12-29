@@ -14,25 +14,14 @@ public:
     Vector2() {}
     Vector2(float x_, float y_) : x(x_), y(y_) {}
 
-    // Inline asm like the one of operator=, not a call of it: std::allocator<Event::Manager::SceneBackup>::construct
-    // copies four of them with one node less each.
     Vector2(const Vector2& other) {
-        register const float* src = &other.x;
-        register float* dst = &x;
-        asm {
-            psq_l f1, 0(src), 0, 0
-            psq_st f1, 0(dst), 0, 0
-        }
+        x = other.x;
+        y = other.y;
     }
 
-    // Inline asm: copies in the game use these fixed registers whatever code surrounds them.
     Vector2& operator=(const Vector2& other) {
-        register const float* src = &other.x;
-        register float* dst = &x;
-        asm {
-            psq_l f1, 0(src), 0, 0
-            psq_st f1, 0(dst), 0, 0
-        }
+        x = other.x;
+        y = other.y;
         return *this;
     }
 

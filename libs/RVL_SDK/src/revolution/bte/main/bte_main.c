@@ -3,11 +3,11 @@
 
 #include <revolution/OS.h>
 
-#include <revolution/BTE/gki/common/gki.h>
-#include <revolution/BTE/stack/include/bt_types.h>
-#include <revolution/BTE/stack/include/btu.h>
-#include <revolution/BTE/bta/include/bta_api.h>
-#include <revolution/BTE/rvl/uusb_ppc.h>
+#include <revolution/bte/gki/common/gki.h>
+#include <revolution/bte/stack/include/bt_types.h>
+#include <revolution/bte/stack/include/btu.h>
+#include <revolution/bte/bta/include/bta_api.h>
+#include <revolution/bte/rvl/uusb_ppc.h>
 #include <revolution/bte/main/bte_hcisu.h>
 
 /* USB application info callback (set by BTA_Init via BTE_Init); NULL = none */

@@ -2,6 +2,11 @@
 #ifndef STD_LOCALE_H
 #define STD_LOCALE_H
 
+#ifndef __MWERKS__
+// The port uses the native library. Below is the MSL version of the Wii, for reference.
+#include <locale>
+#else
+
 #include <ctype.h>
 #include <tr1/memory>
 
@@ -101,5 +106,7 @@ template <class internT, class externT, class stateT>
 class codecvt;
 
 }  // namespace std
+
+#endif  // __MWERKS__
 
 #endif  // STD_LOCALE_H
