@@ -19,6 +19,8 @@
 #include <nw4r/ut/ut_LinkList.h>
 #include <revolution/DVD.h>
 
+#include <atomic>
+
 namespace db {
 struct ReverbPresetParam;
 }
@@ -206,7 +208,7 @@ public:
 } // namespace atn
 
 // For nw4r::snd::DvdSoundArchive and nw4r::snd::SoundArchive, which the game builds itself. The names are descriptive.
-extern int gArchiveReadDone;        // 0x8087EE80: a read of DvdSoundArchive has ended
+extern std::atomic<int> gArchiveReadDone;  // 0x8087EE80: a read of DvdSoundArchive has ended
 extern int gArchiveReadResult;      // 0x8087EE84: its result
 extern unsigned int* gStreamDirFlags;  // 0x8087EE88: one bit for each file whose fourth column is above 0
 extern char* gStreamDirectory;      // 0x8087EE8C: "stream"

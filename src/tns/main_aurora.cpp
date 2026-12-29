@@ -7,6 +7,7 @@
 // Without them the environment variables TNS_DISC_IMAGE and TNS_DATA_DIR say where the game is, see
 // fs/dvd.cpp.
 
+#include "audio/audio_output.hpp"
 #include "fs/disc_nod.hpp"
 #include "gfx_aurora/vi_aurora.hpp"
 
@@ -130,6 +131,7 @@ int main(int argc, char* argv[]) {
     const int result = tns_game_main();
     tns::vi_aurora::stop();
 
+    tns::audio::shutdown(); // before SDL_Quit takes the device away
     aurora_shutdown();
     return result;
 }

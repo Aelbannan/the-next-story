@@ -243,10 +243,32 @@ set(TNS_INPUT_COMMON_SOURCES
     src/tns/input_common/remote_common.cpp
 )
 
+# The software AX. output_null.cpp or output_sdl3.cpp plays what it mixes. The effects and the encoder for the
+# speaker of the Wii Remote are plain C of the SDK, which runs unchanged.
+set(TNS_AUDIO_COMMON_SOURCES
+    src/tns/audio/ai_dsp.cpp
+    src/tns/audio/ax_driver.cpp
+    src/tns/audio/ax_mixer.cpp
+    src/tns/audio/ax_voice.cpp
+    src/tns/audio/axfx_extra.cpp
+    libs/RVL_SDK/src/revolution/axfx/AXFXChorusExp.c
+    libs/RVL_SDK/src/revolution/axfx/AXFXChorusExpDpl2.c
+    libs/RVL_SDK/src/revolution/axfx/AXFXDelayExp.c
+    libs/RVL_SDK/src/revolution/axfx/AXFXDelayExpDpl2.c
+    libs/RVL_SDK/src/revolution/axfx/AXFXLfoTable.c
+    libs/RVL_SDK/src/revolution/axfx/AXFXReverbHi.c
+    libs/RVL_SDK/src/revolution/axfx/AXFXReverbHiExp.c
+    libs/RVL_SDK/src/revolution/axfx/AXFXReverbStdExp.c
+    libs/RVL_SDK/src/revolution/axfx/AXFXReverbStdExpDpl2.c
+    libs/RVL_SDK/src/revolution/axfx/AXFXSrcCoef.c
+    libs/RVL_SDK/src/revolution/wenc/wenc.c
+)
+
 set(TNS_HEADLESS_BACKEND_SOURCES
     ${TNS_GFX_COMMON_SOURCES}
     ${TNS_INPUT_COMMON_SOURCES}
-    src/tns/audio_headless/ax_headless.cpp
+    ${TNS_AUDIO_COMMON_SOURCES}
+    src/tns/audio/output_null.cpp
     src/tns/gfx_headless/gx_headless.cpp
     src/tns/gfx_headless/vi_headless.cpp
     src/tns/input_headless/pad_headless.cpp
@@ -287,7 +309,9 @@ if (TNS_ENABLE_AURORA)
     # of include directories must not meet in one target.
     add_library(tns_aurora_host OBJECT
         src/tns/main_aurora.cpp
+        src/tns/audio/output_sdl3.cpp
         src/tns/gfx_aurora/aurora_host.cpp
+        src/tns/gfx_aurora/input_aurora.cpp
         src/tns/gfx_aurora/screenshot.cpp
     )
     set_target_properties(tns_aurora_host PROPERTIES CXX_STANDARD 20)
@@ -313,7 +337,7 @@ if (TNS_ENABLE_AURORA)
         ${TNS_PLATFORM_COMMON_SOURCES}
         ${TNS_GFX_COMMON_SOURCES}
         ${TNS_INPUT_COMMON_SOURCES}
-        src/tns/audio_headless/ax_headless.cpp
+        ${TNS_AUDIO_COMMON_SOURCES}
         src/tns/gfx_aurora/aurora_abi_rvl.cpp
         src/tns/gfx_aurora/gx_aurora_bridge.cpp
         src/tns/gfx_aurora/kpad_aurora_bridge.cpp

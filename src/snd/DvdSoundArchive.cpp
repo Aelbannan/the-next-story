@@ -9,6 +9,7 @@
 
 #include <string.h>
 
+#include <atomic>
 #include <new>
 
 namespace nw4r {
@@ -142,18 +143,19 @@ bool DvdSoundArchive::LoadFileHeader() {
     u8 headerArea[sizeof(detail::SoundArchiveFile::Header) + 64];
     void* pHeader = ut::RoundUp(headerArea, 32);
 
-    DVDReadAsyncPrio(&mFileInfo, pHeader, headerSize, 0, OnDvdRead, 2);
-    // BUG: the read has started already. If it ends before this line, the loop waits forever.
-    gArchiveReadDone = 0;
-    u32 readSize;
-    while (true) {
-        if (gArchiveReadDone != 0) {
+    // The game cleared this after the call: if the read ended before that, the loop waited forever.
+    // It also ignored the result of the call, but a read that does not start has no callback.
+    gArchiveReadDone.store(0, std::memory_order_relaxed);
+    const bool isReading = DVDReadAsyncPrio(&mFileInfo, pHeader, headerSize, 0, OnDvdRead, 2) != FALSE;
+    u32 readSize = 0;
+    while (isReading) {
+        if (gArchiveReadDone.load(std::memory_order_acquire) != 0) {
             readSize = gArchiveReadResult;
             break;
         }
         WaitDvdRead();
     }
-    if (readSize != headerSize) {
+    if (!isReading || readSize != headerSize) {
 #line 232
         NW4R_WARNING("DvdSoundArchive::LoadFileHeader cannot read file.\n");
         return false;
@@ -177,18 +179,19 @@ bool DvdSoundArchive::LoadHeader(void* pBuffer, u32 size) {
         return false;
     }
 
-    DVDReadAsyncPrio(&mFileInfo, pBuffer, chunkSize, offset, OnDvdRead, 2);
-    // BUG: the read has started already. If it ends before this line, the loop waits forever.
-    gArchiveReadDone = 0;
-    u32 readSize;
-    while (true) {
-        if (gArchiveReadDone != 0) {
+    // The game cleared this after the call: if the read ended before that, the loop waited forever.
+    // It also ignored the result of the call, but a read that does not start has no callback.
+    gArchiveReadDone.store(0, std::memory_order_relaxed);
+    const bool isReading = DVDReadAsyncPrio(&mFileInfo, pBuffer, chunkSize, offset, OnDvdRead, 2) != FALSE;
+    u32 readSize = 0;
+    while (isReading) {
+        if (gArchiveReadDone.load(std::memory_order_acquire) != 0) {
             readSize = gArchiveReadResult;
             break;
         }
         WaitDvdRead();
     }
-    if (readSize != chunkSize) {
+    if (!isReading || readSize != chunkSize) {
 #line 293
         NW4R_WARNING("DvdSoundArchive::LoadHeader cannot read file.\n");
         return false;

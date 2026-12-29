@@ -13,7 +13,10 @@ struct AxfxImpl {
     MEMiHeapHead* mHeap; // at 0x0
     u32 mAllocCount;     // at 0x4
 
-    static const u32 HEAP_SIZE_MIN = MEM_FRM_HEAP_MIN_SIZE + 32;
+    // With pointers of 64 bits the heap aligns each block to 8 bytes, not 4:
+    // the 24 delay lines of the DPL2 reverb need up to 4 bytes more each.
+    static const u32 HEAP_SIZE_MIN =
+        MEM_FRM_HEAP_MIN_SIZE + (sizeof(void*) > 4 ? 256 : 32);
 
     AxfxImpl() : mHeap(NULL), mAllocCount(0) {}
 

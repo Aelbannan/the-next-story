@@ -1,7 +1,9 @@
 // See aurora_host.hpp. This file only sees Aurora's headers.
 
 #include "aurora_host.hpp"
+#include "../audio/audio_output.hpp"
 #include "aurora_abi.hpp"
+#include "input_aurora.hpp"
 #include "screenshot.hpp"
 
 #include <aurora/aurora.h>
@@ -79,6 +81,7 @@ void endFrame() {
 }
 
 void shutdownAndExit(int code) {
+    audio::shutdown(); // before SDL_Quit takes the device away
     aurora_shutdown();
     std::fflush(stdout);
     std::fflush(stderr);
@@ -179,9 +182,16 @@ void loadTlut(const void* data, uint32_t format, uint16_t entries, uint32_t inde
 // Wii Remotes
 // ---------------------------------------------------------------------------
 
-void initPads() { KPADInit(); }
+void initPads() {
+    KPADInit();
+    input_aurora::init();
+}
 
-bool isPadConnected(int32_t chan) { return WPADProbe(chan, nullptr) == WPAD_ERR_NONE; }
+bool isPadConnected(int32_t chan) {
+    // The game calls Aurora's KPADInit itself, before it first reads a controller
+    input_aurora::init();
+    return WPADProbe(chan, nullptr) == WPAD_ERR_NONE;
+}
 
 int32_t readPad(int32_t chan, void* samples, size_t stride, int32_t count) {
     KPADStatus read[16];

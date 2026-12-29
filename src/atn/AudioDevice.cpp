@@ -23,7 +23,7 @@
 #include <string.h>
 
 // The sound library reads these; their names are descriptive.
-int gArchiveReadDone;              // 0x8087EE80: a read of nw4r::snd::DvdSoundArchive has ended
+std::atomic<int> gArchiveReadDone; // 0x8087EE80: a read of nw4r::snd::DvdSoundArchive has ended
 int gArchiveReadResult;            // 0x8087EE84: its result
 unsigned int* gStreamDirFlags;     // 0x8087EE88: one bit for each file whose fourth column is above 0
 char* gStreamDirectory;            // 0x8087EE8C: "stream"
@@ -31,6 +31,12 @@ char* gStreamDirectory;            // 0x8087EE8C: "stream"
 atn::AudioDevice* atn::AudioDevice::instance_;
 
 atn::WaitCallback* gWaitCallback;
+
+// What the bookkeeping of a sound heap (nw4r::snd::detail::FrameHeap) needs for each group and for a whole heap. The
+// game has 0x100 for a group, and nothing for the heaps of a fixed size. With pointers of 64 bits the headers of the
+// blocks are twice as large: the wave data did not fit any more, so that the sounds of the group were "not loaded".
+static const unsigned int GROUP_OVERHEAD = 0x400;
+static const unsigned int HEAP_OVERHEAD = 0x4000;
 
 // 0x80046220
 static void OnSpeakerSetup(s32, s32) {}
@@ -48,8 +54,9 @@ void WaitDvdRead() {
 
 // 0x80046398
 void OnDvdRead(s32 result, DVDFileInfo*) {
-    gArchiveReadDone = 1;
+    // In this order: the thread that waits for it runs at the same time.
     gArchiveReadResult = result;
+    gArchiveReadDone.store(1, std::memory_order_release);
 }
 
 namespace atn {
@@ -64,7 +71,7 @@ void AudioDevice::Create() {
 // 0x800463FC
 AudioDevice::AudioDevice()
     : mIsOpen(0), mHeader(0), mLabelData(0), mPlayerBuffer(0), mStreamBuffer(0), mCommonHeapBuffer(0),
-      mCommonHeapSize(0), mHeapBuffer(0), mExtraHeapBuffer(0), mExtraHeapSize(0x1E000), m3dManagerBuffer(0),
+      mCommonHeapSize(0), mHeapBuffer(0), mExtraHeapBuffer(0), mExtraHeapSize(0x1E000 + GROUP_OVERHEAD), m3dManagerBuffer(0),
       mIsLoadingExtra(0), mReverbEnabled(0), mReverbOffMask(0), mReverbId(0), mLastReverbId(0), mReverbBuffer(0),
       mReverbBufferSize(0), mIsCompressorOn(1), mHasSoundInfos(0), mUnk8E4(0) {
     gStreamDirFlags = new (MEMORY_TAG_10, "", "", 0) unsigned int[0x200];
@@ -185,6 +192,9 @@ void AudioDevice::Close() {
 void AudioDevice::SetSoundHeap(unsigned int size) {
     if (mIsOpen == 0) {
         return;
+    }
+    if (size != 0) {
+        size += HEAP_OVERHEAD;
     }
     if (mHeap.IsValid()) {
         if (size == mHeap.GetFreeSize()) {
@@ -380,7 +390,7 @@ int AudioDevice::LoadBankStatic(const char** names, unsigned int num) {
                 nw4r::snd::SoundArchive::GroupInfo info;
                 mArchive.detail_ReadGroupInfo(id - 1, &info);
                 mCommonHeapSize += info.size;
-                mCommonHeapSize = mCommonHeapSize + info.waveDataSize + 0x100;
+                mCommonHeapSize = mCommonHeapSize + info.waveDataSize + GROUP_OVERHEAD;
             }
         }
         mCommonHeapBuffer =
