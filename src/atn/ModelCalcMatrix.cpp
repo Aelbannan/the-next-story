@@ -36,8 +36,9 @@ public:
     enum { BATCH = 32, BUFFER_SIZE = BATCH * sizeof(MatrixWeightT<Num>) + 32 };
 
     BlendReader(const MatrixWeightT<Num>* blends, int count) : mSource(blends), mCount(count), mIndex(0) {
-        mBuffers[0] = (MatrixWeightT<Num>*)(OS_CACHE_BASE + 0x1800);
-        mBuffers[1] = (MatrixWeightT<Num>*)(OS_CACHE_BASE + 0x1800 + BUFFER_SIZE);
+        unsigned char* buffers = (unsigned char*)tnsLockedCacheBase() + 0x1800;
+        mBuffers[0] = (MatrixWeightT<Num>*)buffers;
+        mBuffers[1] = (MatrixWeightT<Num>*)(buffers + BUFFER_SIZE);
     }
 
     // Starts the next transfer and returns the number of its blocks.

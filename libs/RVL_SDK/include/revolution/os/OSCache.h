@@ -5,7 +5,12 @@
 extern "C" {
 #endif
 
+#ifdef __MWERKS__
 #define OS_CACHE_BASE 0xE0000000
+#else
+// Hosts have no memory there: use tnsLockedCacheBase() of include/tns/arena.hpp
+void* tnsLockedCacheBase(void);
+#endif
 
 // Forward declarations
 typedef struct OSContext;

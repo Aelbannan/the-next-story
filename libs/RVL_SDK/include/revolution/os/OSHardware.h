@@ -26,6 +26,7 @@ typedef struct OSExecParams;
     static const u32 OS_CACHED_##name = (addr);                                \
     static const u32 OS_UNCACHED_##name = (addr) + (0xC0000000 - 0x80000000);
 
+#ifdef __MWERKS__
 // Define a global variable in *CACHED* MEM1.
 // Can be accessed directly or with OSAddress functions.
 #define OS_DEF_GLOBAL_VAR(type, name, addr)                                    \
@@ -44,6 +45,19 @@ typedef struct OSExecParams;
 #define OS_DEF_HW_REG(type, name, addr)                                        \
     /* Memory-mapped value for direct access */                                \
     type OS_##name : (addr);
+#else
+// src/tns/os/globals.cpp defines the variables that the game uses.
+#define OS_DEF_GLOBAL_VAR(type, name, addr)                                    \
+    extern type OS_##name;                                                     \
+    __DEF_ADDR_OFFSETS(name, addr)
+
+#define OS_DEF_GLOBAL_ARR(type, name, arr, addr)                               \
+    extern type OS_##name arr;                                                 \
+    __DEF_ADDR_OFFSETS(name, addr)
+
+#define OS_DEF_HW_REG(type, name, addr)                                        \
+    extern type OS_##name;
+#endif
 
 typedef enum {
     OS_BOOT_MAGIC_BOOTROM = 0xD15EA5E,

@@ -139,15 +139,15 @@ bool GameMessageList::IsLoading() {
 bool ReplaceTextValues(std::wstring& text) {
     unsigned long position = 0;
     while (true) {
-        unsigned long begin = text.find(L'$', position);
+        std::wstring::size_type begin = text.find(L'$', position);
         if (begin == std::wstring::npos) {
             break;
         }
-        unsigned long open = text.find(L'[', begin + 1);
+        std::wstring::size_type open = text.find(L'[', begin + 1);
         if (open == std::wstring::npos) {
             continue;
         }
-        unsigned long close = text.find(L']', open + 1);
+        std::wstring::size_type close = text.find(L']', open + 1);
         if (close == std::wstring::npos) {
             continue;
         }

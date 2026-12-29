@@ -148,8 +148,6 @@ endif ()
 
 add_library(tns_nw4r OBJECT ${TNS_NW4R_SOURCES})
 target_link_libraries(tns_nw4r PRIVATE tns_common)
-set_property(SOURCE ${TNS_NW4R_UT_SS_SOURCES} APPEND PROPERTY
-    INCLUDE_DIRECTORIES ${CMAKE_SOURCE_DIR}/libs/nw4r/include/nw4r/ut/ss)
 
 add_library(tns_nw4hbm OBJECT ${TNS_NW4HBM_SOURCES})
 target_link_libraries(tns_nw4hbm PRIVATE tns_common)
@@ -189,6 +187,69 @@ set_property(SOURCE ${TNS_DWC_SOURCES} APPEND PROPERTY INCLUDE_DIRECTORIES ${TNS
 add_custom_target(tns_compile_all
     DEPENDS tns_nw4r tns_nw4hbm tns_gamespy tns_atn tns_game
 )
+
+# ---------------------------------------------------------------------------
+# Platform shims (Milestone 2: headless runtime + boot executable)
+# ---------------------------------------------------------------------------
+set(TNS_PLATFORM_COMMON_SOURCES
+    src/tns/os/alarm.cpp
+    src/tns/os/arena.cpp
+    src/tns/os/cache.cpp
+    src/tns/os/font.cpp
+    src/tns/os/globals.cpp
+    src/tns/os/interrupt.cpp
+    src/tns/os/message.cpp
+    src/tns/os/mutex.cpp
+    src/tns/os/report.cpp
+    src/tns/os/system.cpp
+    src/tns/os/thread.cpp
+    src/tns/os/time.cpp
+    src/tns/mem/allocator.cpp
+    src/tns/mem/exp_heap.cpp
+    src/tns/mem/frame_heap.cpp
+    src/tns/mem/heap_common.cpp
+    src/tns/mtx/mtx.cpp
+    src/tns/mtx/vec_quat.cpp
+    src/tns/fs/arc.cpp
+    src/tns/fs/dvd.cpp
+    src/tns/fs/nand.cpp
+    src/tns/sys/cx.cpp
+    src/tns/sys/enc.cpp
+    src/tns/sys/hbm.cpp
+    src/tns/sys/ipc_so.cpp
+    src/tns/sys/nwc24.cpp
+    src/tns/sys/sc.cpp
+    src/tns/sys/thp.cpp
+    src/tns/sys/tpl.cpp
+)
+
+# What the graphics backends share
+set(TNS_GFX_COMMON_SOURCES
+    src/tns/gfx_common/gx_render_modes.cpp
+    src/tns/gfx_common/gx_tex_obj.cpp
+    src/tns/gfx_common/vi_settings.cpp
+)
+
+set(TNS_HEADLESS_BACKEND_SOURCES
+    ${TNS_GFX_COMMON_SOURCES}
+    src/tns/audio_headless/ax_headless.cpp
+    src/tns/gfx_headless/gx_headless.cpp
+    src/tns/gfx_headless/vi_headless.cpp
+    src/tns/input_headless/pad_headless.cpp
+)
+
+find_package(Threads REQUIRED)
+
+add_executable(TheNextStory_headless
+    $<TARGET_OBJECTS:tns_game>
+    $<TARGET_OBJECTS:tns_atn>
+    $<TARGET_OBJECTS:tns_nw4r>
+    $<TARGET_OBJECTS:tns_nw4hbm>
+    $<TARGET_OBJECTS:tns_gamespy>
+    ${TNS_PLATFORM_COMMON_SOURCES}
+    ${TNS_HEADLESS_BACKEND_SOURCES}
+)
+target_link_libraries(TheNextStory_headless PRIVATE tns_common Threads::Threads)
 
 # ---------------------------------------------------------------------------
 # Aurora (GX / WebGPU / SDL3 / DVD / WPAD / KPAD). Nothing links it yet.

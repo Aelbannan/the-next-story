@@ -131,6 +131,7 @@ char* goastrdup(const char* src) {
   return res;
 }
 
+#ifndef _WIN32 // whose C library has it
 char* _strlwr(char* string) {
   char* hold = string;
   while (*string) {
@@ -139,6 +140,25 @@ char* _strlwr(char* string) {
   }
 
   return hold;
+}
+#endif
+
+// For the assertions of debug builds. They only report, as release builds go on.
+void gsDebugAssert(const char* format, const char* szError, const char* szFile,
+                   int line) {
+  OSReport(format, szError, szFile, line);
+}
+
+int UCS2ToAsciiString(const UCS2String theUCS2String, char* theAsciiString) {
+  int length = 0;
+
+  if (theUCS2String != NULL) {
+    for (; theUCS2String[length] != 0; length++)
+      theAsciiString[length] =
+          theUCS2String[length] <= 0xFF ? (char)theUCS2String[length] : '?';
+  }
+  theAsciiString[length] = '\0';
+  return length;
 }
 
 ///////////////////////////////////////////////////////////////////////////////

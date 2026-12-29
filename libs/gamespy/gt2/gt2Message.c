@@ -1439,3 +1439,16 @@ GT2Bool gti2Send(GT2Connection connection, const GT2Byte* message, int len,
 
   return gti2SendAppUnreliable(connection, message, len);
 }
+
+GT2Bool gti2WasMessageIDConfirmed(const GT2Connection connection,
+                                  GT2MessageID messageID) {
+  GTI2OutgoingBufferMessage* message;
+
+  // the messages that are not confirmed yet are kept, the oldest one first
+  if (!ArrayLength(connection->outgoingBufferMessages))
+    return GT2True;
+
+  message = (GTI2OutgoingBufferMessage*)ArrayNth(
+      connection->outgoingBufferMessages, 0);
+  return gti2SNDiff(message->serialNumber, messageID) > 0 ? GT2True : GT2False;
+}

@@ -11,7 +11,7 @@ namespace ut {
 template <typename T>
 T *TextWriterBase<T>::mFormatBuffer;
 template <typename T>
-int TextWriterBase<T>::mFormatBufferSize = 0x100;
+u32 TextWriterBase<T>::mFormatBufferSize = 0x100;
 
 template <typename T>
 TagProcessorBase<T> TextWriterBase<T>::mDefaultTagProcessor;
@@ -82,7 +82,7 @@ void TextWriterBase<T>::CalcVStringRect(Rect *rect, const T *format, va_list arg
     }
 
     int len = VSNPrintf(pBuffer, mFormatBufferSize, format, args);
-    len = Min(len, mFormatBufferSize - 1);
+    len = Min(len, static_cast<int>(mFormatBufferSize) - 1);
 
     CalcStringRect(rect, pBuffer, len);
 }
@@ -127,7 +127,7 @@ f32 TextWriterBase<T>::VPrintf(const T *str, va_list args) {
     }
 
     int len = VSNPrintf(pBuffer, mFormatBufferSize, str, args);
-    len = Min(len, mFormatBufferSize - 1);
+    len = Min(len, static_cast<int>(mFormatBufferSize) - 1);
     return Print(pBuffer, len);
 }
 
@@ -161,7 +161,7 @@ f32 TextWriterBase<T>::VPrintfMutable(const T *format, va_list args) {
     }
 
     int len = VSNPrintf(pBuffer, mFormatBufferSize, format, args);
-    len = Min(len, mFormatBufferSize - 1);
+    len = Min(len, static_cast<int>(mFormatBufferSize) - 1);
     return PrintMutable(pBuffer, len);
 }
 
@@ -182,7 +182,7 @@ f32 TextWriterBase<T>::CalcLineWidth(const T *str, int len) {
 }
 
 template <typename T>
-int TextWriterBase<T>::CalcLineRectImpl(Rect *pRect, const T **pStr, int length) {
+bool TextWriterBase<T>::CalcLineRectImpl(Rect *pRect, const T **pStr, int length) {
     const T *strBegin = *pStr;
     const T *strEnd = strBegin + length;
     const bool useLimit = mWidthLimit < NW4R_MATH_FLT_MAX;
@@ -213,7 +213,7 @@ int TextWriterBase<T>::CalcLineRectImpl(Rect *pRect, const T **pStr, int length)
         if (code < ' ') {
             Rect r(x, 0.0f, 0.0f, 0.0f);
             context.str = static_cast<const T *>(reader.GetCurrentPos());
-            context.flags = charSpace ? 0 : PRINTFLAGS_CHARSPACE;
+            context.flags = charSpace ? 0 : PrintContext<T>::FLAGS_CHARSPACE;
             SetCursorX(x);
 
             if (useLimit && code != '\n' && prevStream != NULL) {
@@ -234,7 +234,7 @@ int TextWriterBase<T>::CalcLineRectImpl(Rect *pRect, const T **pStr, int length)
                 }
             }
 
-            Operation oper = mTagProcessor->CalcRect(&r, code, &context);
+            typename TagProcessorBase<T>::Operation oper = mTagProcessor->CalcRect(&r, code, &context);
             reader.Set(context.str);
 
             pRect->left = Min(pRect->left, r.left);
@@ -244,16 +244,16 @@ int TextWriterBase<T>::CalcLineRectImpl(Rect *pRect, const T **pStr, int length)
 
             x = GetCursorX();
 
-            if (oper == OPERATION_END_DRAW) {
+            if (oper == TagProcessorBase<T>::OPERATION_END_DRAW) {
                 *pStr += length;
                 return false;
             }
 
-            if (oper == OPERATION_NO_CHAR_SPACE) {
+            if (oper == TagProcessorBase<T>::OPERATION_NO_CHAR_SPACE) {
                 charSpace = false;
-            } else if (oper == OPERATION_CHAR_SPACE) {
+            } else if (oper == TagProcessorBase<T>::OPERATION_CHAR_SPACE) {
                 charSpace = true;
-            } else if (oper == OPERATION_NEXT_LINE) {
+            } else if (oper == TagProcessorBase<T>::OPERATION_NEXT_LINE) {
                 break;
             }
         } else {
@@ -347,13 +347,13 @@ f32 TextWriterBase<T>::PrintImpl(const T *str, int len, bool m) {
     CharStrmReader reader = GetFont()->GetCharStrmReader();
     reader.Set(str);
 
-    Operation oper;
+    typename TagProcessorBase<T>::Operation oper;
     u16 ch = reader.Next();
 
     while (static_cast<const T *>(reader.GetCurrentPos()) - str <= len) {
         if (ch < ' ') {
             context.str = static_cast<const T *>(reader.GetCurrentPos());
-            context.flags = charSpace ? 0 : PRINTFLAGS_CHARSPACE;
+            context.flags = charSpace ? 0 : PrintContext<T>::FLAGS_CHARSPACE;
 
             if (useLimit && ch != '\n' && prevStream != prevNewline) {
                 PrintContext<T> context2 = context;
@@ -371,7 +371,7 @@ f32 TextWriterBase<T>::PrintImpl(const T *str, int len, bool m) {
             }
 
             oper = mTagProcessor->Process(ch, &context);
-            if (oper == OPERATION_NEXT_LINE) {
+            if (oper == TagProcessorBase<T>::OPERATION_NEXT_LINE) {
                 if (IsDrawFlagSet(0x3, 0x1)) {
                     int remain = len - (context.str - str);
                     f32 width = CalcLineWidth(context.str, remain);
@@ -393,11 +393,11 @@ f32 TextWriterBase<T>::PrintImpl(const T *str, int len, bool m) {
                 }
 
                 charSpace = false;
-            } else if (oper == OPERATION_NO_CHAR_SPACE) {
+            } else if (oper == TagProcessorBase<T>::OPERATION_NO_CHAR_SPACE) {
                 charSpace = false;
-            } else if (oper == OPERATION_CHAR_SPACE) {
+            } else if (oper == TagProcessorBase<T>::OPERATION_CHAR_SPACE) {
                 charSpace = true;
-            } else if (oper == OPERATION_END_DRAW) {
+            } else if (oper == TagProcessorBase<T>::OPERATION_END_DRAW) {
                 break;
             }
 
@@ -493,8 +493,8 @@ f32 TextWriterBase<T>::AdjustCursor(f32 *x1, f32 *y1, const T *str, int len) {
     return textWidth;
 }
 
-template struct TextWriterBase<char>;
-template struct TextWriterBase<wchar_t>;
+template class TextWriterBase<char>;
+template class TextWriterBase<wchar_t>;
 
 } // namespace ut
 } // namespace nw4r

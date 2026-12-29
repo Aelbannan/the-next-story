@@ -5,6 +5,9 @@
 
 #include <types.h>
 
+#include <revolution/os/OSHardware.h>
+#include <revolution/os/OSTime.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -21,12 +24,10 @@ const char* DWCi_Np_GetConsoleName(void);
 const char* DWCi_Np_GetAppGameName(void);
 
 // The time base runs at a quarter of the bus clock, which the OS globals hold.
-#define DWC_BUS_CLOCK (*(const u32*)0x800000F8)
+#define DWC_BUS_CLOCK OS_BUS_CLOCK_SPEED
 #define DWCi_Np_TicksToMilliSeconds(ticks) ((ticks) / (DWC_BUS_CLOCK / 4 / 1000))
 #define DWCi_Np_MilliSecondsToTicks(msec) ((u64)(msec) * (DWC_BUS_CLOCK / 4 / 1000))
 
-
-s64 OSGetTime(void); // of the OS, whose header conflicts with those of GameSpy
 
 static inline s64 DWCi_Np_GetTick(void) {
     return OSGetTime();

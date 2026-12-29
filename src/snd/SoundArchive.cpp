@@ -51,6 +51,10 @@ u32 SoundArchive::ConvertLabelStringToSoundId(const char* pLabel) const {
     return mFileReader->ConvertLabelStringToSoundId(pLabel);
 }
 
+u32 SoundArchive::ConvertLabelStringToPlayerId(const char* pLabel) const {
+    return mFileReader->ConvertLabelStringToPlayerId(pLabel);
+}
+
 u32 SoundArchive::ConvertLabelStringToGroupId(const char* pLabel) const {
     return mFileReader->ConvertLabelStringToGroupId(pLabel);
 }
@@ -165,6 +169,34 @@ ut::FileStream* SoundArchive::detail_OpenFileStream(u32 id, void* pBuffer, int b
     }
 
     return OpenStream(pBuffer, bufferSize, offset, size);
+}
+
+// The game does not load groups by itself: the linker removed this function and the next one.
+ut::FileStream* SoundArchive::detail_OpenGroupStream(u32 id, void* pBuffer, int bufferSize) const {
+    GroupInfo groupInfo;
+    if (!detail_ReadGroupInfo(id, &groupInfo)) {
+        return NULL;
+    }
+
+    if (groupInfo.extFilePath != NULL) {
+        return OpenExtStreamImpl(pBuffer, bufferSize, groupInfo.extFilePath, groupInfo.offset, groupInfo.size);
+    }
+
+    return OpenStream(pBuffer, bufferSize, groupInfo.offset, groupInfo.size);
+}
+
+ut::FileStream* SoundArchive::detail_OpenGroupWaveDataStream(u32 id, void* pBuffer, int bufferSize) const {
+    GroupInfo groupInfo;
+    if (!detail_ReadGroupInfo(id, &groupInfo)) {
+        return NULL;
+    }
+
+    if (groupInfo.extFilePath != NULL) {
+        return OpenExtStreamImpl(pBuffer, bufferSize, groupInfo.extFilePath, groupInfo.waveDataOffset,
+                                 groupInfo.waveDataSize);
+    }
+
+    return OpenStream(pBuffer, bufferSize, groupInfo.waveDataOffset, groupInfo.waveDataSize);
 }
 
 ut::FileStream* SoundArchive::OpenExtStreamImpl(void* pBuffer, int bufferSize, const char* pExtPath, u32 offset,

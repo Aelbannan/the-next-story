@@ -691,9 +691,11 @@ Material* Window::GetContentMaterial() const {
 }
  // namespace nw4hbm
 
+#ifdef __MWERKS__ // elsewhere the names of the compiler are different, and the header defines the function
 extern "C" const nw4hbm::ut::detail::RuntimeTypeInfo*
 GetRuntimeTypeInfo__Q36nw4hbm3lyt6WindowCFv(void) {
     extern const nw4hbm::ut::detail::RuntimeTypeInfo typeInfo__Q36nw4hbm3lyt6Window;
     return &typeInfo__Q36nw4hbm3lyt6Window;
 }
+#endif
 

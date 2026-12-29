@@ -96,10 +96,10 @@ f32 CharWriter::Print(u16 ch) {
 
     if (mIsWidthFixed) {
         width = mFixedWidth;
-        left = (width - glyph.widths.charWidth * mScale.x) / 2 + (glyph.widths.leftSpacing * mScale.x);
+        left = (width - glyph.widths.charWidth * mScale.x) / 2 + (glyph.widths.left * mScale.x);
     } else {
         width = glyph.widths.charWidth * mScale.x;
-        left = glyph.widths.leftSpacing * mScale.x;
+        left = glyph.widths.left * mScale.x;
     }
 
     PrintGlyph(mCursorPos.x + left, mCursorPos.y, mCursorPos.z, glyph);
@@ -129,19 +129,19 @@ void CharWriter::PrintGlyph(f32 x, f32 y, f32 z, const Glyph &glyph) {
     GXBegin(GX_QUADS, GX_VTXFMT0, 4);
     {
         GXPosition3f32(x, y, z);
-        GXColor1u32(mVertexColor.tl);
+        GXColor1u32(mVertexColor.lu);
         GXTexCoord2s16(texLeft, texTop);
 
         GXPosition3f32(x2, y, z);
-        GXColor1u32(mVertexColor.tr);
+        GXColor1u32(mVertexColor.ru);
         GXTexCoord2s16(texRight, texTop);
 
         GXPosition3f32(x2, y2, z);
-        GXColor1u32(mVertexColor.br);
+        GXColor1u32(mVertexColor.rd);
         GXTexCoord2s16(texRight, texBottom);
 
         GXPosition3f32(x, y2, z);
-        GXColor1u32(mVertexColor.bl);
+        GXColor1u32(mVertexColor.ld);
         GXTexCoord2s16(texLeft, texBottom);
     }
     // GXEnd();
@@ -151,12 +151,12 @@ void CharWriter::LoadTexture(const Glyph &glyph, GXTexMapID slot) {
     LoadingTexture loadingTexture;
 
     loadingTexture.slot = slot;
-    loadingTexture.texture = glyph.texture;
+    loadingTexture.texture = glyph.pTexture;
     loadingTexture.filter = mFilter;
 
     if (loadingTexture != mLoadingTexture) {
         GXTexObj texObj;
-        GXInitTexObj(&texObj, glyph.texture, glyph.texWidth, glyph.texHeight, glyph.format, GX_CLAMP, GX_CLAMP, FALSE);
+        GXInitTexObj(&texObj, glyph.pTexture, glyph.texWidth, glyph.texHeight, glyph.texFormat, GX_CLAMP, GX_CLAMP, FALSE);
         GXInitTexObjLOD(&texObj, mFilter.atSmall, mFilter.atLarge, 0.0f, 0.0f, 0.0f, FALSE, FALSE, GX_ANISO_1);
         GXLoadTexObj(&texObj, slot);
 
@@ -166,15 +166,15 @@ void CharWriter::LoadTexture(const Glyph &glyph, GXTexMapID slot) {
 
 void CharWriter::UpdateVertexColor() {
     // clang-format off
-    mVertexColor.tl = mTextColor.start;
-    mVertexColor.tr = mTextColor.gradMode != GRADMODE_H    ? mTextColor.start : mTextColor.end;
-    mVertexColor.bl = mTextColor.gradMode != GRADMODE_V    ? mTextColor.start : mTextColor.end;
-    mVertexColor.br = mTextColor.gradMode == GRADMODE_NONE ? mTextColor.start : mTextColor.end;
+    mVertexColor.lu = mTextColor.start;
+    mVertexColor.ru = mTextColor.gradationMode != GRADMODE_H    ? mTextColor.start : mTextColor.end;
+    mVertexColor.ld = mTextColor.gradationMode != GRADMODE_V    ? mTextColor.start : mTextColor.end;
+    mVertexColor.rd = mTextColor.gradationMode == GRADMODE_NONE ? mTextColor.start : mTextColor.end;
     // clang-format on
 
-    mVertexColor.tl.a = (mVertexColor.tl.a * mAlpha) / 255, mVertexColor.tr.a = (mVertexColor.tr.a * mAlpha) / 255;
-    mVertexColor.bl.a = (mVertexColor.bl.a * mAlpha) / 255;
-    mVertexColor.br.a = (mVertexColor.br.a * mAlpha) / 255;
+    mVertexColor.lu.a = (mVertexColor.lu.a * mAlpha) / 255, mVertexColor.ru.a = (mVertexColor.ru.a * mAlpha) / 255;
+    mVertexColor.ld.a = (mVertexColor.ld.a * mAlpha) / 255;
+    mVertexColor.rd.a = (mVertexColor.rd.a * mAlpha) / 255;
 }
 
 void CharWriter::SetupVertexFormat() {

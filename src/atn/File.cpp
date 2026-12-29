@@ -48,7 +48,7 @@ std::string GetFilePath(const char* name) {
 }
 
 std::string FileGetExtension(const std::string& path) {
-    unsigned long pos = path.find_last_of('.');
+    std::string::size_type pos = path.find_last_of('.');
     if (pos != std::string::npos) {
         return path.substr(pos + 1);
     }
@@ -56,7 +56,7 @@ std::string FileGetExtension(const std::string& path) {
 }
 
 std::string& FileChangeExtension(std::string& path, const std::string& extension) {
-    unsigned long pos = path.find_last_of('.');
+    std::string::size_type pos = path.find_last_of('.');
     if (pos != std::string::npos) {
         path = path.substr(0, pos + 1) + extension;
     } else {
@@ -66,9 +66,9 @@ std::string& FileChangeExtension(std::string& path, const std::string& extension
 }
 
 // Position of the last separator.
-static inline unsigned long FindSeparator(const std::string& path) {
+static inline std::string::size_type FindSeparator(const std::string& path) {
     for (unsigned int i = 0; i < path.length(); i++) {
-        unsigned long pos = path.length() - 1 - i;
+        std::string::size_type pos = path.length() - 1 - i;
         char c = path[pos];
         if (c == '\\' || c == '/') {
             return pos;
@@ -82,7 +82,7 @@ std::string FileGetBranchPath(const std::string& path) {
 }
 
 std::string FileGetLeaf(const std::string& path) {
-    unsigned long pos = FindSeparator(path);
+    std::string::size_type pos = FindSeparator(path);
     if (pos == std::string::npos) {
         return path;
     }
@@ -90,7 +90,7 @@ std::string FileGetLeaf(const std::string& path) {
 }
 
 std::string FileGetNameWithoutExtension(const std::string& path) {
-    unsigned long pos = path.find_last_of('.');
+    std::string::size_type pos = path.find_last_of('.');
     if (pos != std::string::npos) {
         return path.substr(0, pos);
     }
@@ -125,7 +125,7 @@ std::string RemoveLanguageName(const std::string& path) {
     std::string result = path;
     std::string languageName = s_langNames[s_lang];
     languageName += ".";
-    unsigned long pos = result.find(languageName);
+    std::string::size_type pos = result.find(languageName);
     if (pos != std::string::npos) {
         result.replace(pos, languageName.length() - 1, "");
     }

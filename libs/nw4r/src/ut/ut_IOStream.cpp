@@ -7,20 +7,34 @@ namespace ut {
 
 NW4R_UT_RTTI_DEF_BASE(IOStream);
 
-bool IOStream::ReadAsync(void *dst, u32 size, AsyncCallback callback, void *arg) {
+IOStream::~IOStream() {}
+
+bool IOStream::ReadAsync(void *dst, u32 size, StreamCallback callback, void *arg) {
     return false;
 }
 
-s32 IOStream::Write(const void *src, u32 size) {
+bool IOStream::Write(const void *src, u32 size) {
     return false;
 }
 
-bool IOStream::WriteAsync(const void *src, u32 size, AsyncCallback callback, void *arg) {
+bool IOStream::WriteAsync(const void *src, u32 size, StreamCallback callback, void *arg) {
     return false;
 }
 
 bool IOStream::IsBusy() const {
     return false;
+}
+
+u32 IOStream::GetOffsetAlign() const {
+    return 1;
+}
+
+u32 IOStream::GetSizeAlign() const {
+    return 1;
+}
+
+u32 IOStream::GetBufferAlign() const {
+    return 1;
 }
 
 } // namespace ut

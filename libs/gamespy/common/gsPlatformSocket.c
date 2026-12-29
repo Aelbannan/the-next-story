@@ -28,6 +28,12 @@ int SetSockBlocking(SOCKET sock, int isblocking) {
   return 0;
 }
 
+int SetSockBroadcast(SOCKET sock) {
+  // the sockets of the console have no option for it (see sb_serverlist.c)
+  GSI_UNUSED(sock);
+  return 1;
+}
+
 int SetReceiveBufferSize(SOCKET sock, int size) {
   int rcode;
   rcode =

@@ -47,7 +47,7 @@ int SpecialEnemyBase::GetDbName(char* name, const char* userData) {
     const char* entry = strstr(userData, "db_name=");
     if (entry != 0) {
         Event::String text(entry + 8);
-        unsigned long end = text.find(".csv");
+        std::string::size_type end = text.find(".csv");
         if (end != std::string::npos) {
             text = text.substr(0, end + 4);
         }

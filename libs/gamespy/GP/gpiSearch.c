@@ -227,7 +227,6 @@ GPResult gpiProfileSearch(GPConnection* connection,
   return GP_NO_ERROR;
 }
 
-/*
 GPResult gpiProfileSearchUniquenick(GPConnection* connection,
                                     const char uniquenick[GP_UNIQUENICK_LEN],
                                     const int namespaceIDs[], int numNamespaces,
@@ -262,7 +261,6 @@ GPResult gpiProfileSearchUniquenick(GPConnection* connection,
 
   return GP_NO_ERROR;
 }
-*/
 
 GPResult gpiIsValidEmail(GPConnection* connection,
                          const char email[GP_EMAIL_LEN], GPEnum blocking,

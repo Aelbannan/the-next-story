@@ -5,100 +5,100 @@
 namespace nw4r {
 namespace ut {
 
-#define NODE_PTR(list, object) ((Node *)(((char *)object) + list->offset))
+#define NODE_PTR(list, object) ((Link *)(((char *)object) + list->offset))
 
 void List_Init(List *list, u16 offset) {
-    list->first = nullptr;
-    list->last = nullptr;
-    list->size = 0;
+    list->headObject = nullptr;
+    list->tailObject = nullptr;
+    list->numObjects = 0;
     list->offset = offset;
 }
 
 void List_Append(List *list, void *object) {
-    if (list->first == nullptr) {
-        Node *node = NODE_PTR(list, object);
-        node->next = nullptr;
-        node->prev = nullptr;
-        list->first = object;
-        list->last = object;
-        list->size++;
+    if (list->headObject == nullptr) {
+        Link *node = NODE_PTR(list, object);
+        node->nextObject = nullptr;
+        node->prevObject = nullptr;
+        list->headObject = object;
+        list->tailObject = object;
+        list->numObjects++;
     } else {
-        Node *node = NODE_PTR(list, object);
-        node->prev = list->last;
-        node->next = nullptr;
-        NODE_PTR(list, list->last)->next = object;
-        list->last = object;
-        list->size++;
+        Link *node = NODE_PTR(list, object);
+        node->prevObject = list->tailObject;
+        node->nextObject = nullptr;
+        NODE_PTR(list, list->tailObject)->nextObject = object;
+        list->tailObject = object;
+        list->numObjects++;
     }
 }
 
 void List_Prepend(List *list, void *object) {
-    if (list->first == nullptr) {
-        Node *node = NODE_PTR(list, object);
-        node->next = nullptr;
-        node->prev = nullptr;
-        list->first = object;
-        list->last = object;
-        list->size++;
+    if (list->headObject == nullptr) {
+        Link *node = NODE_PTR(list, object);
+        node->nextObject = nullptr;
+        node->prevObject = nullptr;
+        list->headObject = object;
+        list->tailObject = object;
+        list->numObjects++;
     } else {
-        Node *node = NODE_PTR(list, object);
-        node->prev = nullptr;
-        node->next = list->first;
-        NODE_PTR(list, list->first)->prev = object;
-        list->first = object;
-        list->size++;
+        Link *node = NODE_PTR(list, object);
+        node->prevObject = nullptr;
+        node->nextObject = list->headObject;
+        NODE_PTR(list, list->headObject)->prevObject = object;
+        list->headObject = object;
+        list->numObjects++;
     }
 }
 
 void List_Insert(List *list, void *next, void *object) {
     if (next == nullptr) {
         List_Append(list, object);
-    } else if (next == list->first) {
+    } else if (next == list->headObject) {
         List_Prepend(list, object);
     } else {
-        Node *newNode = NODE_PTR(list, object);
-        void *prevObj = NODE_PTR(list, next)->prev;
-        Node *prevNode = NODE_PTR(list, prevObj);
-        newNode->prev = prevObj;
-        newNode->next = next;
-        prevNode->next = object;
-        NODE_PTR(list, next)->prev = object;
-        list->size++;
+        Link *newNode = NODE_PTR(list, object);
+        void *prevObj = NODE_PTR(list, next)->prevObject;
+        Link *prevNode = NODE_PTR(list, prevObj);
+        newNode->prevObject = prevObj;
+        newNode->nextObject = next;
+        prevNode->nextObject = object;
+        NODE_PTR(list, next)->prevObject = object;
+        list->numObjects++;
     }
 }
 
 void List_Remove(List *list, void *object) {
-    Node *node = NODE_PTR(list, object);
-    if (node->prev == nullptr) {
-        list->first = node->next;
+    Link *node = NODE_PTR(list, object);
+    if (node->prevObject == nullptr) {
+        list->headObject = node->nextObject;
     } else {
-        NODE_PTR(list, node->prev)->next = node->next;
+        NODE_PTR(list, node->prevObject)->nextObject = node->nextObject;
     }
 
-    if (node->next == nullptr) {
-        list->last = node->prev;
+    if (node->nextObject == nullptr) {
+        list->tailObject = node->prevObject;
     } else {
-        NODE_PTR(list, node->next)->prev = node->prev;
+        NODE_PTR(list, node->nextObject)->prevObject = node->prevObject;
     }
 
-    node->prev = nullptr;
-    node->next = nullptr;
-    list->size--;
+    node->prevObject = nullptr;
+    node->nextObject = nullptr;
+    list->numObjects--;
 }
 
 void *List_GetNext(const List *list, const void *object) {
     if (object == nullptr) {
-        return list->first;
+        return list->headObject;
     } else {
-        return NODE_PTR(list, object)->next;
+        return NODE_PTR(list, object)->nextObject;
     }
 }
 
 void *List_GetPrev(const List *list, const void *object) {
     if (object == nullptr) {
-        return list->last;
+        return list->tailObject;
     } else {
-        return NODE_PTR(list, object)->prev;
+        return NODE_PTR(list, object)->prevObject;
     }
 }
 

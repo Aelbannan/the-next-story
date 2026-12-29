@@ -5,7 +5,7 @@
 // run the display clock away from the game. The frame loop of this game does not
 // call VIWaitForRetrace; GXCopyDisp of gx_headless.cpp does it.
 //
-// TNS_HEADLESS_FRAMES=N (N > 0) ends the process with exit code 0 once N
+// TNS_HEADLESS_MAX_FRAMES=N (N > 0) ends the process with exit code 0 once N
 // retraces have happened, so that automated smoke tests terminate.
 
 // First: the SDK headers would include it inside extern "C"
@@ -102,7 +102,7 @@ bool isDisplayThread() {
 
 s32 frameLimit() {
     static const s32 limit = [] {
-        const char* env = std::getenv("TNS_HEADLESS_FRAMES");
+        const char* env = std::getenv("TNS_HEADLESS_MAX_FRAMES");
         const long value = env != nullptr ? std::strtol(env, nullptr, 10) : 0;
         return value > 0 && value <= INT32_MAX ? static_cast<s32>(value) : 0;
     }();

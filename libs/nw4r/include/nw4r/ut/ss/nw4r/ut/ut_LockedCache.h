@@ -19,7 +19,11 @@ void StoreBlocks(void *dst, void *src, u32 size);
 void StoreData(void *dst, void *src, u32 size);
 
 inline void *GetBase() {
+#ifdef __MWERKS__
     return reinterpret_cast<void *>(OS_CACHE_BASE);
+#else
+    return tnsLockedCacheBase();
+#endif
 }
 
 inline void QueueWait(u32 len) {

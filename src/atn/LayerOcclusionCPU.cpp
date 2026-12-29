@@ -238,11 +238,11 @@ static inline float GetFacing(const Vector3& point0, const Vector3& point1, cons
 void LayerOcclusionCPU::DrawTriangles(const unsigned short* indices, int count, int type, int fraction,
                                       const unsigned char* vertices, int isClipped, const Matrix3x4* matrix) {
     // Both polygons and the spans are in the locked cache.
-    // TODO(M1): hosts have no memory at these addresses, nor at the OS_CACHE_BASE of Model.cpp and ModelCalcMatrix.cpp.
+    unsigned char* cache = (unsigned char*)tnsLockedCacheBase();
     Vector3* points[2];
-    points[0] = (Vector3*)0xE0000000;
-    points[1] = (Vector3*)0xE00000C0;
-    mSpans = (Span*)0xE0000180;
+    points[0] = (Vector3*)cache;
+    points[1] = (Vector3*)(cache + 0xC0);
+    mSpans = (Span*)(cache + 0x180);
     OSSetGQR6(OS_GQR_TYPE_S16, fraction);
     for (int i = 0; i < 16; i++) {
         sCachedIndices[i] = 0xFFFF;

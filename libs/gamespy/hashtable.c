@@ -131,7 +131,6 @@ void* TableLookup(HashTable table, const void* elemKey) {
     return ArrayNth(table->buckets[hash], itempos);
 }
 
-/*
 void TableMap(HashTable table, TableMapFn fn, void *clientData)
 {
         int i;
@@ -146,7 +145,6 @@ void TableMap(HashTable table, TableMapFn fn, void *clientData)
                 ArrayMap(table->buckets[i], fn, clientData);
 
 }
-*/
 
 void TableMapSafe(HashTable table, TableMapFn fn, void* clientData) {
   int i;

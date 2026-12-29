@@ -124,6 +124,9 @@ void ShaderManager::AddModel(const char* name) {
     model->LoadRequestWait(name);
     mModels.push_back(model);
     ModelChunk* chunk = model->GetChunk();
+    if (chunk == 0) {
+        return;  // the file is missing
+    }
     for (int i = 0; i < chunk->mMaterialCount; i++) {
         const MaterialChunk* material = chunk->mMaterials[i];
         mShaders.push_back(new (MEMORY_TAG_6, "", "", 0) Shader(model, material));

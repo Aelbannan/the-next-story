@@ -509,7 +509,7 @@ void BookTask::DrawPages() {
     int column = 0;
     unsigned long position = 0;
     while (column < 2) {
-        unsigned long end = text.find(L'\n', position);
+        std::wstring::size_type end = text.find(L'\n', position);
         if (end != std::wstring::npos) {
             columns[column] += text.substr(position, end + 1 - position);
             position = end + 1;

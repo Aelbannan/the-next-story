@@ -44,6 +44,7 @@ set(TNS_NW4R_SOURCES
     libs/nw4r/src/snd/snd_Sound3DManager.cpp
     libs/nw4r/src/snd/snd_SoundActor.cpp
     libs/nw4r/src/snd/snd_SoundArchiveFile.cpp
+    libs/nw4r/src/snd/snd_SoundArchiveLoader.cpp
     libs/nw4r/src/snd/snd_SoundHandle.cpp
     libs/nw4r/src/snd/snd_SoundHeap.cpp
     libs/nw4r/src/snd/snd_SoundPlayer.cpp
@@ -145,6 +146,7 @@ set(TNS_GAMESPY_SOURCES
     libs/gamespy/gt2/gt2Buffer.c
     libs/gamespy/gt2/gt2Callback.c
     libs/gamespy/gt2/gt2Connection.c
+    libs/gamespy/gt2/gt2Filter.c
     libs/gamespy/gt2/gt2Main.c
     libs/gamespy/gt2/gt2Message.c
     libs/gamespy/gt2/gt2Socket.c
@@ -769,19 +771,6 @@ set(TNS_GAME_SOURCES
     src/snd/SoundArchive.cpp
     src/unk/unk_805010C4.cpp
     src/unk/unk_8087EED0.cpp
-)
-
-# These need the headers of nw4r/ut/ss, which differ from the ones that everything else uses
-set(TNS_NW4R_UT_SS_SOURCES
-    libs/nw4r/src/ut/ut_CharWriter.cpp
-    libs/nw4r/src/ut/ut_TextWriterBase.cpp
-    libs/nw4r/src/ut/ut_list.cpp
-    libs/nw4r/src/ut/ut_LinkList.cpp
-    libs/nw4r/src/ut/ut_TagProcessorBase.cpp
-    libs/nw4r/src/ut/ut_IOStream.cpp
-    libs/nw4r/src/ut/ut_FileStream.cpp
-    libs/nw4r/src/ut/ut_DvdFileStream.cpp
-    libs/nw4r/src/ut/ut_DvdLockedFileStream.cpp
 )
 
 # Nintendo's DWC library, which is built around GameSpy

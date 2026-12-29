@@ -12,7 +12,7 @@ template <typename T>
 TagProcessorBase<T>::~TagProcessorBase() {}
 
 template <typename T>
-Operation TagProcessorBase<T>::Process(u16 ch, PrintContext<T> *ctx) {
+typename TagProcessorBase<T>::Operation TagProcessorBase<T>::Process(u16 ch, PrintContext<T> *ctx) {
     switch (ch) {
         case '\n': ProcessLinefeed(ctx); return OPERATION_NEXT_LINE;
         case '\t': ProcessTab(ctx); return OPERATION_NO_CHAR_SPACE;
@@ -22,7 +22,7 @@ Operation TagProcessorBase<T>::Process(u16 ch, PrintContext<T> *ctx) {
 }
 
 template <typename T>
-Operation TagProcessorBase<T>::CalcRect(Rect *rect, u16 ch, PrintContext<T> *ctx) {
+typename TagProcessorBase<T>::Operation TagProcessorBase<T>::CalcRect(Rect *rect, u16 ch, PrintContext<T> *ctx) {
     switch (ch) {
         case '\n': {
             const TextWriterBase<T> &writer = *ctx->writer;

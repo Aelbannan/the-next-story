@@ -94,6 +94,14 @@
       ]
     },
     {
+      "name": "headless",
+      "displayName": "Headless executable (no Aurora)",
+      "configurePreset": "compile-check",
+      "targets": [
+        "TheNextStory_headless"
+      ]
+    },
+    {
       "name": "windows-x64-msvc",
       "configurePreset": "windows-x64-msvc",
       "targets": [

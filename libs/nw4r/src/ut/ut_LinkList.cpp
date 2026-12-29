@@ -1,4 +1,4 @@
-#include "nw4r/ut/ut_LinkList.h"
+#include "nw4r/ut/LinkList.h"
 
 namespace nw4r {
 namespace ut {
@@ -48,22 +48,6 @@ LinkListImpl::Iterator LinkListImpl::Erase(LinkListNode *p) {
     p->mPrev = NULL;
 
     return Iterator(next);
-}
-
-/* Not in SS */
-LinkListImpl::Iterator LinkListImpl::Erase(Iterator begin, Iterator end) {
-    LinkListNode *pCur = begin.mNode;
-    LinkListNode *pEnd = end.mNode;
-
-    while (pCur != pEnd) {
-        // Preserve next node before erasing pointers
-        LinkListNode *pNext = pCur->mNext;
-        // Erase current node
-        Erase(pCur);
-        pCur = pNext;
-    }
-
-    return Iterator(pEnd);
 }
 
 } // namespace detail

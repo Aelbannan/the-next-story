@@ -369,6 +369,9 @@ void AudioDevice::Update() {
 
 // 0x8004829C
 int AudioDevice::LoadBankStatic(const char** names, unsigned int num) {
+    if (mIsOpen == 0) {
+        return 1;  // the sound archive is missing, as in LoadBank
+    }
     if (mCommonHeapBuffer == 0) {
         mCommonHeapSize = 0;
         for (unsigned int i = 0; i < num; i++) {

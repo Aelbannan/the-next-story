@@ -236,7 +236,6 @@ int ArraySearch(DArray array, const void* key, ArrayCompareFn comparator,
     return NOT_FOUND;
 }
 
-/*
 void ArrayMap(DArray array, ArrayMapFn fn, void *clientData)
 {
         int i;
@@ -248,7 +247,6 @@ void ArrayMap(DArray array, ArrayMapFn fn, void *clientData)
                 fn(ArrayNth(array,i), clientData);
 
 }
-*/
 
 void ArrayMapBackwards(DArray array, ArrayMapFn fn, void* clientData) {
   int i;

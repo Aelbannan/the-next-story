@@ -52,11 +52,15 @@ public:
 
 private:
     static void InitMutex_();
+    bool LockMutex();
+    static void UnlockMutex();
+    void CancelMutex();
 
 private:
-    bool mCancelFlag; // at 0x6F
+    volatile bool mCancelFlag; // at 0x6F
 
     static bool sInitialized;
+    static OSThreadQueue sThreadQueue;
     static OSMutex sMutex;
 };
 

@@ -15,3 +15,12 @@ int gsXmlWriterGetDataLength(GSXmlStreamWriter stream) {
     GSIXmlStreamWriter* writer = (GSIXmlStreamWriter*)stream;
     return writer->mLen;
 }
+
+void gsXmlFreeWriter(GSXmlStreamWriter stream) {
+    GSIXmlStreamWriter* writer = (GSIXmlStreamWriter*)stream;
+    if (writer == NULL) {
+        return;
+    }
+    gsifree(writer->mBuffer);
+    gsifree(writer);
+}

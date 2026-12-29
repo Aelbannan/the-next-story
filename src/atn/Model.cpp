@@ -996,7 +996,7 @@ void ModelBase::CalcDrawMatrices(const Matrix3x4& view, const int* remap) {
     const Matrix3x4* inverseBind = lod->mHandle.GetInverseBind();
     Matrix3x4* out = mDrawMtx;
     DCZeroRange(out, matrixChunk->mMatrixCount * sizeof(Matrix3x4));
-    Matrix3x4* work = (Matrix3x4*)OS_CACHE_BASE;
+    Matrix3x4* work = (Matrix3x4*)tnsLockedCacheBase();
     if (fits) {
         if (remap != 0) {
             CalcPaletteMatrices(work, inverseBind, nodeMtx, remap, lod->mChunk->mNodeCount, &mCacheView);

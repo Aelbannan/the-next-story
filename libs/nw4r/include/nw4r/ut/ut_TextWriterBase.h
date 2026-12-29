@@ -99,14 +99,24 @@ public:
         mTagProcessor = &mDefaultTagProcessor;
     }
 
+    void SetLineHeight(f32 height);
     f32 GetLineHeight() const;
+
+    f32 CalcFormatStringWidth(const T* pStr, ...) const;
+    f32 CalcFormatStringHeight(const T* pStr, ...) const;
+    void CalcFormatStringRect(Rect* pRect, const T* pStr, ...) const;
+    void CalcVStringRect(Rect* pRect, const T* pStr, std::va_list args) const;
 
     f32 CalcLineWidth(const T* pStr, int len);
     f32 CalcStringWidth(const T* pStr, int len) const;
+    f32 CalcStringHeight(const T* pStr, int len) const;
     void CalcStringRect(Rect* pRect, const T* pStr, int len) const;
 
-    int VSNPrintf(T* buffer, u32 count, const T* pStr, std::va_list args);
+    static int VSNPrintf(T* buffer, u32 count, const T* pStr, std::va_list args);
+    f32 Printf(const T* pStr, ...);
     f32 VPrintf(const T* pStr, std::va_list args);
+    f32 PrintfMutable(const T* pStr, ...);
+    f32 VPrintfMutable(const T* pStr, std::va_list args);
     f32 Print(const T* pStr, int len);
     f32 PrintMutable(const T* pStr, int len);
 

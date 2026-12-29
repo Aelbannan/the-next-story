@@ -10,7 +10,7 @@
 struct MenuTextId;
 
 namespace db {
-class Item;
+struct Item;
 }
 
 // Helpers of the menus (src/CampCommon.cpp). The name of the header is descriptive.
