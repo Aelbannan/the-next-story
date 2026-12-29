@@ -357,7 +357,7 @@ public:
         return 0;
     }
 
-    static GameUI* Order();  // 0x80151210, weak: GameUIInline.h; name in LastWorld_tools.rso, assigned by elimination
+    static inline GameUI* Order();  // 0x80151210, weak: GameUIInline.h; name in LastWorld_tools.rso, assigned by elimination
     // Inlined in GameVoice::RemoveChara, the names are descriptive.
     CharaTask* GetSpeaker() const { return mSpeaker; }
     void SetSpeaker(CharaTask* speaker) { mSpeaker = speaker; }

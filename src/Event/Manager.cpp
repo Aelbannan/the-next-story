@@ -376,6 +376,7 @@ Manager::Manager(atn::Task* parent)
     }
     mBlackMask = atn::D2A_Task::SetTask(this, "/data/d2anime/ui_c_black_mask.d2a", 0);
     mBlackMask->SetTaskPause(1);
+    mBlackMask->SetCoversWindow(true);
     mStartFlash = atn::D2A_Task::SetTask(this, "/event2/d2anime/ui_event_start_flash.d2a", 0);
     mStartFlash->SetTaskPause(1);
     mFadeColor = atn::FadeColor::SetTask(this, 0, 0, 0);

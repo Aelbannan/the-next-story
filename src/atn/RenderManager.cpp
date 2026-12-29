@@ -31,6 +31,7 @@
 #include "atn/SimpleVector.h"
 #include "atn/TextureMatrix.h"
 #include "tns/endian.hpp"
+#include "tns/widescreen.hpp"
 
 #include <algorithm>
 #include <revolution/GX.h>
@@ -418,6 +419,13 @@ void RenderManager::Render() {
 void RenderManager::fn_800BFAC4() {}
 
 Vector3 RenderManager::GetScreenPosition(const Vector3& position) const {
+    Vector3 result = GetFrameBufferPosition(position);
+    tns::widescreen::toLayout(result.x, result.y, GraphicsDevice::instance_->GetWidth(),
+                              GraphicsDevice::instance_->GetHeight());
+    return result;
+}
+
+Vector3 RenderManager::GetFrameBufferPosition(const Vector3& position) const {
     float projection[7];
     projection[0] = 0.0f;
     projection[1] = mCamera.GetProjectionMtx().m[0][0];

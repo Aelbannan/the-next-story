@@ -12,6 +12,8 @@
 
 #include <revolution/MTX.h>
 
+#include <tns/config.hpp>
+
 #include <cmath>
 #include <cstring>
 
@@ -365,10 +367,12 @@ void C_MTXFrustum(Mtx44 m, f32 t, f32 b, f32 l, f32 r, f32 n, f32 f) {
 void C_MTXPerspective(Mtx44 m, f32 fovY, f32 aspect, f32 n, f32 f) {
     const f32 cot = 1.0f / std::tan(fovY * 0.5f * kDegToRad);
     const f32 inv = 1.0f / (f - n);
+    // More of the world on the sides, with the setting aspect. Only cameras use this function.
+    const tns::config::ViewExtent extent = tns::config::getViewExtent();
 
     std::memset(m, 0, sizeof(Mtx44));
-    m[0][0] = cot / aspect;
-    m[1][1] = cot;
+    m[0][0] = cot / aspect / extent.x;
+    m[1][1] = cot / extent.y;
     m[2][2] = -n * inv;
     m[2][3] = -(f * n) * inv;
     m[3][2] = -1.0f;

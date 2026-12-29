@@ -24,6 +24,9 @@ public:
 
     int GetSequenceId(const char* name);        // 0x800C37FC, 0 if there is no such sequence
     void SetNextId(int id) { mNextId = id; }
+    // For the tests of the port (src/tns/test_rpc)
+    Task* GetCurrentTask() const { return mCurrent; }
+    const char* GetCurrentName() const { return mCurrent != 0 ? mCurrentName : ""; }
 
     static SequenceControl* m_pSequenceControl;  // 0x8087EFC0
 

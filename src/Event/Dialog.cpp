@@ -25,6 +25,7 @@
 #include "atn/SE.h"
 #include "atn/TextAnimation.h"
 #include "db/MapTable.h"
+#include "tns/widescreen.hpp"
 
 namespace Event {
 
@@ -468,8 +469,10 @@ void Dialog::Draw() {
         float height = atn::GraphicsDevice::instance_->GetHeight();
         float rate = MIN(1.0f, mFilterFrame / 30.0f);
         atn::Color color(0.0f, 0.0f, 0.0f, 0.75f * rate);
-        atn::DrawHelper::instance_->DrawD2UVWholeMask(0.0f, height - 256.0f, 100.0f, width, 256.0f, 0.0f, 0.0f, 1.0f,
-                                                      1.0f, color.ToArgb(), 0, &mFilter);
+        float x = 0.0f, y = height - 256.0f, w = width, h = 256.0f;
+        tns::widescreen::extendRect(x, y, w, h, width, height);
+        atn::DrawHelper::instance_->DrawD2UVWholeMask(x, y, 100.0f, w, h, 0.0f, 0.0f, 1.0f, 1.0f, color.ToArgb(), 0,
+                                                      &mFilter);
     }
 }
 

@@ -326,6 +326,22 @@ if (TNS_ENABLE_AURORA)
     set(AURORA_ENABLE_TESTS OFF CACHE BOOL "" FORCE)
     add_subdirectory(extern/aurora EXCLUDE_FROM_ALL)
 
+    # The font of the settings window
+    set(TNS_UI_FONT_FILE ${CMAKE_SOURCE_DIR}/assets/fonts/texgyreheros-regular.otf)
+    set(TNS_UI_FONT_SOURCE ${TNS_GENERATED_DIR}/ui_font_data.cpp)
+    add_custom_command(
+        OUTPUT ${TNS_UI_FONT_SOURCE}
+        COMMAND ${CMAKE_COMMAND}
+            "-DFONT_FILE=${TNS_UI_FONT_FILE}"
+            -DHEADER=ui_font.hpp
+            "-DOUTPUT=${TNS_UI_FONT_SOURCE}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_ui_font.cmake"
+        DEPENDS
+            "${TNS_UI_FONT_FILE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_ui_font.cmake"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/tns/ui/ui_font.hpp"
+        VERBATIM)
+
     # The only sources that see Aurora's headers. Those declare the same names as
     # libs/RVL_SDK, down to file names that differ only in case, so the two sets
     # of include directories must not meet in one target.
@@ -335,7 +351,18 @@ if (TNS_ENABLE_AURORA)
         src/tns/gfx_aurora/aurora_host.cpp
         src/tns/gfx_aurora/input_aurora.cpp
         src/tns/gfx_aurora/screenshot.cpp
+        src/tns/test_rpc/test_rpc.cpp
+        src/tns/ui/tns_ui.cpp
+        ${TNS_UI_FONT_SOURCE}
     )
+    target_compile_definitions(tns_aurora_host PUBLIC TNS_HAS_TEST_RPC=1)
+    target_include_directories(tns_aurora_host PRIVATE
+        ${TNS_GENERATED_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/tns/ui # for the source file of the font
+    )
+    if (WIN32)
+        target_link_libraries(tns_aurora_host PRIVATE ws2_32) # test_rpc.cpp
+    endif ()
     set_target_properties(tns_aurora_host PROPERTIES CXX_STANDARD 20)
     # Not aurora::os, aurora::dvd and aurora::mtx: src/tns has its own
     target_link_libraries(tns_aurora_host PRIVATE
@@ -364,6 +391,7 @@ if (TNS_ENABLE_AURORA)
         src/tns/gfx_aurora/gx_aurora_bridge.cpp
         src/tns/gfx_aurora/kpad_aurora_bridge.cpp
         src/tns/gfx_aurora/vi_aurora.cpp
+        src/tns/test_rpc/game_commands.cpp
     )
     if (ANDROID)
         # The activity of SDL loads libmain.so

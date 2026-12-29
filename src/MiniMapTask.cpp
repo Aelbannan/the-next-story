@@ -14,6 +14,7 @@
 #include "atn/PostFxManager.h"
 #include "atn/RenderManager.h"
 #include "atn/StringUtil.h"
+#include "tns/widescreen.hpp"
 
 #include <macros.h>
 #include <math.h>
@@ -467,6 +468,12 @@ void MiniMapTask::Render(atn::RenderManager* render) {
     command.mMask = mBaseMask.GetTexObj();
     command.mZWrite = false;
     command.mBlendMode = 0;
+    if (tns::widescreen::isExtended()) {
+        // DrawFullScreen has left the projection of the frame buffer
+        const tns::widescreen::Edges edges = tns::widescreen::getWindowEdges((float)width, (float)height);
+        atn::GraphicsDevice::Order()->SetProjectionMatrixOrtho(
+            atn::OrthoMatrix(edges.left, edges.right, edges.top, edges.bottom, 0.0f, -100.0f));
+    }
     command.Render(render);
 
     atn::PostFxManager::GetInstance()->FreeBuffers();
@@ -481,10 +488,11 @@ void MiniMapTask::RenderWholeMap(atn::RenderManager* manager) {
     atn::Camera camera(mCamera);
     float size = mParam.mRange * atn::GraphicsDevice::Order()->GetScreenHeight() / 52.0f;
     float aspect = atn::GraphicsDevice::Order()->GetAspect();
-    camera.SetTop(0.5f * size);
-    camera.SetBottom(0.5f * -size);
-    camera.SetLeft(0.5f * -size * aspect);
-    camera.SetRight(0.5f * size * aspect);
+    const tns::config::ViewExtent extent = tns::config::getViewExtent();
+    camera.SetTop(0.5f * size * extent.y);
+    camera.SetBottom(0.5f * -size * extent.y);
+    camera.SetLeft(0.5f * -size * aspect * extent.x);
+    camera.SetRight(0.5f * size * aspect * extent.x);
     camera.SetProjection(atn::Camera::CAM_PROJECTION_ORTHO);
     camera.SetPosition(50.0f, 100.0f, -70.0f);
     camera.SetTarget(50.0f, 0.0f, -70.0f);

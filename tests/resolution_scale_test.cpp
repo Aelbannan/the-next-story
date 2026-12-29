@@ -5,23 +5,10 @@
 #include "../src/tns/gfx_aurora/resolution_scale.hpp"
 
 using tns::aurora_host::getFrameBufferScale;
+using tns::aurora_host::getFrameBufferSize;
 using tns::aurora_host::Size;
 
 namespace {
-
-uint32_t extent(double value) { return static_cast<uint32_t>(std::max(std::round(value), 1.0)); }
-
-// As calculate_size in extern/aurora/lib/gfx/efb.cpp
-Size getFrameBufferSize(Size window, Size base, float scale) {
-    Size size = {extent(base.width * static_cast<double>(scale)), extent(base.height * static_cast<double>(scale))};
-    const double aspect = static_cast<double>(window.width) / window.height;
-    if (aspect >= static_cast<double>(base.width) / base.height) {
-        size.width = extent(size.height * aspect);
-    } else {
-        size.height = extent(size.width / aspect);
-    }
-    return size;
-}
 
 const Size MODE = {640, 448};
 

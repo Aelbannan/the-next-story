@@ -5,6 +5,7 @@
 #include "atn/AABB.h"
 #include "atn/ColliUtil.h"
 #include "atn/MatrixUtil.h"
+#include "tns/widescreen.hpp"
 
 // The view volume of a camera. It has its own constant pool (0x80880930-0x80880940), which starts again with constants
 // that ColliList already has.
@@ -36,6 +37,10 @@ void Frustum::SetPerspective(const Matrix3x4& matrix, float angle, float aspect,
     float slope = (float)tan(0.5f * angle);
     float top = slope * near;
     float right = top * aspect;
+    // As C_MTXPerspective
+    const tns::config::ViewExtent extent = tns::config::getViewExtent();
+    right *= extent.x;
+    top *= extent.y;
     Set(matrix, 0, top, -top, -right, right, near, far, far / near);
 }
 

@@ -426,7 +426,7 @@ void DrawScreenStrips() {
         GraphicsDevice::instance_->ApplyRenderStates();
         GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT0, item->mVertexNum);
         for (int j = 0; j < item->mVertexNum; j++) {
-            Vector3 screen = RenderManager::instance_->GetScreenPosition(
+            Vector3 screen = RenderManager::instance_->GetFrameBufferPosition(
                 Vector3(vertices->mPosition.x, vertices->mPosition.y, vertices->mPosition.z));
             GXPosition3f32(vertices->mPosition.x, vertices->mPosition.y, vertices->mPosition.z);
             GXTexCoord2f32(screen.x / width, screen.y / height);
@@ -482,12 +482,12 @@ void DrawScreenStrips() {
         SetDepthState(item->mFlags);
         GXSetChanMatColor(GX_COLOR0A0, (GXColor)item->mColor);
         GraphicsDevice::instance_->SetTexture(1, item->mTexture2 != 0 ? item->mTexture2 : item->mTexture);
-        Vector3 centerPosition = RenderManager::instance_->GetScreenPosition(item->mCenter);
+        Vector3 centerPosition = RenderManager::instance_->GetFrameBufferPosition(item->mCenter);
         Vector2 center(centerPosition.x / width, centerPosition.y / height);
         GraphicsDevice::instance_->ApplyRenderStates();
         GXBegin(GX_TRIANGLESTRIP, GX_VTXFMT0, item->mVertexNum);
         for (int j = 0; j < item->mVertexNum; j++) {
-            Vector3 position = RenderManager::instance_->GetScreenPosition(
+            Vector3 position = RenderManager::instance_->GetFrameBufferPosition(
                 Vector3(vertices->mPosition.x, vertices->mPosition.y, vertices->mPosition.z));
             Vector2 screen(position.x / width, position.y / height);
             Vector2 step = (center - screen) * item->mColor.r * (1.0f / SCREEN_TEXTURE_NUM);

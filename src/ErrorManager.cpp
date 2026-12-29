@@ -26,6 +26,7 @@
 #include "atn/VideoTHP.h"
 #include "atn/WiiPad.h"
 #include "main.h"
+#include "tns/widescreen.hpp"
 
 #include <revolution/GX.h>
 #include <revolution/MTX.h>
@@ -707,8 +708,9 @@ void ErrorManager::LoadSystemFont() {
     OSInitFont(mFont.get());
 
     Mtx44 projection;
-    C_MTXOrtho(projection, 0.0f, (float)atn::GraphicsDevice::instance_->GetHeight(), 0.0f,
-               (float)atn::GraphicsDevice::instance_->GetWidth(), 0.0f, -100.0f);
+    const tns::widescreen::Edges edges = tns::widescreen::getWindowEdges(
+        (float)atn::GraphicsDevice::instance_->GetWidth(), (float)atn::GraphicsDevice::instance_->GetHeight());
+    C_MTXOrtho(projection, edges.top, edges.bottom, edges.left, edges.right, 0.0f, -100.0f);
     GXSetProjection(projection, GX_ORTHOGRAPHIC);
     Mtx modelView;
     PSMTXIdentity(modelView);

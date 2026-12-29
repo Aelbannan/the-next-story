@@ -31,5 +31,20 @@ inline float getFrameBufferScale(Size window, Size renderMode, int multiple, uin
     return static_cast<float>(std::min(wanted, limit) / base);
 }
 
+// The size of the frame buffer that Aurora makes from that scale: calculate_size in
+// extern/aurora/lib/gfx/efb.cpp.
+inline Size getFrameBufferSize(Size window, Size renderMode, float scale) {
+    const auto toPixels = [](double value) { return static_cast<uint32_t>(std::max(std::round(value), 1.0)); };
+    Size size = {toPixels(renderMode.width * static_cast<double>(scale)),
+                 toPixels(renderMode.height * static_cast<double>(scale))};
+    const double aspect = static_cast<double>(window.width) / window.height;
+    if (aspect >= static_cast<double>(renderMode.width) / renderMode.height) {
+        size.width = toPixels(size.height * aspect);
+    } else {
+        size.height = toPixels(size.width / aspect);
+    }
+    return size;
+}
+
 } // namespace aurora_host
 } // namespace tns

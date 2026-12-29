@@ -49,9 +49,13 @@ unsigned int DLAllocator::GetSize() {
     return mSize;
 }
 
+size_t DLAllocator::GetLargestFree() const {
+    return mHeap != 0 ? mspace_largest_free(mHeap) : 0;
+}
+
 void DLAllocator::GetInfo() {
     if (mHeap != 0) {
-        struct mallinfo info = mspace_mallinfo(mHeap);
+        struct dl_mallinfo info = mspace_mallinfo(mHeap);
     }
 }
 

@@ -9,6 +9,7 @@
 #include "atn/IRenderLayer.h"
 #include "atn/MemoryManager.h"
 #include "atn/RenderManager.h"
+#include "tns/widescreen.hpp"
 
 atn::VideoTHP* gVideoTHP;
 
@@ -135,6 +136,7 @@ void VideoTHP::Render(RenderManager* render) {
             x = (screenWidth - width) / 2;
         }
     }
+    tns::widescreen::toFrameBuffer(x, y, width, height, (float)screenWidth, (float)screenHeight);
     mFrame = THPSimpleDrawCurrentFrame(&device->mRenderMode, x, y, width, height);
     GXDrawDone();
     RenderManager::instance_->GetLayer(RenderManager::LAYER_2D_OBJECT)->Begin();

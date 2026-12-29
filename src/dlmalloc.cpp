@@ -433,8 +433,8 @@ static int init_mparams(void) {
 /* ----------------------------- statistics ------------------------------ */
 
 /* 0x80229DF0 */
-static struct mallinfo internal_mallinfo(mstate m) {
-    struct mallinfo nm = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+static struct dl_mallinfo internal_mallinfo(mstate m) {
+    struct dl_mallinfo nm = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     if (!PREACTION(m)) {
         if (is_initialized(m)) {
             size_t nfree = SIZE_T_ONE; /* top always free */
@@ -467,6 +467,29 @@ static struct mallinfo internal_mallinfo(mstate m) {
         POSTACTION(m);
     }
     return nm;
+}
+
+/* The largest free chunk. Not in the game, for src/tns/test_rpc. */
+static size_t internal_largest_free(mstate m) {
+    size_t largest = 0;
+    if (!PREACTION(m)) {
+        if (is_initialized(m)) {
+            largest = m->topsize;
+            for (msegmentptr s = &m->seg; s != 0; s = s->next) {
+                mchunkptr q = align_as_chunk(s->base);
+                while (segment_holds(s, q) && q != m->top && q->head != FENCEPOST_HEAD) {
+                    size_t sz = chunksize(q);
+                    if (!cinuse(q) && sz > largest) {
+                        largest = sz;
+                    }
+                    q = next_chunk(q);
+                }
+            }
+        }
+
+        POSTACTION(m);
+    }
+    return largest;
 }
 
 /* ----------------------- Operations on smallbins ----------------------- */
@@ -1536,10 +1559,18 @@ void* mspace_memalign(mspace msp, size_t alignment, size_t bytes) {
 }
 
 /* 0x8022B84C */
-struct mallinfo mspace_mallinfo(mspace msp) {
+struct dl_mallinfo mspace_mallinfo(mspace msp) {
     mstate ms = (mstate)msp;
     if (!ok_magic(ms)) {
         USAGE_ERROR_ACTION(ms, ms);
     }
     return internal_mallinfo(ms);
+}
+
+size_t mspace_largest_free(mspace msp) {
+    mstate ms = (mstate)msp;
+    if (!ok_magic(ms)) {
+        USAGE_ERROR_ACTION(ms, ms);
+    }
+    return internal_largest_free(ms);
 }

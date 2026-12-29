@@ -9,6 +9,7 @@
 #include "atn/LayerPrerender.h"
 #include "atn/LayerZPrePass.h"
 #include "atn/Layer2D3D.h"
+#include "tns/widescreen.hpp"
 
 #include <revolution/GX.h>
 
@@ -61,7 +62,8 @@ void Layer2D::Begin() {
     device->SetDefaultState();
     Matrix4x4 projection;
     float farClip = -100.0f;
-    projection = OrthoMatrix(0.0f, device->GetWidth(), 0.0f, device->GetHeight(), 0.0f, farClip);
+    const tns::widescreen::Edges edges = tns::widescreen::getWindowEdges(device->GetWidth(), device->GetHeight());
+    projection = OrthoMatrix(edges.left, edges.right, edges.top, edges.bottom, 0.0f, farClip);
     device->SetProjectionMatrixOrtho(projection);
     device->SetRenderState(STATE_TYPE_CULL_BACK, 0);
     device->SetZMode(0, 7, 0);

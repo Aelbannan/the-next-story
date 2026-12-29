@@ -9,6 +9,7 @@
 #include "atn/GraphicsDevice.h"
 #include "atn/MatrixUtil.h"
 #include "atn/RenderManager.h"
+#include "tns/widescreen.hpp"
 
 #include <boost/scoped_array.hpp>
 #include <math.h>
@@ -99,6 +100,11 @@ void DrawHelper::DrawTexture(float x, float y, float z, float w, float h, float 
 
 void DrawHelper::DrawD2UV(float x, float y, float z, float w, float h, float left, float top, float right,
                           float bottom, unsigned int color, Texture* texture, int blendMode, bool blend) {
+    if (texture == &mWhite && mLayer != RenderManager::LAYER_3D_OBJECT && mLayer != RenderManager::LAYER_3D_ALPHA &&
+        mLayer != RenderManager::LAYER_3D_DEBUG) {
+        tns::widescreen::extendRect(x, y, w, h, GraphicsDevice::instance_->GetWidth(),
+                                    GraphicsDevice::instance_->GetHeight());
+    }
     DrawTextureAdd(x, y, z, w, h, left, top, right, bottom, color, texture->GetTexObj(), blendMode, blend);
 }
 
@@ -185,7 +191,10 @@ void DrawHelper::DrawD2UVMask(float x, float y, float z, float w, float h, float
 void DrawHelper::DrawFullScreen(float z, unsigned int color, GXTexObj* texture) {
     float height = GraphicsDevice::instance_->GetHeight();
     float width = GraphicsDevice::instance_->GetWidth();
-    DrawTexture(0.0f, 0.0f, z, width, height, 0.0f, 0.0f, 1.0f, 1.0f, color, texture, 1, true);
+    // A copy of the frame buffer, which covers the window
+    float x = 0.0f, y = 0.0f, w = width, h = height;
+    tns::widescreen::extendRect(x, y, w, h, width, height);
+    DrawTexture(x, y, z, w, h, 0.0f, 0.0f, 1.0f, 1.0f, color, texture, 1, true);
 }
 
 void DrawHelper::DrawD2UVRotate(float x, float y, float z, float w, float h, float angle, float left, float top,
@@ -458,6 +467,11 @@ void DrawHelper::DrawD2MonoUVRotateMask(float x, float y, float z, float w, floa
 }
 
 void DrawHelper::DrawD2Rect(float x, float y, float z, float w, float h, unsigned int color) {
+    if (mLayer != RenderManager::LAYER_3D_OBJECT && mLayer != RenderManager::LAYER_3D_ALPHA &&
+        mLayer != RenderManager::LAYER_3D_DEBUG) {
+        tns::widescreen::extendRect(x, y, w, h, GraphicsDevice::instance_->GetWidth(),
+                                    GraphicsDevice::instance_->GetHeight());
+    }
     ComDrawLine* command = mCommands.New<ComDrawLine>();
     if (command == 0) {
         return;

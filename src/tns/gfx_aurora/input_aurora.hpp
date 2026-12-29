@@ -3,7 +3,7 @@
 // The keyboard and gamepad controls.
 //
 // The setting "controller" (tns/config.hpp) selects what the game sees: a Classic Controller, or a Wii
-// Remote with Nunchuk. TNS_INPUT_SCRIPT (../input_common/input_script.hpp) presses buttons on top.
+// Remote with Nunchuk. It may change at any time. TNS_INPUT_SCRIPT (../input_common/input_script.hpp) presses buttons on top.
 //
 // Keyboard          Classic Controller   Wii Remote and Nunchuk
 // W A S D           left stick           stick
@@ -19,13 +19,17 @@
 // Backspace         HOME                 HOME
 // F / G             -                    shake the remote / the Nunchuk
 //
-// F11 switches between window and fullscreen, F12 saves a screenshot.
+// F1 and the Home button of a gamepad open the settings (../ui/tns_ui.hpp), and the game gets no input
+// until they close. F11 switches between window and fullscreen, F12 saves a screenshot.
 //
 // A gamepad has the buttons of the Classic Controller where they are on it: A is the right button, B
 // the lower one. The triggers are L and R, the shoulder buttons ZL and ZR. With the Nunchuk the lower
 // button is A, and the right button and the right trigger are B.
 
-struct SDL_KeyboardEvent;
+#include <string>
+#include <vector>
+
+union SDL_Event;
 
 namespace tns {
 namespace input_aurora {
@@ -33,8 +37,21 @@ namespace input_aurora {
 // After WPADInit. Only the first call does something.
 void init();
 
-// The hotkeys. For every key that goes down, on the thread that runs the window.
-void handleHotkey(const SDL_KeyboardEvent& key);
+// Once a frame, before its events are handled.
+void update();
+
+// The hotkeys. For every event, on the thread that runs the window.
+void noteEvent(const SDL_Event& event);
+
+// Input for test_rpc, on top of what the devices report.
+struct Override {
+    std::vector<std::string> buttons;   // the names of getButtons in input_aurora.cpp
+    float leftStick[2] = {0.0f, 0.0f};  // x to the right and y up, from -1 to 1
+    float rightStick[2] = {0.0f, 0.0f}; // only on the Classic Controller
+};
+bool isButton(const std::string& name);
+// Held from the next update() on, until this is called again.
+void setOverride(const Override& input);
 
 } // namespace input_aurora
 } // namespace tns

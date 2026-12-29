@@ -176,7 +176,7 @@ void PostFxGodRay::Update() {
         Sphere sphere;
         sphere.mCenter = position;
         sphere.mRadius = settings->mRadius;
-        Vector3 screen = RenderManager::Order()->GetScreenPosition(position);
+        Vector3 screen = RenderManager::Order()->GetFrameBufferPosition(position);
         Vector2 screenPosition;
         screenPosition.x = screen.x / width;
         screenPosition.y = screen.y / height;

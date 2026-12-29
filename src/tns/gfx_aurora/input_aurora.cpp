@@ -3,18 +3,25 @@
 #include "input_aurora.hpp"
 
 #include "../../../include/tns/config.hpp"
+#include "../ui/tns_ui.hpp"
 #include "screenshot.hpp"
 
 #include <aurora/pad.hpp>
 #include <aurora/wpad.h>
 #include <aurora/wpad.hpp>
+#include <dolphin/pad.h>
 #include <dolphin/vi.h>
+#include <revolution/kpad.h>
 
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_gamepad.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_scancode.h>
 
+#include <algorithm>
+#include <array>
+#include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -101,30 +108,107 @@ void bindKeyboard() {
 
 // Aurora's gamepad bindings fit, but for the Wii Remote the right button only shakes it. The menus go
 // back with B, which people expect there.
+//
+// The Home button opens the settings, so it is not that of the Wii as well. A default of Aurora can only
+// be replaced, hence one that never gives anything.
 void bindGamepad() {
     const aurora::wpad::Controls& c = aurora::wpad::controls();
     aurora::pad::set_default_controller_bindings({
         bind(c.b, PhysicalInput::GamepadAxis{SDL_GAMEPAD_AXIS_RIGHT_TRIGGER}),
         bind(c.b, PhysicalInput::GamepadButton{SDL_GAMEPAD_BUTTON_EAST}),
         bind(c.shake, PhysicalInput::GamepadButton{SDL_GAMEPAD_BUTTON_LEFT_STICK}),
+        bind(c.home, PhysicalInput::GamepadButton{SDL_GAMEPAD_BUTTON_GUIDE}, 0.0f),
+        bind(c.cl.home, PhysicalInput::GamepadButton{SDL_GAMEPAD_BUTTON_GUIDE}, 0.0f),
     });
 }
 
-} // namespace
+bool s_initialized = false;
+std::optional<config::Controller> s_controller; // that the game sees
 
-void init() {
-    static bool s_initialized = false;
-    if (s_initialized) {
+// To the game a change looks like plugging in another extension.
+void updateController() {
+    const config::Controller controller = config::get().controller;
+    if (s_controller == controller) {
         return;
     }
-    s_initialized = true;
-
-    bindKeyboard();
-    bindGamepad();
-    const bool isNunchuk = config::get().controller == config::Controller::Nunchuk;
-    const uint32_t device = isNunchuk ? WPAD_DEV_FREESTYLE : WPAD_DEV_CLASSIC;
+    s_controller = controller;
+    const bool isNunchuk = controller == config::Controller::Nunchuk;
     for (int32_t chan = 0; chan < WPAD_MAX_CONTROLLERS; chan++) {
-        aurora_wpad_set_device(chan, device);
+        aurora_wpad_set_device(chan, isNunchuk ? WPAD_DEV_FREESTYLE : WPAD_DEV_CLASSIC);
+    }
+}
+
+struct Button {
+    std::string_view name;
+    ControlId classic;
+    ControlId core; // with the Nunchuk; may be invalid
+};
+
+const std::array<Button, 15>& getButtons() {
+    static const std::array<Button, 15> buttons = [] {
+        const aurora::wpad::Controls& c = aurora::wpad::controls();
+        constexpr ControlId none = aurora::binding::kInvalidControlId;
+        return std::array<Button, 15>{{
+            {"a", c.cl.a, c.a},          {"b", c.cl.b, c.b},          {"x", c.cl.x, c.one},
+            {"y", c.cl.y, c.two},        {"plus", c.cl.plus, c.plus}, {"minus", c.cl.minus, c.minus},
+            {"home", c.cl.home, c.home}, {"l", c.cl.l, c.fs.c},       {"r", c.cl.r, c.fs.z},
+            {"zl", c.cl.zl, none},       {"zr", c.cl.zr, none},       {"up", c.cl.up, c.up},
+            {"down", c.cl.down, c.down}, {"left", c.cl.left, c.left}, {"right", c.cl.right, c.right},
+        }};
+    }();
+    return buttons;
+}
+
+Override s_override;
+bool s_hasOverrideChanged = false;
+aurora::binding::ProducerId s_overrideProducer = aurora::binding::kInvalidProducerId;
+
+void updateOverride() {
+    const Override& input = s_override;
+    const bool isEmpty = input.buttons.empty() && input.leftStick[0] == 0.0f &&
+                         input.leftStick[1] == 0.0f && input.rightStick[0] == 0.0f &&
+                         input.rightStick[1] == 0.0f;
+    if (isEmpty && !s_hasOverrideChanged) {
+        return;
+    }
+    s_hasOverrideChanged = false;
+
+    aurora::binding::State& state = aurora::pad::gameplay_state(0);
+    if (s_overrideProducer == aurora::binding::kInvalidProducerId) {
+        s_overrideProducer = state.add_producer();
+    }
+    const auto set = [&](ControlId control, float value) {
+        if (control != aurora::binding::kInvalidControlId) {
+            state.set_value(s_overrideProducer, control, value);
+        }
+    };
+    // Every frame, because Aurora forgets the values when something blocks the input
+    for (const Button& button : getButtons()) {
+        const bool isDown = std::find(input.buttons.begin(), input.buttons.end(), button.name) !=
+                            input.buttons.end();
+        set(button.classic, isDown ? 1.0f : 0.0f);
+        set(button.core, isDown ? 1.0f : 0.0f);
+    }
+    const aurora::wpad::Controls& c = aurora::wpad::controls();
+    set(c.cl.leftX, input.leftStick[0]);
+    set(c.cl.leftY, input.leftStick[1]);
+    set(c.fs.stickX, input.leftStick[0]);
+    set(c.fs.stickY, input.leftStick[1]);
+    set(c.cl.rightX, input.rightStick[0]);
+    set(c.cl.rightY, input.rightStick[1]);
+}
+
+void toggleSettings() {
+    ui::toggle();
+    // At once, or the game gets what else is pressed in this frame. The other way round update() does it, so
+    // that the game does not see the button that closed the window.
+    if (s_initialized && ui::isOpen()) {
+        PADBlockInput(true);
+        // Aurora has sampled the controllers before it reports its events, so this frame's input is already there
+        for (int32_t chan = 0; chan < WPAD_MAX_CONTROLLERS; chan++) {
+            KPADStatus discarded;
+            KPADRead(chan, &discarded, 1);
+        }
     }
 }
 
@@ -132,11 +216,57 @@ void handleHotkey(const SDL_KeyboardEvent& key) {
     if (key.repeat) {
         return;
     }
-    if (key.scancode == SDL_SCANCODE_F11) {
+    if (key.scancode == SDL_SCANCODE_F1) {
+        toggleSettings();
+    } else if (key.scancode == SDL_SCANCODE_F11) {
         VISetWindowFullscreen(!VIGetWindowFullscreen());
     } else if (key.scancode == SDL_SCANCODE_F12) {
         screenshot::request();
     }
+}
+
+} // namespace
+
+void init() {
+    if (s_initialized) {
+        return;
+    }
+    s_initialized = true;
+
+    bindKeyboard();
+    bindGamepad();
+    updateController();
+}
+
+void update() {
+    if (!s_initialized) {
+        return;
+    }
+    updateController();
+    // Aurora lets go of what is held, and does not report it again until it is pressed anew. This
+    // also blocks test_rpc; kpad_aurora_bridge.cpp does the same for TNS_INPUT_SCRIPT.
+    PADBlockInput(ui::isOpen());
+    updateOverride();
+}
+
+void noteEvent(const SDL_Event& event) {
+    if (event.type == SDL_EVENT_KEY_DOWN) {
+        handleHotkey(event.key);
+    } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
+               event.gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE) {
+        toggleSettings();
+    }
+}
+
+bool isButton(const std::string& name) {
+    const auto& buttons = getButtons();
+    return std::any_of(buttons.begin(), buttons.end(),
+                       [&](const Button& button) { return button.name == name; });
+}
+
+void setOverride(const Override& input) {
+    s_override = input;
+    s_hasOverrideChanged = true;
 }
 
 } // namespace input_aurora

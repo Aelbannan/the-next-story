@@ -15,6 +15,7 @@
 #include "db/CharaParam.h"
 #include "db/MapTable.h"
 #include "Event/ActionMisc.h"
+#include "tns/widescreen.hpp"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -221,8 +222,11 @@ void DialogHead::Render(atn::RenderManager* render) {
     atn::Camera camera = render->GetCamera();
     render->SetCamera(mCamera);
     atn::GraphicsDevice::instance_->SetProjectionMatrixPerspective(mCamera.GetProjectionMtx());
-    atn::GraphicsDevice::instance_->SetScissor(GetSettings().mViewPos.x, GetSettings().mViewPos.y,
-                                               GetSettings().mViewSize.x, GetSettings().mViewSize.y);
+    float x = GetSettings().mViewPos.x, y = GetSettings().mViewPos.y;
+    float width = GetSettings().mViewSize.x, height = GetSettings().mViewSize.y;
+    tns::widescreen::toFrameBuffer(x, y, width, height, atn::GraphicsDevice::instance_->GetWidth(),
+                                   atn::GraphicsDevice::instance_->GetHeight());
+    atn::GraphicsDevice::instance_->SetScissor(x, y, width, height);
     GetModel()->Render(render);
     for (unsigned int i = 0; i < 8; i++) {
         Protector*& part = mProtectorParts[i];

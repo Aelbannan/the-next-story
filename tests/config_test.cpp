@@ -5,6 +5,7 @@
 #include <tns/config.hpp>
 
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -52,7 +53,9 @@ Config readIni(const std::string& text, size_t warningCount = 0) {
 bool isEqual(const Config& a, const Config& b) {
     return a.discPath == b.discPath && a.dataDir == b.dataDir && a.resScale == b.resScale &&
            a.fullscreen == b.fullscreen && a.controller == b.controller && a.volume == b.volume &&
-           a.mute == b.mute;
+           a.mute == b.mute && a.aspect == b.aspect && a.vsync == b.vsync &&
+           a.windowWidth == b.windowWidth && a.windowHeight == b.windowHeight &&
+           a.fpsOverlay == b.fpsOverlay;
 }
 
 Config makeUnusual() {
@@ -64,6 +67,11 @@ Config makeUnusual() {
     config.controller = Controller::Nunchuk;
     config.volume = 42;
     config.mute = true;
+    config.aspect = AspectMode::Ultrawide;
+    config.vsync = false;
+    config.windowWidth = 2560;
+    config.windowHeight = 1080;
+    config.fpsOverlay = OverlayCorner::BottomLeft;
     return config;
 }
 
@@ -104,7 +112,14 @@ void testDefaults() {
     CHECK(config.controller == Controller::Classic);
     CHECK(config.volume == 100);
     CHECK(!config.mute);
-    CHECK(isEqual(get(), config)); // the tests never call set()
+    CHECK(config.aspect == AspectMode::Vanilla);
+    CHECK(config.vsync);
+    CHECK(config.windowWidth == 1280);
+    CHECK(config.windowHeight == 720);
+    CHECK(config.fpsOverlay == OverlayCorner::Off);
+    CHECK(isEqual(get(), config)); // nobody has called set() yet
+    CHECK(isVanilla());
+    CHECK(!hasUnsavedChanges());
 }
 
 void testIniSyntax() {
@@ -163,7 +178,8 @@ void testIniErrors() {
 }
 
 void testClamping() {
-    CHECK(readIni("res_scale = 0", 1).resScale == 1);
+    CHECK(readIni("res_scale = 0").resScale == AUTO_RESOLUTION_SCALE);
+    CHECK(readIni("res_scale = Auto").resScale == AUTO_RESOLUTION_SCALE);
     CHECK(readIni("res_scale = -3", 1).resScale == 1);
     CHECK(readIni("res_scale = 1").resScale == 1);
     CHECK(readIni("res_scale = 4").resScale == 4);
@@ -172,6 +188,9 @@ void testClamping() {
     CHECK(readIni("volume = -1", 1).volume == 0);
     CHECK(readIni("volume = 0").volume == 0);
     CHECK(readIni("volume = 101", 1).volume == 100);
+    CHECK(readIni("window_width = 10", 1).windowWidth == MIN_WINDOW_SIZE);
+    CHECK(readIni("window_height = 100000", 1).windowHeight == MAX_WINDOW_SIZE);
+    CHECK(readIni("window_width = 1920").windowWidth == 1920);
 
     Config config;
     CHECK(applySetting(config, "volume", "200") == Applied::Clamped);
@@ -179,6 +198,42 @@ void testClamping() {
     CHECK(applySetting(config, "volume", "2.5") == Applied::BadValue);
     CHECK(applySetting(config, "loudness", "20") == Applied::UnknownKey);
     CHECK(config.volume == 20);
+}
+
+void testPictureSettings() {
+    const Config all = readIni("aspect = Auto\nvsync = off\nwindow_width = 3440\nwindow_height = 1440\n"
+                               "fps_overlay = top-right\n");
+    CHECK(all.aspect == AspectMode::Auto);
+    CHECK(!all.vsync);
+    CHECK(all.windowWidth == 3440);
+    CHECK(all.windowHeight == 1440);
+    CHECK(all.fpsOverlay == OverlayCorner::TopRight);
+    CHECK(readIni("aspect = vanilla").aspect == AspectMode::Vanilla);
+    CHECK(readIni("aspect = ultrawide").aspect == AspectMode::Ultrawide);
+    CHECK(readIni("aspect = standard").aspect == AspectMode::Standard);
+    CHECK(readIni("aspect = round", 1).aspect == AspectMode::Vanilla);
+    CHECK(readIni("fps_overlay = middle", 1).fpsOverlay == OverlayCorner::Off);
+
+    Config config;
+    Warnings warnings;
+    applyCommandLine(config, parse("--aspect", "ultrawide", "--no-vsync", "--window-width=800", "--window-height",
+                                   "600", "--fps-overlay=bottom-right", "--res-scale=auto"),
+                     warnings);
+    CHECK(warnings.empty());
+    CHECK(config.aspect == AspectMode::Ultrawide);
+    CHECK(!config.vsync);
+    CHECK(config.windowWidth == 800);
+    CHECK(config.windowHeight == 600);
+    CHECK(config.fpsOverlay == OverlayCorner::BottomRight);
+    CHECK(config.resScale == AUTO_RESOLUTION_SCALE);
+    CHECK(!parse("--aspect", "round").error.empty());
+
+    gVariables = {{"TNS_ASPECT", "auto"}, {"TNS_VSYNC", "0"}, {"TNS_FPS_OVERLAY", "top-left"}};
+    config = load("", {}, lookUp, warnings);
+    gVariables.clear();
+    CHECK(config.aspect == AspectMode::Auto);
+    CHECK(!config.vsync);
+    CHECK(config.fpsOverlay == OverlayCorner::TopLeft);
 }
 
 void testCommandLine() {
@@ -227,7 +282,9 @@ void testCommandLine() {
     CHECK(other.settings.size() == 1);
 
     for (const char* option : {"--disc", "--data-dir", "--config", "--res-scale", "--fullscreen",
-                               "--windowed", "--controller", "--volume", "--mute", "--help", "-h"}) {
+                               "--windowed", "--controller", "--volume", "--mute", "--aspect", "--vsync",
+                               "--no-vsync", "--window-width", "--window-height", "--fps-overlay", "--help",
+                               "-h"}) {
         CHECK(std::strstr(getHelpText(), option) != nullptr);
     }
 }
@@ -313,6 +370,111 @@ void testFile() {
     CHECK(warnings.size() == 1);
 }
 
+// What the settings window does. Leaves the defaults behind, for the other tests.
+void testChanges() {
+    const TempFolder folder;
+    const std::string path = folder.getPath("tns.ini");
+    Config file;
+    file.discPath = "file.rvz";
+    file.volume = 10;
+    CHECK(saveIni(path, file));
+    Warnings warnings;
+    const auto reload = [&] { return load(path, {}, lookUp, warnings); };
+
+    // This run has other values from the command line and the environment
+    gVariables = {{"TNS_RES_SCALE", "3"}};
+    set(load(path, parse("--volume=70", "--mute", "--disc=cli.rvz"), lookUp, warnings));
+    gVariables.clear();
+    setFile(path, reload());
+    CHECK(getFilePath() == path);
+    CHECK(!hasUnsavedChanges());
+    CHECK(!isVanilla());
+    CHECK(get().volume == 70);
+
+    // A change applies at once, and only it gets into the file
+    CHECK(change("aspect", "auto"));
+    CHECK(get().aspect == AspectMode::Auto);
+    CHECK(hasUnsavedChanges());
+    CHECK(save());
+    CHECK(!hasUnsavedChanges());
+    Config expected = file;
+    expected.aspect = AspectMode::Auto;
+    CHECK(isEqual(reload(), expected));
+    CHECK(get().volume == 70);
+    CHECK(get().resScale == 3);
+
+    CHECK(!change("aspect", "round"));
+    CHECK(!change("loudness", "3"));
+    CHECK(!change("disc", "other.rvz")); // too late for these
+    CHECK(!change("data_dir", "other"));
+    CHECK(get().discPath == "cli.rvz");
+    CHECK(!hasUnsavedChanges());
+
+    // Resetting keeps where the game is
+    resetToVanilla();
+    CHECK(isVanilla());
+    CHECK(get().discPath == "cli.rvz");
+    CHECK(get().volume == 100);
+    CHECK(get().aspect == AspectMode::Vanilla);
+    CHECK(save());
+    expected = Config();
+    expected.discPath = "file.rvz";
+    CHECK(isEqual(reload(), expected));
+    CHECK(warnings.empty());
+
+    // Without a file the changes only last for this run
+    setFile("", Config());
+    CHECK(change("volume", "50"));
+    CHECK(get().volume == 50);
+
+    setFile("", Config());
+    set(Config());
+    CHECK(isVanilla());
+}
+
+void testViewExtent() {
+    const auto isNear = [](float a, float b) { return std::abs(a - b) < 0.001f; };
+    const auto isVanillaExtent = [] {
+        const ViewExtent extent = getViewExtent();
+        return extent.x == 1.0f && extent.y == 1.0f; // exactly
+    };
+    Config config;
+
+    setRuntimeAspect(32.0f / 9.0f);
+    CHECK(isVanillaExtent());
+    config.aspect = AspectMode::Standard;
+    set(config);
+    CHECK(isVanillaExtent());
+
+    config.aspect = AspectMode::Auto;
+    set(config);
+    CHECK(isNear(getViewExtent().x, 2.0f) && getViewExtent().y == 1.0f);
+    setRuntimeAspect(4.0f / 3.0f);
+    CHECK(getViewExtent().x == 1.0f && isNear(getViewExtent().y, 4.0f / 3.0f));
+    setRuntimeAspect(1366.0f / 768.0f);
+    CHECK(isVanillaExtent());
+
+    config.aspect = AspectMode::Ultrawide;
+    set(config);
+    CHECK(isNear(getViewExtent().x, (21.0f / 9.0f) / (16.0f / 9.0f)) && getViewExtent().y == 1.0f);
+
+    setRuntimeAspect(16.0f / 9.0f);
+    set(Config());
+}
+
+void testAutoResolution() {
+    for (int scale = 1; scale <= MAX_RES_SCALE; scale++) {
+        CHECK(getResolutionScale(scale, 1280, 720) == scale);
+    }
+    CHECK(getResolutionScale(AUTO_RESOLUTION_SCALE, 640, 360) == 4);
+    CHECK(getResolutionScale(AUTO_RESOLUTION_SCALE, 1280, 720) == 3);
+    CHECK(getResolutionScale(AUTO_RESOLUTION_SCALE, 1920, 1080) == 2);
+    CHECK(getResolutionScale(AUTO_RESOLUTION_SCALE, 2560, 1440) == 1);
+    CHECK(getResolutionScale(AUTO_RESOLUTION_SCALE, 3840, 2160) == 1);
+    CHECK(getResolutionScale(AUTO_RESOLUTION_SCALE, 7680, 4320) == 1);
+    CHECK(getResolutionScale(AUTO_RESOLUTION_SCALE, 0, 0) == 1); // minimized
+}
+
 } // namespace
 
 void tns_tests::testConfig() {
@@ -320,7 +482,11 @@ void tns_tests::testConfig() {
     testIniSyntax();
     testIniErrors();
     testClamping();
+    testPictureSettings();
     testCommandLine();
     testPrecedence();
     testFile();
+    testChanges();
+    testViewExtent();
+    testAutoResolution();
 }

@@ -6,6 +6,7 @@ namespace tns {
 namespace audio {
 
 bool openOutput(int) { return false; }
+void updateOutputVolume() {}
 void closeOutput() {}
 int queuedOutputFrames() { return -1; }
 void pushOutput(const std::int16_t*, int) {}

@@ -116,6 +116,9 @@ public:
     void SetLayer(int value) { mLayer = value; }        // inlined in MenuCommonTask::AddButtonHint
     float GetLastFrame() const { return mData.mLastFrame; }
     void SetTimerEnd() { mTimer = GetLastFrame(); }  // 0x803D213C, name descriptive, goes to the end
+    // Of the port, for a layout whose shapes cover the picture: they cover the window then, also with the setting
+    // aspect. The layout must not have texts.
+    void SetCoversWindow(bool covers) { mCoversWindow = covers; }
     void SetVisible(int visible) { mVisible = visible; }  // inlined in 0x803D022C, the name is descriptive
     bool IsFinished() const {  // inlined in ShopUpGrade::DrawUpgradePage, the name is descriptive
         float last = mData.mLastFrame;
@@ -138,6 +141,7 @@ private:
     float mTimerStep;            // +0x104
     int mLayer;                  // +0x108
     int mField10C;               // +0x10C, never used
+    bool mCoversWindow;          // of the port
 };
 
 }  // namespace atn

@@ -302,7 +302,7 @@ void LayerOcclusionCPU::DrawTriangles(const tns::BE<unsigned short>* indices, in
             }
             for (int j = 0; j < pointCount; j++) {
                 Vector3 point = points[0][j];
-                points[0][j] = RenderManager::instance_->GetScreenPosition(point);
+                points[0][j] = RenderManager::instance_->GetFrameBufferPosition(point);
             }
         } else {
             unsigned short slot0 = index0 % 16;
@@ -311,21 +311,21 @@ void LayerOcclusionCPU::DrawTriangles(const tns::BE<unsigned short>* indices, in
             if (sCachedIndices[slot0] == index0) {
                 points[0][0] = sCachedPoints[slot0];
             } else {
-                points[0][0] = RenderManager::instance_->GetScreenPosition(points[0][0]);
+                points[0][0] = RenderManager::instance_->GetFrameBufferPosition(points[0][0]);
                 sCachedIndices[slot0] = index0;
                 sCachedPoints[slot0] = points[0][0];
             }
             if (sCachedIndices[slot1] == index1) {
                 points[0][1] = sCachedPoints[slot1];
             } else {
-                points[0][1] = RenderManager::instance_->GetScreenPosition(points[0][1]);
+                points[0][1] = RenderManager::instance_->GetFrameBufferPosition(points[0][1]);
                 sCachedIndices[slot1] = index1;
                 sCachedPoints[slot1] = points[0][1];
             }
             if (sCachedIndices[slot2] == index2) {
                 points[0][2] = sCachedPoints[slot2];
             } else {
-                points[0][2] = RenderManager::instance_->GetScreenPosition(points[0][2]);
+                points[0][2] = RenderManager::instance_->GetFrameBufferPosition(points[0][2]);
                 sCachedIndices[slot2] = index2;
                 sCachedPoints[slot2] = points[0][2];
             }

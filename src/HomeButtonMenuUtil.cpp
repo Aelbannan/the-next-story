@@ -15,6 +15,7 @@
 #include "atn/MatrixUtil.h"
 #include "atn/MemoryManager.h"
 #include "atn/WiiPad.h"
+#include "tns/widescreen.hpp"
 
 // The names of the file and of all its functions and constants are descriptive.
 
@@ -261,19 +262,23 @@ void DrawHomeButton() {
     float height = device->GetHeight();
     GXSetColorUpdate(GX_TRUE);
 
+    const tns::config::ViewExtent extent = tns::config::getViewExtent();
     atn::Matrix4x4 projection;
     if (!device->mIsWide) {
         float scale = 1.0f;
-        C_MTXOrtho(projection.m, 228.0f * scale, 228.0f * -scale, 304.0f * -scale, 304.0f * scale, 0.0f, 500.0f);
+        C_MTXOrtho(projection.m, 228.0f * scale * extent.y, 228.0f * -scale * extent.y, 304.0f * -scale * extent.x,
+                   304.0f * scale * extent.x, 0.0f, 500.0f);
     } else {
         float scale = 1.0f;
-        C_MTXOrtho(projection.m, 228.0f * scale, 228.0f * -scale, 416.0f * -scale, 416.0f * scale, 0.0f, 500.0f);
+        C_MTXOrtho(projection.m, 228.0f * scale * extent.y, 228.0f * -scale * extent.y, 416.0f * -scale * extent.x,
+                   416.0f * scale * extent.x, 0.0f, 500.0f);
     }
     device->SetProjectionMatrixOrtho(projection);
     HBMDraw();
 
     device->SetDefaultState();
-    projection = atn::OrthoMatrix(0.0f, device->GetWidth(), 0.0f, device->GetHeight(), 0.0f, -100.0f);
+    const tns::widescreen::Edges edges = tns::widescreen::getWindowEdges(width, height);
+    projection = atn::OrthoMatrix(edges.left, edges.right, edges.top, edges.bottom, 0.0f, -100.0f);
     device->SetProjectionMatrixOrtho(projection);
     device->SetRenderState(atn::STATE_TYPE_CULL_BACK, 0);
     device->SetZMode(0, 7, false);

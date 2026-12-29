@@ -8,6 +8,7 @@
 #include "atn/RenderManager.h"
 #include "atn/Scene.h"
 #include "atn/Sphere.h"
+#include "tns/widescreen.hpp"
 
 #include <math.h>
 #include <string.h>
@@ -203,6 +204,12 @@ Matrix3x4 CalcProjectionMatrix(int kind, int cameraNo, int lightNo, const Sphere
         } else {
             CalcLightPerspective(projection, 180.0f * camera->GetAngleOfView() / (float)M_PI, camera->mAspectRate, 0.5f,
                                  -0.5f, 0.5f, 0.5f);
+            if (camera == &viewCamera) {
+                // The picture itself, which shows more with the setting aspect
+                const tns::config::ViewExtent extent = tns::config::getViewExtent();
+                projection.m[0][0] /= extent.x;
+                projection.m[1][1] /= extent.y;
+            }
         }
         result = projection * (view * inverseView);
         break;

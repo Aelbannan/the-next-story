@@ -6,7 +6,7 @@
 #include "EnemyManager.h"
 #include "EnemyTask.h"
 #include "GameTask.h"
-#include "GameUI.h"
+#include "GameUIInline.h"
 #include "MP/Manager2.h"
 #include "MapManager.h"
 #include "MemoryTag.h"

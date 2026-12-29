@@ -193,7 +193,7 @@ void startCapture(const std::string& path, uint32_t frame) {
 
 } // namespace
 
-static bool willCapture(uint32_t frame) {
+bool willCapture(uint32_t frame) {
     const Settings& s = settings();
     if (s.path.empty()) {
         return false;
@@ -208,7 +208,7 @@ void setUserDirectory(const std::string& directory) { s_userDirectory = director
 
 void request() { s_requested = true; }
 
-void capture(uint32_t frame) {
+void captureRequested(uint32_t frame) {
     if (s_requested) {
         s_requested = false;
         const std::string path = makeRequestedPath();
@@ -218,6 +218,9 @@ void capture(uint32_t frame) {
             startCapture(path, frame);
         }
     }
+}
+
+void capture(uint32_t frame) {
     if (willCapture(frame)) {
         const Settings& s = settings();
         const uint32_t wanted = s.frames.empty() ? frame : s.frames[s_nextFrame];

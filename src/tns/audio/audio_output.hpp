@@ -19,6 +19,9 @@ constexpr int OUTPUT_CHANNELS = 2;
 // the rate of the device. False if there is none.
 bool openOutput(int sampleRate);
 
+// Applies the settings volume and mute, which have changed. Does nothing without a device.
+void updateOutputVolume();
+
 // Safe to call from any thread, also while another one pushes.
 void closeOutput();
 

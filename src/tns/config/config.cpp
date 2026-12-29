@@ -8,7 +8,9 @@
 #include <tns/config.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <cerrno>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -25,6 +27,11 @@ constexpr struct {
     {"TNS_DISC_IMAGE", "disc"},
     {"TNS_DATA_DIR", "data_dir"},
     {"TNS_RES_SCALE", "res_scale"},
+    {"TNS_ASPECT", "aspect"},
+    {"TNS_VSYNC", "vsync"},
+    {"TNS_WINDOW_WIDTH", "window_width"},
+    {"TNS_WINDOW_HEIGHT", "window_height"},
+    {"TNS_FPS_OVERLAY", "fps_overlay"},
     {"TNS_FULLSCREEN", "fullscreen"},
     {"TNS_CONTROLLER", "controller"},
     {"TNS_VOLUME", "volume"},
@@ -39,6 +46,10 @@ constexpr struct {
     {"--disc", "disc"},
     {"--data-dir", "data_dir"},
     {"--res-scale", "res_scale"},
+    {"--aspect", "aspect"},
+    {"--window-width", "window_width"},
+    {"--window-height", "window_height"},
+    {"--fps-overlay", "fps_overlay"},
     {"--controller", "controller"},
     {"--volume", "volume"},
 };
@@ -52,11 +63,47 @@ constexpr struct {
     {"--fullscreen", "fullscreen", "true"},
     {"--windowed", "fullscreen", "false"},
     {"--mute", "mute", "true"},
+    {"--vsync", "vsync", "true"},
+    {"--no-vsync", "vsync", "false"},
 };
 
-Config& current() {
-    static NeverDestroyed<Config> sConfig;
-    return sConfig.get();
+// By their values
+constexpr const char* ASPECT_NAMES[] = {"vanilla", "auto", "ultrawide", "standard"};
+constexpr const char* CORNER_NAMES[] = {"off", "top-left", "top-right", "bottom-left",
+                                        "bottom-right"};
+
+// SCGetAspectRatio says 16:9
+constexpr float WII_ASPECT = 16.0f / 9.0f;
+constexpr float ULTRAWIDE_ASPECT = 21.0f / 9.0f;
+
+// About 4K: 2560x1440 is not to get four times as many pixels, but the borders of a window do not count
+constexpr double MAX_AUTO_PIXELS = 3840.0 * 2160.0 * 1.125;
+
+// What the settings are now, and what the file is to have
+struct State {
+    Config config;
+    std::string filePath;
+    Config fileConfig;
+    bool isUnsaved = false;
+};
+
+State& state() {
+    static NeverDestroyed<State> sState;
+    return sState.get();
+}
+
+// For getViewExtent, which other threads call
+std::atomic<AspectMode> gAspectMode{AspectMode::Vanilla};
+std::atomic<float> gRuntimeAspect{WII_ASPECT};
+
+void publish() { gAspectMode.store(state().config.aspect, std::memory_order_relaxed); }
+
+// All settings of the Wii version, with the paths of `config`.
+Config makeVanilla(const Config& config) {
+    Config vanilla;
+    vanilla.discPath = config.discPath;
+    vanilla.dataDir = config.dataDir;
+    return vanilla;
 }
 
 bool isSpace(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
@@ -107,6 +154,19 @@ Applied parseInt(const std::string& text, int min, int max, int& out) {
     return allowed == value ? Applied::Yes : Applied::Clamped;
 }
 
+// Sets `out` to the value whose name is `text`.
+template <typename Enum, size_t N>
+Applied parseName(const std::string& text, const char* const (&names)[N], Enum& out) {
+    const std::string name = toLower(text);
+    for (size_t i = 0; i < N; i++) {
+        if (name == names[i]) {
+            out = static_cast<Enum>(i);
+            return Applied::Yes;
+        }
+    }
+    return Applied::BadValue;
+}
+
 bool isPath(const std::string& key) { return key == "disc" || key == "data_dir"; }
 
 bool startsComment(char c) { return c == ';' || c == '#'; }
@@ -145,7 +205,10 @@ const char* getControllerName(Controller controller) {
 
 // The number that a setting has now, to show what replaced one that is out of range.
 std::string getNumber(const Config& config, const std::string& key) {
-    return std::to_string(key == "volume" ? config.volume : config.resScale);
+    return std::to_string(key == "volume"          ? config.volume
+                          : key == "window_width"  ? config.windowWidth
+                          : key == "window_height" ? config.windowHeight
+                                                   : config.resScale);
 }
 
 // Applies a setting and tells of any problem. `source` is where it comes from.
@@ -194,7 +257,28 @@ Applied applySetting(Config& config, const std::string& key, const std::string& 
         return Applied::Yes;
     }
     if (key == "res_scale") {
+        if (toLower(value) == "auto" || value == "0") {
+            config.resScale = AUTO_RESOLUTION_SCALE;
+            return Applied::Yes;
+        }
         return parseInt(value, MIN_RES_SCALE, MAX_RES_SCALE, config.resScale);
+    }
+    if (key == "aspect") {
+        // The ratios too, as in MonadoPC
+        const std::string name = value == "21:9" ? "ultrawide" : value == "4:3" ? "standard" : value;
+        return parseName(name, ASPECT_NAMES, config.aspect);
+    }
+    if (key == "vsync") {
+        return parseBool(value, config.vsync);
+    }
+    if (key == "window_width") {
+        return parseInt(value, MIN_WINDOW_SIZE, MAX_WINDOW_SIZE, config.windowWidth);
+    }
+    if (key == "window_height") {
+        return parseInt(value, MIN_WINDOW_SIZE, MAX_WINDOW_SIZE, config.windowHeight);
+    }
+    if (key == "fps_overlay") {
+        return parseName(value, CORNER_NAMES, config.fpsOverlay);
     }
     if (key == "fullscreen") {
         return parseBool(value, config.fullscreen);
@@ -338,20 +422,30 @@ const char* getHelpText() {
            "                                  no disc image\n"
            "  --config <path>                 settings file to use instead of the default tns.ini;\n"
            "                                  created if it does not exist\n"
-           "  --res-scale <1..4>              internal resolution, in multiples of the window's\n"
-           "                                  (default: 1)\n"
+           "  --res-scale <auto|1..4>         internal resolution, in multiples of the window's\n"
+           "                                  (default: 1); auto: up to about 4K\n"
+           "  --aspect <vanilla|auto|ultrawide|standard>\n"
+           "                                  shape of the picture (default: vanilla); auto: that of\n"
+           "                                  the window; ultrawide: 21:9; standard: 4:3\n"
            "  --fullscreen, --windowed        how to start (default: in a window)\n"
+           "  --window-width <pixels>         size of the window (default: 1280x720)\n"
+           "  --window-height <pixels>\n"
+           "  --vsync, --no-vsync             whether to wait for the screen (default: vsync)\n"
+           "  --fps-overlay <corner>          frames per second: top-left, top-right, bottom-left,\n"
+           "                                  bottom-right or off (default)\n"
            "  --controller <classic|nunchuk>  controller that the game sees (default: classic)\n"
            "  --volume <0..100>               volume in percent (default: 100)\n"
            "  --mute                          no sound\n"
            "  --help, -h                      show this text\n"
            "\n"
-           "Environment variables: TNS_DISC_IMAGE, TNS_DATA_DIR, TNS_RES_SCALE, TNS_FULLSCREEN,\n"
+           "Environment variables: TNS_DISC_IMAGE, TNS_DATA_DIR, TNS_RES_SCALE, TNS_ASPECT,\n"
+           "TNS_FULLSCREEN, TNS_WINDOW_WIDTH, TNS_WINDOW_HEIGHT, TNS_VSYNC, TNS_FPS_OVERLAY,\n"
            "TNS_CONTROLLER, TNS_VOLUME and TNS_MUTE.\n"
            "\n"
            "Options override environment variables, which override tns.ini.\n"
            "\n"
-           "F11 switches between window and fullscreen, F12 saves a screenshot.\n";
+           "F1 opens the settings, F11 switches between window and fullscreen, F12 saves a\n"
+           "screenshot.\n";
 }
 
 std::string toIni(const Config& config) {
@@ -366,10 +460,24 @@ std::string toIni(const Config& config) {
     text += "data_dir = " + quotePath(config.dataDir) + "\n";
     text += "\n"
             "[video]\n"
-            "; Internal resolution, in multiples of the window's: 1 (default), 2, 3 or 4.\n";
-    text += "res_scale = " + std::to_string(config.resScale) + "\n";
+            "; Internal resolution, in multiples of the window's: 1 (default), 2, 3, 4, or auto for\n"
+            "; as much as fits into about 4K.\n";
+    text += "res_scale = " +
+            (config.resScale == AUTO_RESOLUTION_SCALE ? "auto" : std::to_string(config.resScale)) +
+            "\n";
+    text += "; Shape of the picture: vanilla (16:9, default), auto for that of the window, ultrawide (21:9)\n"
+            "; or standard (4:3, squeezed). auto and ultrawide show more of the world.\n";
+    text += std::string("aspect = ") + ASPECT_NAMES[static_cast<size_t>(config.aspect)] + "\n";
     text += "; Start in fullscreen: true or false (default). F11 switches while the game runs.\n";
     text += std::string("fullscreen = ") + getBoolName(config.fullscreen) + "\n";
+    text += "; Size of the window at the start (default: 1280 and 720).\n";
+    text += "window_width = " + std::to_string(config.windowWidth) + "\n";
+    text += "window_height = " + std::to_string(config.windowHeight) + "\n";
+    text += "; Wait for the screen, so that the picture does not tear: true (default) or false.\n";
+    text += std::string("vsync = ") + getBoolName(config.vsync) + "\n";
+    text += "; Frames per second: off (default), top-left, top-right, bottom-left or bottom-right.\n";
+    text += std::string("fps_overlay = ") + CORNER_NAMES[static_cast<size_t>(config.fpsOverlay)] +
+            "\n";
     text += "\n"
             "[input]\n"
             "; Controller that the game sees: classic (default) or nunchuk.\n";
@@ -432,9 +540,95 @@ std::string getEnvironment(const char* name) {
     return std::string(value.data(), value.size());
 }
 
-const Config& get() { return current(); }
+const Config& get() { return state().config; }
 
-void set(const Config& config) { current() = config; }
+void set(const Config& config) {
+    state().config = config;
+    publish();
+}
+
+void setFile(const std::string& path, const Config& contents) {
+    state().filePath = path;
+    state().fileConfig = contents;
+    state().isUnsaved = false;
+}
+
+const std::string& getFilePath() { return state().filePath; }
+
+bool change(const std::string& key, const std::string& value) {
+    if (isPath(key)) {
+        return false;
+    }
+    const Applied applied = applySetting(state().config, key, value);
+    if (applied != Applied::Yes && applied != Applied::Clamped) {
+        return false;
+    }
+    publish();
+    applySetting(state().fileConfig, key, value);
+    state().isUnsaved = true;
+    return true;
+}
+
+void resetToVanilla() {
+    state().config = makeVanilla(state().config);
+    publish();
+    state().fileConfig = makeVanilla(state().fileConfig);
+    state().isUnsaved = true;
+}
+
+bool isVanilla() { return toIni(get()) == toIni(makeVanilla(get())); }
+
+bool hasUnsavedChanges() { return state().isUnsaved; }
+
+bool save() {
+    if (!state().isUnsaved) {
+        return true;
+    }
+    if (state().filePath.empty() || !saveIni(state().filePath, state().fileConfig)) {
+        return false;
+    }
+    state().isUnsaved = false;
+    return true;
+}
+
+int getResolutionScale(int resScale, int windowWidth, int windowHeight) {
+    if (resScale != AUTO_RESOLUTION_SCALE) {
+        return resScale;
+    }
+    const double pixels = static_cast<double>(windowWidth) * windowHeight;
+    int scale = MIN_RES_SCALE;
+    if (pixels <= 0.0) {
+        return scale; // minimized
+    }
+    while (scale < MAX_RES_SCALE && pixels * (scale + 1) * (scale + 1) <= MAX_AUTO_PIXELS) {
+        scale++;
+    }
+    return scale;
+}
+
+void setRuntimeAspect(float aspect) {
+    if (std::isfinite(aspect) && aspect > 0.0f) {
+        gRuntimeAspect.store(aspect, std::memory_order_relaxed);
+    }
+}
+
+ViewExtent getViewExtent() {
+    float aspect = WII_ASPECT;
+    const AspectMode mode = gAspectMode.load(std::memory_order_relaxed);
+    if (mode == AspectMode::Ultrawide) {
+        aspect = ULTRAWIDE_ASPECT;
+    } else if (mode == AspectMode::Auto) {
+        aspect = gRuntimeAspect.load(std::memory_order_relaxed);
+    }
+    // Windows have whole pixels: 1366x768 is 16:9 as well
+    if (std::abs(aspect / WII_ASPECT - 1.0f) < 0.005f) {
+        return {};
+    }
+    if (aspect > WII_ASPECT) {
+        return {aspect / WII_ASPECT, 1.0f};
+    }
+    return {1.0f, WII_ASPECT / aspect};
+}
 
 } // namespace config
 } // namespace tns

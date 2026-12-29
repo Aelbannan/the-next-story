@@ -7,20 +7,33 @@
 #include "input_aurora.hpp"
 #include "resolution_scale.hpp"
 #include "screenshot.hpp"
+#include "../ui/tns_ui.hpp"
+#ifdef TNS_HAS_TEST_RPC
+#include "../test_rpc/test_rpc.hpp"
+#endif
 
 #include <aurora/aurora.h>
 #include <aurora/event.h>
+#include <aurora/gfx.h>
 #include <aurora/gfx.hpp>
 #include <dolphin/gx.h>
 #include <dolphin/vi.h>
 #include <revolution/kpad.h>
 #include <revolution/wpad.h>
 
+#include <backends/imgui_impl_wgpu.h>
+#include <imgui.h>
+
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
+#include <memory>
+#include <optional>
+#include <vector>
 
 TNS_CHECK_SHARED_ABI();
 static_assert(sizeof(GXTexObj) == 64 && sizeof(GXTlutObj) == 40 && sizeof(KPADStatus) == 132);
@@ -74,17 +87,350 @@ uint32_t getMaxFrameBufferSize() {
     return std::min(limits.maxTextureDimension2D, kMaxFrameBufferSize);
 }
 
+bool s_vsyncAllowed = true;
+std::optional<bool> s_requestedFullscreen;
+
+// What applySettings last passed on
+struct Applied {
+    int resScale;
+    bool vsync;
+    int volume;
+    bool mute;
+    int windowWidth;
+    int windowHeight;
+};
+std::optional<Applied> s_applied;
+
+int getPictureMultiple() {
+    return config::getResolutionScale(config::get().resScale, static_cast<int>(s_window.width),
+                                      static_cast<int>(s_window.height));
+}
+
 // Aurora's frame buffer has the size of the window unless it is given a scale, which is relative to
 // the render mode. So the scale depends on both, and has to follow their changes. The picture of
-// res_scale 1 is Aurora's own: it never gets a scale.
+// res_scale 1 is Aurora's own: it has no scale.
 void updateResolutionScale() {
-    const int multiple = config::get().resScale;
-    if (multiple <= 1 || s_window.width == 0 || s_window.height == 0 || s_renderMode.width == 0 ||
+    const int multiple = getPictureMultiple();
+    // Averages all the pixels of a larger picture. The bilinear filter reads 2x2 of them at most:
+    // enough for 2x, but only the middle one counts at 3x, and 4 of 16 at 4x.
+    aurora_set_resampler(multiple > 1 ? SAMPLER_AREA : SAMPLER_BILINEAR);
+    if (multiple <= 1) {
+        VISetFrameBufferScale(0.0f);
+        return;
+    }
+    if (s_window.width == 0 || s_window.height == 0 || s_renderMode.width == 0 ||
         s_renderMode.height == 0) {
         return;
     }
     VISetFrameBufferScale(
         getFrameBufferScale(s_window, s_renderMode, multiple, getMaxFrameBufferSize()));
+}
+
+// Passes the settings that have changed on to Aurora and SDL. Those that are not here are read
+// where they matter.
+void applySettings() {
+    ui::applyChanges();
+    const config::Config& config = config::get();
+    const Applied wanted = {config.resScale,  config.vsync && s_vsyncAllowed, config.volume,
+                            config.mute,      config.windowWidth,             config.windowHeight};
+
+    if (s_window.width != 0 && s_window.height != 0) {
+        config::setRuntimeAspect(static_cast<float>(s_window.width) /
+                                 static_cast<float>(s_window.height));
+    }
+    // The window has its first size from aurora_initialize
+    if (s_applied && (s_applied->windowWidth != wanted.windowWidth ||
+                      s_applied->windowHeight != wanted.windowHeight)) {
+        VISetWindowSize(static_cast<uint32_t>(wanted.windowWidth),
+                        static_cast<uint32_t>(wanted.windowHeight));
+    }
+    if (!s_applied || s_applied->resScale != wanted.resScale) {
+        updateResolutionScale();
+    }
+    if (!s_applied || s_applied->vsync != wanted.vsync) {
+        aurora_enable_vsync(wanted.vsync);
+    }
+    if (!s_applied || s_applied->volume != wanted.volume || s_applied->mute != wanted.mute) {
+        audio::updateOutputVolume();
+    }
+    s_applied = wanted;
+
+    if (s_requestedFullscreen) {
+        if (*s_requestedFullscreen != VIGetWindowFullscreen()) {
+            VISetWindowFullscreen(*s_requestedFullscreen);
+        }
+        s_requestedFullscreen.reset();
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Drawing over the finished picture
+// ---------------------------------------------------------------------------
+
+namespace gfx = aurora::gfx;
+
+// Of the frame buffer, from 0 to 1
+struct Rect {
+    float x, y, width, height;
+};
+constexpr Rect kFullRect = {0.0f, 0.0f, 1.0f, 1.0f};
+
+// The uniforms of the shader
+struct BlitUniforms {
+    Rect rect;
+    float opaque; // 1: black around the rectangle, and no transparency in it
+    float padding[3];
+};
+
+// Draws `source` into a rectangle. The render thread does it later, with what is in s_blits.
+struct Blit {
+    wgpu::TextureView source;
+    gfx::Range uniforms;
+};
+
+// The user interface, for a texture of the size of the window
+struct UiImage {
+    ImDrawData data;
+    std::vector<std::unique_ptr<ImDrawList>> lists;
+    wgpu::Texture texture;
+};
+
+// Rings. The render thread is at most two frames behind, with up to three blits in each.
+std::array<Blit, 16> s_blits;
+uint32_t s_nextBlit = 0;
+std::array<std::unique_ptr<UiImage>, 4> s_uiImages;
+uint32_t s_nextUiImage = 0;
+
+gfx::DrawTypeId s_blitType = gfx::InvalidDrawType;
+gfx::EncoderTaskId s_uiImageTask = gfx::InvalidEncoderTask;
+
+// Only for the render thread, until shutdown
+struct BlitPipeline {
+    uint64_t layoutKey = 0;
+    wgpu::RenderPipeline pipeline;
+    wgpu::Sampler sampler;
+} s_blitPipeline;
+
+constexpr const char* kBlitShader = R"(
+struct Uniforms { rect: vec4f, opaque: f32 }
+@group(0) @binding(0) var<uniform> u: Uniforms;
+@group(0) @binding(1) var source: texture_2d<f32>;
+@group(0) @binding(2) var linear: sampler;
+
+struct Vertex { @builtin(position) position: vec4f, @location(0) uv: vec2f }
+
+@vertex fn vs(@builtin(vertex_index) index: u32) -> Vertex {
+    let uv = vec2f(f32((index << 1u) & 2u), f32(index & 2u));
+    return Vertex(vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0), uv);
+}
+
+@fragment fn fs(in: Vertex) -> @location(0) vec4f {
+    let uv = (in.uv - u.rect.xy) / u.rect.zw;
+    let color = textureSampleLevel(source, linear, uv, 0.0);
+    let inside = all(uv >= vec2f(0.0)) && all(uv <= vec2f(1.0));
+    return vec4f(select(vec3f(0.0), color.rgb, inside),
+                 max(u.opaque, select(0.0, color.a, inside)));
+}
+)";
+
+// A pipeline that draws a shader over the whole picture. Its entry points are `vs` and `fs`. Colors are
+// premultiplied, and the frame buffer keeps its alpha and its depth.
+wgpu::RenderPipeline createOverlayPipeline(const gfx::DrawContext& context, const char* label,
+                                           const char* code) {
+    wgpu::ShaderSourceWGSL source;
+    source.code = code;
+    wgpu::ShaderModuleDescriptor shaderDescriptor;
+    shaderDescriptor.nextInChain = &source;
+    const wgpu::ShaderModule shader = context.device.CreateShaderModule(&shaderDescriptor);
+
+    wgpu::BlendState blend;
+    blend.color = {wgpu::BlendOperation::Add, wgpu::BlendFactor::One,
+                   wgpu::BlendFactor::OneMinusSrcAlpha};
+    blend.alpha = {wgpu::BlendOperation::Add, wgpu::BlendFactor::Zero, wgpu::BlendFactor::One};
+
+    std::array<wgpu::ColorTargetState, gfx::MaxColorAttachments> targets{};
+    for (uint32_t i = 0; i < context.layout.colorAttachmentCount; i++) {
+        targets[i].format = context.layout.colorAttachments[i].format;
+        targets[i].writeMask = wgpu::ColorWriteMask::None;
+    }
+    wgpu::ColorTargetState& scene = targets[gfx::SceneColorAttachmentIndex];
+    scene.blend = &blend;
+    scene.writeMask =
+        wgpu::ColorWriteMask::Red | wgpu::ColorWriteMask::Green | wgpu::ColorWriteMask::Blue;
+
+    wgpu::FragmentState fragment;
+    fragment.module = shader;
+    fragment.entryPoint = "fs";
+    fragment.targetCount = context.layout.colorAttachmentCount;
+    fragment.targets = targets.data();
+
+    wgpu::DepthStencilState depth;
+    depth.format = context.layout.depthStencilFormat;
+    depth.depthWriteEnabled = wgpu::OptionalBool::False;
+    depth.depthCompare = wgpu::CompareFunction::Always;
+
+    wgpu::RenderPipelineDescriptor descriptor;
+    descriptor.label = label;
+    descriptor.vertex.module = shader;
+    descriptor.vertex.entryPoint = "vs";
+    descriptor.fragment = &fragment;
+    if (depth.format != wgpu::TextureFormat::Undefined) {
+        descriptor.depthStencil = &depth;
+    }
+    descriptor.multisample.count = context.layout.sampleCount;
+    return context.device.CreateRenderPipeline(&descriptor);
+}
+
+void createBlitPipeline(const gfx::DrawContext& context) {
+    s_blitPipeline.pipeline =
+        createOverlayPipeline(context, "Picture blit", kBlitShader);
+    s_blitPipeline.layoutKey = context.layout.key;
+
+    wgpu::SamplerDescriptor samplerDescriptor;
+    samplerDescriptor.magFilter = wgpu::FilterMode::Linear;
+    samplerDescriptor.minFilter = wgpu::FilterMode::Linear;
+    s_blitPipeline.sampler = context.device.CreateSampler(&samplerDescriptor);
+}
+
+void drawBlit(const gfx::DrawContext& context, const wgpu::RenderPassEncoder& pass,
+              const void* payload, size_t, void*) {
+    if (s_blitPipeline.pipeline == nullptr || s_blitPipeline.layoutKey != context.layout.key) {
+        createBlitPipeline(context);
+    }
+    const Blit& blit = s_blits[*static_cast<const uint32_t*>(payload)];
+
+    std::array<wgpu::BindGroupEntry, 3> entries;
+    entries[0].binding = 0;
+    entries[0].buffer = context.uniformBuffer;
+    entries[0].offset = blit.uniforms.offset;
+    entries[0].size = sizeof(BlitUniforms);
+    entries[1].binding = 1;
+    entries[1].textureView = blit.source;
+    entries[2].binding = 2;
+    entries[2].sampler = s_blitPipeline.sampler;
+    wgpu::BindGroupDescriptor descriptor;
+    descriptor.layout = s_blitPipeline.pipeline.GetBindGroupLayout(0);
+    descriptor.entryCount = entries.size();
+    descriptor.entries = entries.data();
+
+    const auto& target = context.layout.colorAttachments[gfx::SceneColorAttachmentIndex];
+    pass.SetViewport(0.0f, 0.0f, static_cast<float>(target.width),
+                     static_cast<float>(target.height), 0.0f, 1.0f);
+    pass.SetScissorRect(0, 0, target.width, target.height);
+    pass.SetPipeline(s_blitPipeline.pipeline);
+    pass.SetBindGroup(0, context.device.CreateBindGroup(&descriptor));
+    pass.Draw(3);
+}
+
+void blit(const wgpu::TextureView& source, const Rect& rect, bool opaque) {
+    const BlitUniforms uniforms = {rect, opaque ? 1.0f : 0.0f, {}};
+    const uint32_t index = s_nextBlit++ % s_blits.size();
+    s_blits[index] = {source, gfx::push_uniform(reinterpret_cast<const uint8_t*>(&uniforms),
+                                                sizeof(uniforms))};
+    if (s_blits[index].uniforms.size != 0) {
+        gfx::push_custom_draw(s_blitType, &index, sizeof(index));
+    }
+}
+
+void drawUiImage(const gfx::EncoderTaskContext&, const wgpu::CommandEncoder& encoder,
+                 const void* payload, size_t, void*) {
+    UiImage& image = *s_uiImages[*static_cast<const uint32_t*>(payload)];
+
+    wgpu::RenderPassColorAttachment attachment;
+    attachment.view = image.texture.CreateView();
+    attachment.loadOp = wgpu::LoadOp::Clear;
+    attachment.storeOp = wgpu::StoreOp::Store;
+    attachment.clearValue = {0.0, 0.0, 0.0, 0.0};
+    wgpu::RenderPassDescriptor descriptor;
+    descriptor.label = "User interface for a screenshot";
+    descriptor.colorAttachmentCount = 1;
+    descriptor.colorAttachments = &attachment;
+    const wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&descriptor);
+    ImGui_ImplWGPU_RenderDrawData(&image.data, pass.Get());
+    pass.End();
+}
+
+// Aurora draws the user interface directly into the window, where nothing can read it back. For
+// TNS_SCREENSHOT_PATH this puts it into the frame buffer as well.
+bool blitUi() {
+    // Without a device for WebGPU Aurora draws with SDL's renderer. The name goes on with the WebGPU
+    // library, e.g. "_dawn".
+    const char* backend = ImGui::GetIO().BackendRendererName;
+    constexpr const char* kWebGpuBackend = "imgui_impl_webgpu";
+    if (ImGui::GetIO().BackendRendererUserData == nullptr || backend == nullptr ||
+        std::strncmp(backend, kWebGpuBackend, std::strlen(kWebGpuBackend)) != 0) {
+        return false;
+    }
+    ImGui::Render(); // Aurora does it again at the end of the frame, which changes nothing
+    const ImDrawData* data = ImGui::GetDrawData();
+    if (data == nullptr || data->CmdListsCount == 0) {
+        return false;
+    }
+    const ImVec2 scale = ImGui::GetIO().DisplayFramebufferScale;
+    if (!(data->DisplaySize.x > 0.0f && data->DisplaySize.y > 0.0f && scale.x > 0.0f &&
+          scale.y > 0.0f)) {
+        return false;
+    }
+
+    auto image = std::make_unique<UiImage>();
+    image->data = *data;
+    image->data.FramebufferScale = scale;
+    for (ImDrawList*& list : image->data.CmdLists) {
+        image->lists.emplace_back(list->CloneOutput());
+        list = image->lists.back().get();
+    }
+
+    wgpu::TextureDescriptor descriptor;
+    descriptor.label = "User interface for a screenshot";
+    descriptor.usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
+    descriptor.size = {static_cast<uint32_t>(data->DisplaySize.x * scale.x),
+                       static_cast<uint32_t>(data->DisplaySize.y * scale.y), 1};
+    descriptor.format = gfx::color_format();
+    if (descriptor.size.width == 0 || descriptor.size.height == 0) {
+        return false;
+    }
+    image->texture = gfx::device().CreateTexture(&descriptor);
+    const wgpu::TextureView view = image->texture.CreateView();
+
+    const uint32_t index = s_nextUiImage++ % s_uiImages.size();
+    s_uiImages[index] = std::move(image);
+    if (!gfx::push_encoder_task(s_uiImageTask, &index, sizeof(index))) {
+        return false;
+    }
+    blit(view, kFullRect, false);
+    return true;
+}
+
+// Where the picture belongs in the window. Nothing if it fills the window.
+std::optional<Rect> getPictureRect() {
+    double wanted = 0.0;
+    switch (config::get().aspect) {
+    case config::AspectMode::Vanilla:
+        wanted = 16.0 / 9.0;
+        break;
+    case config::AspectMode::Ultrawide:
+        wanted = 21.0 / 9.0;
+        break;
+    case config::AspectMode::Standard:
+        wanted = 4.0 / 3.0;
+        break;
+    case config::AspectMode::Auto:
+        return std::nullopt;
+    }
+    if (s_window.width == 0 || s_window.height == 0) {
+        return std::nullopt;
+    }
+    // How much of the window's width the picture needs if it has the window's height
+    const double share = wanted * s_window.height / s_window.width;
+    if (std::abs(share - 1.0) < 0.005) {
+        return std::nullopt; // no more than the rounding of the window's size
+    }
+    if (share < 1.0) {
+        const float width = static_cast<float>(share);
+        return Rect{(1.0f - width) / 2.0f, 0.0f, width, 1.0f};
+    }
+    const float height = static_cast<float>(1.0 / share);
+    return Rect{0.0f, (1.0f - height) / 2.0f, 1.0f, height};
 }
 
 } // namespace
@@ -95,7 +441,17 @@ void updateResolutionScale() {
 
 void start(uint32_t windowWidth, uint32_t windowHeight) {
     s_window = {windowWidth, windowHeight};
-    updateResolutionScale();
+
+    gfx::DrawTypeDescriptor blitDescriptor;
+    blitDescriptor.label = "Picture blit";
+    blitDescriptor.draw = &drawBlit;
+    s_blitType = gfx::register_draw_type(blitDescriptor);
+    gfx::EncoderTaskDescriptor uiDescriptor;
+    uiDescriptor.label = "User interface for a screenshot";
+    uiDescriptor.callback = &drawUiImage;
+    s_uiImageTask = gfx::register_encoder_task_type(uiDescriptor);
+
+    applySettings();
 }
 
 bool pollEvents() {
@@ -108,14 +464,21 @@ bool pollEvents() {
                    event->type == AURORA_DISPLAY_SCALE_CHANGED) {
             s_window = {event->windowSize.native_fb_width, event->windowSize.native_fb_height};
             updateResolutionScale();
-        } else if (event->type == AURORA_SDL_EVENT && event->sdl.type == SDL_EVENT_KEY_DOWN) {
-            input_aurora::handleHotkey(event->sdl.key);
+        } else if (event->type == AURORA_SDL_EVENT) {
+            input_aurora::noteEvent(event->sdl);
         }
     }
-    return open;
+    applySettings();
+    return open && !ui::wantsQuit();
 }
 
-bool beginFrame() { return aurora_begin_frame(); }
+bool beginFrame() {
+    if (!aurora_begin_frame()) {
+        return false;
+    }
+    ui::draw();
+    return true;
+}
 
 void endFrame() {
     aurora_end_frame();
@@ -123,9 +486,41 @@ void endFrame() {
     screenshot::update();
 }
 
-void shutdownAndExit(int code) {
+void setVsyncAllowed(bool allowed) { s_vsyncAllowed = allowed; }
+
+void requestFullscreen(bool fullscreen) { s_requestedFullscreen = fullscreen; }
+
+bool isFullscreen() { return VIGetWindowFullscreen(); }
+
+PictureSize getPictureSize() {
+    Size size = s_window;
+    const int multiple = getPictureMultiple();
+    // As updateResolutionScale
+    if (multiple > 1 && s_window.width != 0 && s_window.height != 0 && s_renderMode.width != 0 &&
+        s_renderMode.height != 0) {
+        size = getFrameBufferSize(
+            s_window, s_renderMode,
+            getFrameBufferScale(s_window, s_renderMode, multiple, getMaxFrameBufferSize()));
+    }
+    return {s_window.width, s_window.height, size.width, size.height};
+}
+
+void shutdown() {
+    ui::shutdown();
     audio::shutdown(); // before SDL_Quit takes the device away
+
+    gfx::synchronize();
+    gfx::unregister_draw_type(s_blitType);
+    gfx::unregister_encoder_task_type(s_uiImageTask);
+    s_blits = {};
+    s_uiImages = {};
+    s_blitPipeline = {};
+
     aurora_shutdown();
+}
+
+void shutdownAndExit(int code) {
+    shutdown();
     std::fflush(stdout);
     std::fflush(stderr);
     // Without static destructors: other threads of the game still run
@@ -160,8 +555,37 @@ void beginDraw(uint8_t opcode, uint16_t vertexCount) {
 }
 
 void copyDisplay(void* xfb, bool clear) {
+    const std::optional<Rect> rect = getPictureRect();
+    const bool withUi = screenshot::willCapture(s_frame) && ui::isVisible();
+
+    // Everything from here on is drawn over a copy of the game's own picture
+    gfx::ResolvedTargets picture;
+    if (rect || withUi) {
+        GXFlush();
+        if (!gfx::resolve_pass({}, picture)) {
+            picture = {};
+        }
+    }
+    if (rect && picture.color != nullptr) {
+        blit(picture.color, *rect, true);
+    }
+    screenshot::captureRequested(s_frame);
+#ifdef TNS_HAS_TEST_RPC
+    test_rpc::beforeDisplayCopy();
+#endif
+    const bool hasUiImage = withUi && blitUi();
     screenshot::capture(s_frame);
+
     GXCopyDisp(xfb, clear ? GX_TRUE : GX_FALSE);
+    if (hasUiImage) {
+        // drawUiImage uses ImGui's renderer without Aurora's lock, so it has to be done before this thread
+        // starts the next frame of ImGui.
+        gfx::synchronize();
+    }
+
+    if (!clear && picture.color != nullptr) {
+        blit(picture.color, kFullRect, true); // the game goes on drawing on it
+    }
 }
 
 uint32_t getNumXfbLines(uint16_t efbHeight, float scaleY) {

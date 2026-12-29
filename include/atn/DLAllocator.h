@@ -20,6 +20,7 @@ public:
     void Init(unsigned char* begin, unsigned int size, const char* name);
     unsigned int GetUsedSize();  // meant as the used bytes, but always 0
     unsigned int GetSize();
+    size_t GetLargestFree() const;  // of the port, for src/tns/test_rpc: in bytes
 
     // Is the block in this heap. Inlined in FreeDwc and FreeSocket, the name is descriptive.
     bool Contains(const unsigned char* block) const { return block >= GetBegin() && block <= GetEnd(); }

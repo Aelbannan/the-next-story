@@ -7,8 +7,11 @@
 #include "atn/DrawHelper.h"
 #include "atn/File.h"
 #include "atn/Font.h"
+#include "atn/GraphicsDevice.h"
+#include "atn/MatrixUtil.h"
 #include "atn/RenderManager.h"
 #include "atn/StringUtil.h"
+#include "tns/widescreen.hpp"
 
 namespace atn {
 
@@ -30,7 +33,8 @@ D2A_Task::D2A_Task(Task* parent, const char* name, int noWait)
       mRequested(0),
       mTimer(0.0f),
       mTimerStep(1.0f),
-      mLayer(RenderManager::LAYER_2D_OBJECT) {
+      mLayer(RenderManager::LAYER_2D_OBJECT),
+      mCoversWindow(false) {
     std::string path = name;
     FileChangeExtension(path, "d2b");
     mRequested = 1;
@@ -145,7 +149,18 @@ void D2A_Task::Draw() {
             D2A_Manager::instance_->mDrawTask = this;
         }
         UpdateParts();
-        mData.Draw();
+        if (mCoversWindow && tns::widescreen::isExtended()) {
+            const tns::config::ViewExtent extent = tns::config::getViewExtent();
+            const Vector3 center(0.5f * GraphicsDevice::instance_->GetWidth(),
+                                 0.5f * GraphicsDevice::instance_->GetHeight(), 0.0f);
+            const Matrix3x4 matrix = DrawHelper::instance_->mMatrix;
+            DrawHelper::instance_->mMatrix =
+                matrix * (TransMatrix(center) * (ScaleMatrix(extent.x, extent.y, 1.0f) * TransMatrix(center * -1.0f)));
+            mData.Draw();
+            DrawHelper::instance_->mMatrix = matrix;
+        } else {
+            mData.Draw();
+        }
         if (D2A_Manager::instance_ != 0) {
             D2A_Manager::instance_->mDrawTask = 0;
         }

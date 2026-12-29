@@ -158,7 +158,10 @@ public:
     // 0x800BFAC4, empty; called once per frame by main behind ErrorMessage::Update. RenderConfig has the switches
     // "Show GPU Info" and "ScreenShot", which nothing reads; whether one of them belonged here is unknown.
     void fn_800BFAC4();
+    // Where a point of the world is in the layout of the 2D layers.
     Vector3 GetScreenPosition(const Vector3& position) const;  // 0x800BFAC8
+    // The same in the frame buffer. Of the port: only the setting aspect makes a difference.
+    Vector3 GetFrameBufferPosition(const Vector3& position) const;
 
     // Rectangles in pixels with the texture and the TEV stages that are set.
     void DrawFullScreen();  // 0x800BFB70, name descriptive: the whole screen

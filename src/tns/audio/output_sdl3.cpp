@@ -32,6 +32,16 @@ bool isOpen() {
     return sStream != nullptr;
 }
 
+// Of an open device
+void applyVolume() {
+    const tns::config::Config& config = tns::config::get();
+    const float gain =
+        config.mute ? 0.0f : static_cast<float>(config.volume) / tns::config::MAX_VOLUME;
+    if (SDL_GetAudioStreamGain(sStream) != gain && !SDL_SetAudioStreamGain(sStream, gain)) {
+        SDL_Log("audio: %s", SDL_GetError());
+    }
+}
+
 } // namespace
 
 namespace tns {
@@ -55,11 +65,8 @@ bool openOutput(int sampleRate) {
     sStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
                                         &spec, nullptr, nullptr);
     // The device starts paused, so nothing is heard before the volume is set
-    const tns::config::Config& config = tns::config::get();
-    const float gain =
-        config.mute ? 0.0f : static_cast<float>(config.volume) / tns::config::MAX_VOLUME;
-    if (sStream != nullptr && gain != 1.0f && !SDL_SetAudioStreamGain(sStream, gain)) {
-        SDL_Log("audio: %s", SDL_GetError());
+    if (sStream != nullptr) {
+        applyVolume();
     }
     if (sStream == nullptr || !SDL_ResumeAudioStreamDevice(sStream)) {
         SDL_Log("audio: %s", SDL_GetError());
@@ -70,6 +77,13 @@ bool openOutput(int sampleRate) {
     }
 
     return true;
+}
+
+void updateOutputVolume() {
+    std::lock_guard<std::mutex> lock(outputMutex());
+    if (isOpen()) {
+        applyVolume();
+    }
 }
 
 void closeOutput() {

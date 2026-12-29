@@ -19,8 +19,12 @@ void setUserDirectory(const std::string& directory);
 // Saves the next picture that the game finishes in "screenshots" of the user's directory.
 void request();
 
-// Before the copy to the display, which clears the frame buffer.
+// Before the copy to the display, which clears the frame buffer. The picture of request().
+void captureRequested(uint32_t frame);
+// The same for TNS_SCREENSHOT_PATH, whose pictures also show the settings window.
 void capture(uint32_t frame);
+// Whether capture() is going to save something.
+bool willCapture(uint32_t frame);
 // Once a frame: writes the pictures that have arrived from the GPU.
 void update();
 

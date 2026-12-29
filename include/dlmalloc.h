@@ -15,8 +15,8 @@ extern "C" {
 
 typedef void* mspace;
 
-/* SVID2/XPG mallinfo */
-struct mallinfo {
+/* SVID2/XPG mallinfo, under a name that <malloc.h> of the system does not have */
+struct dl_mallinfo {
     size_t arena;    /* +0x00: non-mmapped space allocated from system */
     size_t ordblks;  /* +0x04: number of free chunks */
     size_t smblks;   /* +0x08: always 0 */
@@ -34,7 +34,8 @@ size_t destroy_mspace(mspace msp);                                        /* 0x8
 void* mspace_malloc(mspace msp, size_t bytes);                            /* 0x8022ADD4 */
 void mspace_free(mspace msp, void* mem);                                  /* 0x8022B114 */
 void* mspace_memalign(mspace msp, size_t alignment, size_t bytes);        /* 0x8022B848 */
-struct mallinfo mspace_mallinfo(mspace msp);                              /* 0x8022B84C */
+struct dl_mallinfo mspace_mallinfo(mspace msp);                              /* 0x8022B84C */
+size_t mspace_largest_free(mspace msp);                                   /* of the port: in bytes */
 
 #ifdef __cplusplus
 }

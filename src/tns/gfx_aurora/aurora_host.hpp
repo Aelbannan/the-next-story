@@ -14,13 +14,27 @@ namespace aurora_host {
 // Once, after aurora_initialize: the size of the window in pixels, which the internal resolution
 // depends on.
 void start(uint32_t windowWidth, uint32_t windowHeight);
-// Also handles the hotkeys (input_aurora.hpp).
+// Also handles the hotkeys (input_aurora.hpp), and applies the settings that have changed since.
 // False once the user asked to close the window.
 bool pollEvents();
 // False while there is nothing to draw to.
 bool beginFrame();
 void endFrame();
+// Saves the settings and closes the window and the audio device.
+void shutdown();
 [[noreturn]] void shutdownAndExit(int code);
+
+// Off while the game runs faster than a console, whatever the setting is.
+void setVsyncAllowed(bool allowed);
+// With the next frame. Not a setting that applies by itself: F11 changes it too.
+void requestFullscreen(bool fullscreen);
+bool isFullscreen();
+
+struct PictureSize {
+    uint32_t windowWidth, windowHeight;
+    uint32_t width, height; // of the frame buffer
+};
+PictureSize getPictureSize();
 
 // Takes a GXRenderModeObj.
 void configureVideo(const void* renderMode);

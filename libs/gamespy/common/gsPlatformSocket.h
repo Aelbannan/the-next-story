@@ -94,6 +94,25 @@ typedef struct SOHostEnt HOSTENT;
 #define h_addr_list addrList
 #define h_addr addrList[0]
 
+// Port: these are functions of GameSpy, on top of SO. The host has its own ones with the same names, which
+// src/tns/test_rpc uses: with one name the linker refuses both, or takes these for all.
+#define socket(pf, type, protocol) gsi_socket(pf, type, protocol)
+#define closesocket(sock) gsi_closesocket(sock)
+#define shutdown(sock, how) gsi_shutdown(sock, how)
+#define bind(sock, addr, len) gsi_bind(sock, addr, len)
+#define connect(sock, addr, len) gsi_connect(sock, addr, len)
+#define listen(sock, backlog) gsi_listen(sock, backlog)
+#define accept(sock, addr, len) gsi_accept(sock, addr, len)
+#define recv(sock, buf, len, flags) gsi_recv(sock, buf, len, flags)
+#define recvfrom(sock, buf, len, flags, addr, fromlen) gsi_recvfrom(sock, buf, len, flags, addr, fromlen)
+#define send(sock, buf, len, flags) gsi_send(sock, buf, len, flags)
+#define sendto(sock, buf, len, flags, addr, tolen) gsi_sendto(sock, buf, len, flags, addr, tolen)
+#define getsockopt(sock, level, optname, optval, optlen) gsi_getsockopt(sock, level, optname, optval, optlen)
+#define setsockopt(sock, level, optname, optval, optlen) gsi_setsockopt(sock, level, optname, optval, optlen)
+#define gethostbyname(name) gsi_gethostbyname(name)
+#define getsockname(sock, addr, len) gsi_getsockname(sock, addr, len)
+#define inet_addr(name) gsi_inet_addr(name)
+
 int socket(int pf, int type, int protocol);
 int closesocket(SOCKET sock);
 int shutdown(SOCKET sock, int how);

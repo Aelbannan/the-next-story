@@ -45,17 +45,25 @@ All Wii byte-matching, MWCC compiler, and decompilation harness tooling has been
 
 All enhancements are off by default, so the game plays like the Wii version. Options of the command line override environment variables, which override `tns.ini`. The game makes that file on its first run, on Windows in `%APPDATA%\TheNextStory`. `TheNextStory --help` lists the options.
 
+**F1**, or the Home button of a gamepad, opens the settings window. It works with keyboard, gamepad and mouse, applies changes at once and saves them to `tns.ini`.
+
 | `tns.ini` | Option | Variable | Values (default first) |
 | --- | --- | --- | --- |
 | `disc` | `--disc` | `TNS_DISC_IMAGE` | Path of the disc image (`.rvz`, `.iso`, `.wbfs`) |
 | `data_dir` | `--data-dir` | `TNS_DATA_DIR` | Folder with the files of the disc, used without a disc image |
-| `res_scale` | `--res-scale` | `TNS_RES_SCALE` | `1` to `4`: internal resolution, in multiples of the window's |
+| `res_scale` | `--res-scale` | `TNS_RES_SCALE` | `1` to `4`: internal resolution, in multiples of the window's. `auto`: the largest up to about 4K |
+| `aspect` | `--aspect` | `TNS_ASPECT` | `vanilla` (16:9), `auto` (that of the window), `ultrawide` (21:9), `standard` (4:3). Wider pictures show more of the world, and menus stay in the middle |
+| `vsync` | `--vsync`, `--no-vsync` | `TNS_VSYNC` | `true`, `false` |
+| `window_width`, `window_height` | `--window-width`, `--window-height` | `TNS_WINDOW_WIDTH`, `TNS_WINDOW_HEIGHT` | `1280`, `720`: size of the window at the start |
+| `fps_overlay` | `--fps-overlay` | `TNS_FPS_OVERLAY` | `off`, `top-left`, `top-right`, `bottom-left`, `bottom-right` |
 | `fullscreen` | `--fullscreen`, `--windowed` | `TNS_FULLSCREEN` | `false`, `true` |
 | `controller` | `--controller` | `TNS_CONTROLLER` | `classic`, `nunchuk` |
 | `volume` | `--volume` | `TNS_VOLUME` | `100` down to `0` |
 | `mute` | `--mute` | `TNS_MUTE` | `false`, `true` |
 
 `--config <path>` uses another settings file. **F11** switches between window and fullscreen, **F12** saves a screenshot in the folder `screenshots` beside the default `tns.ini`.
+
+Tests that play the real game are in [`tests/scenarios`](tests/scenarios/README.md).
 
 For Android see [`platforms/android/README.md`](platforms/android/README.md).
 
@@ -78,4 +86,4 @@ For Android see [`platforms/android/README.md`](platforms/android/README.md).
 
 ## License
 
-See [LICENSE](LICENSE) for details.
+See [LICENSE](LICENSE) for details. The font of the settings window, `assets/fonts/texgyreheros-regular.otf`, is TeX Gyre Heros under the [GUST Font License](https://www.gust.org.pl/projects/e-foundry/licenses).

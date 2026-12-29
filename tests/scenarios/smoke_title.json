@@ -1,0 +1,19 @@
+{
+  "name": "smoke_title",
+  "description": "Boots without saves to the title screen, and opens its menu.",
+  "steps": [
+    {"assert": {"ui_open": false, "game.title_screen": false}},
+    {"wait_until": {"game.title_state": "logo"}, "timeout_frames": 7200},
+    {"assert": {"game.running": true, "game.title_screen": true, "copy_count": {"ge": 100}}},
+    {"screenshot": "logo"},
+    {"step": 8, "buttons": ["a"]},
+    {"wait_until": {"game.title_state": "push"}, "timeout_frames": 1200},
+    {"step": 30, "comment": "The scene fades in"},
+    {"screenshot": "title"},
+    {"step": 8, "buttons": ["a"]},
+    {"wait_until": {"game.title_menu": true}, "timeout_frames": 1200},
+    {"assert": {"game.title_choice": 0}},
+    {"step": 30},
+    {"screenshot": "title_menu"}
+  ]
+}

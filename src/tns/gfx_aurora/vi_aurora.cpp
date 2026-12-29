@@ -8,6 +8,10 @@
 //
 // TNS_AURORA_FRAMES=N (N > 0) ends the process with exit code 0 after N Aurora
 // frames, so that automated smoke tests terminate.
+//
+// TNS_FAST_FORWARD=1 makes retraces happen without waiting for their time, for tests.
+//
+// With TNS_HAS_TEST_RPC a client can also stop the game between two frames: see test_rpc.hpp.
 
 // First: the SDK headers would include it inside extern "C"
 #include <types.h>
@@ -15,8 +19,15 @@
 #include <revolution/OS.h>
 #include <revolution/VI.h>
 
+#include "../ui/tns_ui.hpp"
 #include "aurora_host.hpp"
+#include "input_aurora.hpp"
 #include "vi_aurora.hpp"
+
+#ifdef TNS_HAS_TEST_RPC
+#include "../test_rpc/game_commands.hpp"
+#include "../test_rpc/test_rpc.hpp"
+#endif
 
 #include <atomic>
 #include <chrono>
@@ -88,6 +99,14 @@ u32 frameLimit() {
     return limit;
 }
 
+bool isFastForward() {
+    static const bool enabled = [] {
+        const char* env = std::getenv("TNS_FAST_FORWARD");
+        return env != nullptr && env[0] == '1';
+    }();
+    return enabled;
+}
+
 [[noreturn]] void quit(const char* reason) {
     std::printf("[tns] %s: %u Aurora frames, %u display copies, %d retraces\n", reason, s_frames,
                 s_displayCopies, s_retraceCount.load());
@@ -95,7 +114,9 @@ u32 frameLimit() {
 }
 
 void openFrame() {
+    tns::input_aurora::update();
     for (;;) {
+        host::setVsyncAllowed(!isFastForward());
         if (!host::pollEvents()) {
             quit("window closed");
         }
@@ -120,12 +141,19 @@ void retrace() {
     if (frameLimit() != 0 && s_frames >= frameLimit()) {
         quit("TNS_AURORA_FRAMES reached");
     }
+#ifdef TNS_HAS_TEST_RPC
+    if (!tns::test_rpc::onFrame(s_frames, s_displayCopies)) {
+        tns::test_rpc::shutdown();
+        quit("ended by the test RPC client or the window");
+    }
+#endif
     openFrame();
 
     // Missed retraces are dropped, not made up for
     s_nextRetrace += kRetracePeriod;
     const Clock::time_point now = Clock::now();
-    if (s_nextRetrace < now) {
+    // A fast game must not get ahead of the clock either
+    if (s_nextRetrace < now || isFastForward()) {
         s_nextRetrace = now + kRetracePeriod;
     }
 
@@ -150,7 +178,9 @@ void retrace() {
 }
 
 void waitAndRetrace() {
-    std::this_thread::sleep_until(s_nextRetrace);
+    if (!isFastForward()) {
+        std::this_thread::sleep_until(s_nextRetrace);
+    }
     retrace();
 }
 
@@ -170,6 +200,9 @@ void awaitRetrace() {
 void tns::vi_aurora::start() {
     s_displayThread = std::this_thread::get_id();
     s_nextRetrace = Clock::now() + kRetracePeriod;
+#ifdef TNS_HAS_TEST_RPC
+    tns::test_rpc::connectGame();
+#endif
     openFrame();
 }
 
@@ -179,6 +212,7 @@ void tns::vi_aurora::stop() {
 
 void tns::vi_aurora::noteDisplayCopy() {
     s_displayCopies++;
+    tns::ui::noteGameFrame();
 }
 
 extern "C" {
