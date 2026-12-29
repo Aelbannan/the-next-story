@@ -1,0 +1,59 @@
+{
+  "name": "soak_chapters_maps",
+  "description": "Jumps across dungeons and towns, walks and turns the camera on each map, and checks that memory comes back.",
+  "steps": [
+    {"new_game": true},
+    {"assert": {"game.map": "dg004_01", "game.chapter": 101000, "game.busy": "", "game.enemies": 2}},
+    {"step": 40, "lstick": [0, 1]},
+    {"step": 40, "rstick": [1, 0]},
+    {"screenshot": "dg004_01"},
+
+    {"jump": "dg008_01", "chapter": 102000},
+    {"assert": {"game.map": "dg008_01", "game.chapter": 102000, "game.busy": "", "game.loading": false}},
+    {"step": 40, "lstick": [0, 1]},
+    {"step": 40, "rstick": [-1, 0]},
+    {"screenshot": "dg008_01"},
+    {"assert": {"game.map": "dg008_01", "game.free_memory.0": {"ge": 60000}, "game.free_memory.1": {"ge": 100000}},
+     "comment": "The first map after the opening. The last jump comes back here"},
+
+    {"jump": "dg009_02", "chapter": 103000},
+    {"assert": {"game.map": "dg009_02", "game.busy": "", "game.loading": false}},
+    {"step": 40, "rstick": [1, 0]},
+    {"screenshot": "dg009_02"},
+
+    {"jump": "tw01_01", "chapter": 106000},
+    {"assert": {"game.map": "tw01_01", "game.chapter": 106000, "game.busy": "", "game.loading": false}},
+    {"step": 40, "lstick": [0, 1]},
+    {"step": 40, "rstick": [1, 0]},
+    {"screenshot": "tw01_01"},
+
+    {"jump": "tw03_01", "chapter": 107000},
+    {"assert": {"game.map": "tw03_01", "game.busy": "", "game.loading": false}},
+    {"step": 40, "lstick": [0, 1]},
+    {"screenshot": "tw03_01"},
+
+    {"jump": "dg002_01", "chapter": 203000},
+    {"assert": {"game.map": "dg002_01", "game.chapter": 203000, "game.busy": "", "game.loading": false}},
+    {"step": 40, "rstick": [1, 0]},
+    {"screenshot": "dg002_01"},
+
+    {"jump": "tw02_01", "chapter": 409000},
+    {"assert": {"game.map": "tw02_01", "game.chapter": 409000, "game.busy": "", "game.loading": false}},
+    {"step": 40, "lstick": [0, 1]},
+    {"screenshot": "tw02_01"},
+
+    {"jump": "tw04_01", "chapter": 601000},
+    {"assert": {"game.map": "tw04_01", "game.chapter": 601000, "game.busy": "", "game.loading": false}},
+    {"step": 40, "lstick": [0, 1]},
+    {"screenshot": "tw04_01"},
+
+    {"jump": "dg042_01"},
+    {"assert": {"game.map": "dg042_01", "game.busy": "", "game.loading": false, "game.enemies": {"ge": 1}}},
+    {"step": 40, "rstick": [1, 0]},
+    {"screenshot": "dg042_01"},
+
+    {"jump": "dg008_01", "chapter": 102000},
+    {"assert": {"game.map": "dg008_01", "game.busy": "", "game.free_memory.0": {"ge": 60000}, "game.free_memory.1": {"ge": 100000}}},
+    {"screenshot": "dg008_01_again"}
+  ]
+}

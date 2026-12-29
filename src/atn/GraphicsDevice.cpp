@@ -20,6 +20,8 @@
 #include "atn/TextureCacheManager8x32.h"
 #include "atn/TextureMatrix.h"
 
+#include "tns/depth_tie.hpp"
+
 #include <math.h>
 #include <revolution/GX.h>
 #include <revolution/OS.h>
@@ -1530,6 +1532,10 @@ void GraphicsDevice::ApplyRenderStates() {
         case STATE_TYPE_DEPTH_FUNC:
         case STATE_TYPE_DEPTH_WRITE:
             ::GXSetZMode(mState.mDepthTest, sCompares[mState.mDepthFunc], mState.mDepthWrite);
+            // The layer of the layouts that are placed in the world
+            if (RenderManager::instance_ != 0 && RenderManager::instance_->GetLayerNo() == RenderManager::LAYER_3D_DEBUG) {
+                tns::depth_tie::set(!mState.mDepthWrite);
+            }
             mChanged.mBits &= ~(1 << STATE_TYPE_DEPTH_TEST);
             mChanged.mBits &= ~(1 << STATE_TYPE_DEPTH_FUNC);
             mChanged.mBits &= ~(1 << STATE_TYPE_DEPTH_WRITE);

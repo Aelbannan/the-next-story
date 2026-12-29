@@ -499,6 +499,7 @@ void GXSetColorUpdate(GXBool) {}
 void GXSetAlphaUpdate(GXBool) {}
 void GXSetDstAlpha(GXBool, u8) {}
 void GXSetZMode(GXBool, GXCompare, GXBool) {}
+void GX2SetPolygonOffset(f32, f32, f32, f32, f32) {} // of Aurora, see tns/depth_tie.hpp
 void GXSetZCompLoc(GXBool) {}
 void GXSetPixelFmt(GXPixelFmt, GXZFmt16) {}
 void GXSetDither(GXBool) {}

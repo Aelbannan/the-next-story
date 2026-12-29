@@ -9,6 +9,7 @@
 #include "atn/LayerPrerender.h"
 #include "atn/LayerZPrePass.h"
 #include "atn/Layer2D3D.h"
+#include "tns/depth_tie.hpp"
 #include "tns/widescreen.hpp"
 
 #include <revolution/GX.h>
@@ -48,6 +49,7 @@ void Layer3D::Begin() {
 
 void Layer3D::End() {
     RenderManager::instance_->mQueueEnabled = 0;
+    tns::depth_tie::set(false);
 }
 
 void Layer2D::Render(RenderCommand* list) {

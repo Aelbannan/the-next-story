@@ -1,0 +1,40 @@
+{
+  "name": "soak_events_movies",
+  "description": "Plays scenes and movies with their subtitles, lets them run for a while, and skips them.",
+  "steps": [
+    {"new_game": true},
+    {"play_event": 401},
+    {"assert": {"game.event": "401", "game.busy": "event"}},
+    {"step": 400},
+    {"screenshot": "event_401"},
+    {"skip_events": true},
+    {"assert": {"game.busy": "", "game.event": "", "game.movie": false}},
+
+    {"play_event": 405},
+    {"wait_until": {"game.movie": true}, "timeout_frames": 1200},
+    {"step": 240},
+    {"assert": {"game.event": "405", "game.movie": true}},
+    {"screenshot": "movie_405"},
+    {"step": 240},
+    {"screenshot": "movie_405_later"},
+    {"skip_events": true},
+    {"assert": {"game.busy": "", "game.event": "", "game.movie": false}},
+
+    {"play_event": 507},
+    {"wait_until": {"game.movie": true}, "timeout_frames": 2400},
+    {"step": 240},
+    {"assert": {"game.event": "507"}},
+    {"screenshot": "movie_507"},
+    {"skip_events": true},
+    {"assert": {"game.busy": "", "game.event": "", "game.movie": false}},
+
+    {"play_event": 402},
+    {"step": 200},
+    {"screenshot": "event_402"},
+    {"skip_events": true},
+    {"assert": {"game.map": "dg004_01", "game.busy": "", "game.event": "", "game.movie": false,
+                "game.free_memory.0": {"ge": 60000}, "game.free_memory.1": {"ge": 100000}}},
+    {"step": 40, "lstick": [0, 1]},
+    {"screenshot": "play_again"}
+  ]
+}

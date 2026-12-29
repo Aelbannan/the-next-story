@@ -472,9 +472,12 @@ def is_same(a, b):
 def find_value(state, path):
     value = state
     for part in path.split("."):
-        if not isinstance(value, dict) or part not in value:
+        if isinstance(value, list) and part.isdigit() and int(part) < len(value):
+            value = value[int(part)]
+        elif isinstance(value, dict) and part in value:
+            value = value[part]
+        else:
             raise ScenarioFailure(f"the state has no '{path}'")
-        value = value[part]
     return value
 
 

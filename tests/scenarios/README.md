@@ -56,7 +56,8 @@ Every step can have a `comment`. A scenario can also have:
 - `timeout_seconds`: how long a single step may take in real time (300)
 
 A condition is a value, or an object with `eq`, `ne`, `lt`, `le`, `gt`, `ge`. Its name is a field of the
-state, with dots for nested ones.
+state, with dots for nested ones. An `assert` can also look into a list by its index, e.g. `game.members.0.hp`;
+`wait_until` cannot.
 
 Advice:
 
