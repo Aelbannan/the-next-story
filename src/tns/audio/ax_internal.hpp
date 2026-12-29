@@ -39,6 +39,10 @@ AXVPB* firstVoice(u32 priority);
 // Takes a voice from its owner because the DSP has no time for it.
 void dropVoice(AXVPB& vpb);
 
+// The buffer of AIInitDMA (ai_dsp.cpp), once. Null if there is none since the
+// last call. `length` is in bytes.
+const s16* takeDmaBuffer(u32* length);
+
 // Whether AXSetMaxDspCycles leaves time for voices at all.
 bool hasDspTime();
 

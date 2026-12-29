@@ -141,7 +141,10 @@ BOOL THPSimpleOpen(const char* fileName) {
     if (!Initialized) {
         return FALSE;
     }
-    if (SimpleControl.open) {
+    BOOL enabled = OSDisableInterrupts();
+    BOOL isOpen = SimpleControl.open;
+    OSRestoreInterrupts(enabled);
+    if (isOpen) {
         return FALSE;
     }
 
@@ -181,6 +184,10 @@ BOOL THPSimpleOpen(const char* fileName) {
     memcpy(&SimpleControl.compInfo, WorkBuffer, sizeof(THPFrameCompInfo));
     tns::be_swap_in_place<u32>(&SimpleControl.compInfo.numComponents);
     offset += sizeof(THPFrameCompInfo);
+    if (SimpleControl.compInfo.numComponents > ARRAY_SIZE(SimpleControl.compInfo.frameComp)) {
+        DVDClose(&SimpleControl.fileInfo);
+        return FALSE;
+    }
 
     SimpleControl.audioExist = FALSE;
 
@@ -210,6 +217,8 @@ BOOL THPSimpleOpen(const char* fileName) {
         }
     }
 
+    // Under the lock, as the sound comes from another thread, which looks at these once the movie is open.
+    enabled = OSDisableInterrupts();
     SimpleControl.curOffset = SimpleControl.thpHeader.movieDataOffsets;
     SimpleControl.readSize = SimpleControl.thpHeader.firstFrameSize;
     SimpleControl.readIndex = 0;
@@ -226,6 +235,7 @@ BOOL THPSimpleOpen(const char* fileName) {
     SimpleControl.curVolume = 127.0f;
     SimpleControl.targetVolume = SimpleControl.curVolume;
     SimpleControl.rampCount = 0;
+    OSRestoreInterrupts(enabled);
 
     return TRUE;
 }
@@ -240,8 +250,13 @@ BOOL THPSimpleClose(void) {
             SimpleControl.audioState = 0;
         }
 
-        if (!SimpleControl.readProgress) {
+        BOOL enabled = OSDisableInterrupts();
+        BOOL inProgress = SimpleControl.readProgress;
+        if (!inProgress) {
             SimpleControl.open = FALSE;
+        }
+        OSRestoreInterrupts(enabled);
+        if (!inProgress) {
             DVDClose(&SimpleControl.fileInfo);
             return TRUE;
         }
@@ -307,6 +322,11 @@ BOOL THPSimpleSetBuffer(u8* buffer) {
 
 static void ReadFrameAsync(void);
 
+// The size of a frame comes from the file: from its header or from the frame before.
+static BOOL IsReadSizeValid(void) {
+    return SimpleControl.readSize > 0 && (u32)SimpleControl.readSize <= SimpleControl.thpHeader.bufSize;
+}
+
 static void __THPSimpleDVDCallback(s32 result, DVDFileInfo* fileInfo) {
     if (result == DVD_RESULT_FATAL_ERROR) {
         SimpleControl.dvdError = TRUE;
@@ -340,6 +360,11 @@ static void ReadFrameAsync(void) {
         SimpleControl.readSize = SimpleControl.thpHeader.firstFrameSize;
     }
 
+    if (!IsReadSizeValid()) {
+        SimpleControl.dvdError = TRUE;
+        return;
+    }
+
     SimpleControl.readProgress = TRUE;
     if (DVDReadAsyncPrio(&SimpleControl.fileInfo, SimpleControl.readBuffer[SimpleControl.readIndex].ptr,
                          SimpleControl.readSize, SimpleControl.curOffset, __THPSimpleDVDCallback, 2) != TRUE) {
@@ -357,7 +382,8 @@ BOOL THPSimplePreLoad(s32 loop) {
         }
 
         for (i = 0; i < readNum; i++) {
-            if (DVDReadPrio(&SimpleControl.fileInfo, SimpleControl.readBuffer[SimpleControl.readIndex].ptr,
+            if (!IsReadSizeValid() ||
+                DVDReadPrio(&SimpleControl.fileInfo, SimpleControl.readBuffer[SimpleControl.readIndex].ptr,
                             SimpleControl.readSize, SimpleControl.curOffset, 2) < 0) {
                 SimpleControl.dvdError = TRUE;
                 return FALSE;
@@ -385,23 +411,34 @@ BOOL THPSimplePreLoad(s32 loop) {
 }
 
 void THPSimpleAudioStart(void) {
+    BOOL enabled = OSDisableInterrupts();
     SimpleControl.audioState = 1;
+    OSRestoreInterrupts(enabled);
 }
 
 void THPSimpleAudioStop(void) {
+    // The sound comes from another thread here, not from an interrupt: after this, it does not use the buffers any more.
+    BOOL enabled = OSDisableInterrupts();
     SimpleControl.audioState = 0;
+    OSRestoreInterrupts(enabled);
 }
 
 BOOL THPSimpleLoadStop(void) {
     s32 i;
 
     if (SimpleControl.open && SimpleControl.audioState == 0) {
+        // The callback of the read runs on another thread here. From now on it starts no other read, and DVDCancel
+        // returns after it.
+        BOOL enabled = OSDisableInterrupts();
         SimpleControl.preFetchState = FALSE;
-        if (SimpleControl.readProgress) {
+        BOOL inProgress = SimpleControl.readProgress;
+        OSRestoreInterrupts(enabled);
+        if (inProgress) {
             DVDCancel(&SimpleControl.fileInfo.cb);
-            SimpleControl.readProgress = FALSE;
         }
 
+        enabled = OSDisableInterrupts();
+        SimpleControl.readProgress = FALSE;
         for (i = 0; i < READ_BUFFER_NUM; i++) {
             SimpleControl.readBuffer[i].isValid = FALSE;
         }
@@ -420,6 +457,7 @@ BOOL THPSimpleLoadStop(void) {
         SimpleControl.audioOutputIndex = 0;
         SimpleControl.curVolume = SimpleControl.targetVolume;
         SimpleControl.rampCount = 0;
+        OSRestoreInterrupts(enabled);
         return TRUE;
     }
     return FALSE;
@@ -450,7 +488,11 @@ s32 THPSimpleDecode(s32 audioTrack) {
     u32 sample;
     BOOL enabled;
 
-    if (SimpleControl.readBuffer[SimpleControl.nextDecodeIndex].isValid) {
+    // Under the lock, as another thread reads the file: what it wrote before isValid is then here, too.
+    enabled = OSDisableInterrupts();
+    BOOL isValid = SimpleControl.readBuffer[SimpleControl.nextDecodeIndex].isValid;
+    OSRestoreInterrupts(enabled);
+    if (isValid) {
         compSizePtr = (tns::be_u32*)(SimpleControl.readBuffer[SimpleControl.nextDecodeIndex].ptr + 8);
         compDataPtr =
             SimpleControl.readBuffer[SimpleControl.nextDecodeIndex].ptr + SimpleControl.compInfo.numComponents * 4 + 8;
@@ -460,7 +502,10 @@ s32 THPSimpleDecode(s32 audioTrack) {
                 return 4;
             }
 
-            if (SimpleControl.audioBuffer[SimpleControl.audioDecodeIndex].validSample == 0) {
+            enabled = OSDisableInterrupts();
+            sample = SimpleControl.audioBuffer[SimpleControl.audioDecodeIndex].validSample;
+            OSRestoreInterrupts(enabled);
+            if (sample == 0) {
                 for (i = 0; i < SimpleControl.compInfo.numComponents; i++) {
                     switch (SimpleControl.compInfo.frameComp[i]) {
                     case THP_COMP_VIDEO:
@@ -502,7 +547,9 @@ s32 THPSimpleDecode(s32 audioTrack) {
             }
         }
 
+        enabled = OSDisableInterrupts();
         SimpleControl.readBuffer[SimpleControl.nextDecodeIndex].isValid = FALSE;
+        OSRestoreInterrupts(enabled);
         SimpleControl.nextDecodeIndex = SimpleControl.nextDecodeIndex + 1 >= READ_BUFFER_NUM ? 0
             : SimpleControl.nextDecodeIndex + 1;
 
@@ -713,17 +760,15 @@ u32 THPSimpleGetTotalFrame(void) {
     return 0;
 }
 
+// The game enables the interrupts while it mixes. Here this is not the interrupted thread but another one, and the lock
+// that stands for the interrupts keeps the main thread from changing the buffers meanwhile.
 static void THPAudioMixCallback(void) {
-    BOOL enabled;
-
     if (AudioSystem == 0) {
         SoundBufferIndex ^= 1;
         AIInitDMA(SoundBuffer[SoundBufferIndex], SOUND_BUFFER_SIZE);
 
-        enabled = OSEnableInterrupts();
         MixAudio(SoundBuffer[SoundBufferIndex], NULL, SOUND_BUFFER_SIZE / 4);
         DCFlushRange(SoundBuffer[SoundBufferIndex], SOUND_BUFFER_SIZE);
-        OSRestoreInterrupts(enabled);
     } else {
         if (AudioSystem == 1) {
             if (LastAudioBuffer != NULL) {
@@ -739,13 +784,11 @@ static void THPAudioMixCallback(void) {
         SoundBufferIndex ^= 1;
         AIInitDMA(SoundBuffer[SoundBufferIndex], SOUND_BUFFER_SIZE);
 
-        enabled = OSEnableInterrupts();
         if (CurAudioBuffer != NULL) {
             DCInvalidateRange(CurAudioBuffer, SOUND_BUFFER_SIZE);
         }
         MixAudio(SoundBuffer[SoundBufferIndex], CurAudioBuffer, SOUND_BUFFER_SIZE / 4);
         DCFlushRange(SoundBuffer[SoundBufferIndex], SOUND_BUFFER_SIZE);
-        OSRestoreInterrupts(enabled);
     }
 }
 
@@ -789,13 +832,18 @@ BOOL THPSimpleSetVolume(s32 volume, s32 time) {
 
 s32 THPSimpleGetVolume(void) {
     if (SimpleControl.open) {
-        return SimpleControl.curVolume;
+        BOOL enabled = OSDisableInterrupts();
+        s32 volume = SimpleControl.curVolume;
+        OSRestoreInterrupts(enabled);
+        return volume;
     }
     return -1;
 }
 
 void THPSimpleSetOutputMode(u32 mode) {
     if (mode <= 1) {
+        BOOL enabled = OSDisableInterrupts();
         SimpleControl.outputMode = mode;
+        OSRestoreInterrupts(enabled);
     }
 }

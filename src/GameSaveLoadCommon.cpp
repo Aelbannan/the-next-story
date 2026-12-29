@@ -6,6 +6,7 @@
 #include "atn/DrawHelper.h"
 #include "atn/Loader.h"
 #include "atn/NandManager.h"
+#include "tns/save_format.hpp"
 
 #include <revolution/NAND.h>
 #include <stdio.h>
@@ -14,7 +15,7 @@
 // The save file: 32 bytes, the slots, then the data of the system. The names are descriptive.
 enum {
     SLOT_MAX = 17,
-    SLOT_SIZE = sizeof(GameSaveWriteBuffer),
+    SLOT_SIZE = tns::save::SLOT_SIZE,
     HEADER_SIZE = 0xC0,  // of a slot, as it is read
     SLOT_OFFSET = 0x20,
     SYSTEM_OFFSET = SLOT_OFFSET + SLOT_SIZE * SLOT_MAX,
@@ -156,8 +157,8 @@ void GameSaveLoadCommon::ReadSaveDataList() {
             // BUG: the file stays open if the seek fails.
             if (result == offset) {
                 result = NANDRead(&info, header, sizeof(header));
-                if (result > 0) {
-                    memcpy(&mHeaders[i], header, sizeof(GameSaveDataHeader));
+                if (result == (s32)sizeof(header)) {
+                    tns::save::decodeHeader(mHeaders[i], header);
                 }
                 NANDSimpleSafeClose(&info);
             }
@@ -226,7 +227,7 @@ int GameSaveLoadCommon::UpdateReadHeaders() {
         int error = 0;
         if (atn::NandManager::instance_ == 0 || !atn::NandManager::instance_->IsProcessing(error)) {
             if (error == 0) {
-                memcpy(&mHeaders[mReadSlot], mHeaderBuffer, sizeof(GameSaveDataHeader));
+                tns::save::decodeHeader(mHeaders[mReadSlot], mHeaderBuffer);
                 if (mHeaders[mReadSlot].IsEnable()) {
                     if (mReadSlot == 0) {
                         if (gIsCheckPointBroken == 0) {

@@ -6,6 +6,7 @@
 #include "MemoryTag.h"
 #include "atn/Loader.h"
 #include "atn/NandManager.h"
+#include "tns/save_format.hpp"
 
 #include <string.h>
 
@@ -44,7 +45,7 @@ void GameSaveBackground::Execute() {
 
         mWriteInfo = false;
         GameSaveLoadCommon::GetSaveFilename(name, offset, -1);
-        Start(name, (const signed char*)&mSystemSaveData, sizeof(mSystemSaveData), offset, 0);
+        Start(name, (const signed char*)&mSystemSaveFile, sizeof(mSystemSaveFile), offset, 0);
     }
 
     if (mSlot >= 0) {
@@ -70,8 +71,12 @@ void GameSaveBackground::Start(const GameSaveWriteBuffer& buffer, int slot, int 
     mWriteInfo = true;
     mSlot = slot;
     mSystemSaveData.Save();
-    mSystemSaveData.Swap();
-    Start(name, (const signed char*)&buffer, sizeof(buffer), offset, hideLoading);
+    mSystemSaveFile = mSystemSaveData;
+    mSystemSaveFile.Swap();
+    // EndTransfer frees it.
+    StartTransfer(1);
+    tns::save::encodeSlot(buffer, mWriteBuffer);
+    Start(name, (const signed char*)mWriteBuffer, tns::save::SLOT_SIZE, offset, hideLoading);
 }
 
 void GameSaveBackground::Start(const char* name, const signed char* buffer, unsigned int size, int offset,

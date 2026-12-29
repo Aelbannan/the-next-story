@@ -24,11 +24,11 @@
 #include "NpcManager.h"
 #include "PlayerManager.h"
 #include "TeamAIManager.h"
-#include "atn/Crc.h"
 #include "atn/Matrix3x4.h"
 #include "db/CharaParam.h"
 #include "db/EquipParam.h"
 #include "db/Item.h"
+#include "tns/save_format.hpp"
 
 // Global flags that a new game takes over from the finished one. The name is descriptive.
 static int sNewGameFlags[] = {
@@ -907,8 +907,9 @@ inline void ConfigSaveData::Save() {
     mBrightness = SetConfig::instance_->mBrightness;
 }
 
-inline unsigned int GameSaveData::CalcCrc() const {
-    return CalcCrc32Data((const char*)this, (const char*)&mCrc - (const char*)this);
+// It is that of the file, see tns/save_format.hpp.
+inline unsigned int GameSaveData::CalcCrc(int version) const {
+    return tns::save::calcDataCrc(*this, version);
 }
 
 // 0x803BDEE4
@@ -935,12 +936,12 @@ void GameSaveData::Save() {
     mConfigInfo.Save();
 
     InitNewGame(mMap.mGlobalFlag[GLOBAL_FLAG_SAVE_TYPE]);
-    mCrc = CalcCrc();
+    mCrc = CalcCrc(GameSaveDataHeader::VERSION);
 }
 
 // 0x803BE550
-void GameSaveData::SetCrc() {
-    mCrc = CalcCrc();
+void GameSaveData::SetCrc(int version) {
+    mCrc = CalcCrc(version);
 }
 
 // 0x803BE590
@@ -994,12 +995,12 @@ void GameSaveData::LoadCharas() {
     }
 }
 
-// 0x803BE850
+// 0x803BE850. The byte order is changed where the file is read and written, by tns::save.
 void GameSaveData::Swap() {}
 
 // 0x803BE854
 int GameSaveData::IsBroken() const {
-    if (GameLoadTask::GetSaveDataVersion() >= 12 && mCrc != CalcCrc()) {
+    if (GameLoadTask::GetSaveDataVersion() >= 12 && mCrc != CalcCrc(GameLoadTask::GetSaveDataVersion())) {
         return 1;
     }
     return 0;
@@ -1041,7 +1042,7 @@ void GameSaveDataHeader::SetMembers(GameSaveDataHeader& other) {
 
 // 0x803BEA7C
 void GameSaveDataHeader::SetCrc() {
-    mCrc = CalcCrc32Data((const char*)this, (const char*)&mCrc - (const char*)this);
+    mCrc = tns::save::calcHeaderCrc(*this);
 }
 
 // 0x803BEAB4
@@ -1057,7 +1058,7 @@ int GameSaveDataHeader::IsEnable() const {
 
 // 0x803BEB54
 int GameSaveDataHeader::IsBroken() const {
-    if (mVersion >= 13 && mCrc != CalcCrc32Data((const char*)this, (const char*)&mCrc - (const char*)this)) {
+    if (mVersion >= 13 && mCrc != tns::save::calcHeaderCrc(*this)) {
         return 1;
     }
     return 0;

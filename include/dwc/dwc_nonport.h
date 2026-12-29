@@ -33,7 +33,9 @@ static inline s64 DWCi_Np_GetTick(void) {
     return OSGetTime();
 }
 
-// Conversion between the byte order of the console and little endian
+// Conversion between the byte order of the host and little endian. The console is big-endian, all other hosts are
+// little-endian. The checksum of the user data and the check value of a friend key also depend on it.
+#ifdef __MWERKS__
 static inline u16 DWCi_HtoLEs(u16 data) {
     return (data >> 8) | (data << 8);
 }
@@ -42,6 +44,15 @@ static inline u32 DWCi_HtoLEl(u32 data) {
     u32 tmp = ((data >> 8) & 0x00FF00FF) | ((data << 8) & 0xFF00FF00);
     return (tmp >> 16) | (tmp << 16);
 }
+#else
+static inline u16 DWCi_HtoLEs(u16 data) {
+    return data;
+}
+
+static inline u32 DWCi_HtoLEl(u32 data) {
+    return data;
+}
+#endif
 
 static inline u16 DWCi_LEtoHs(u16 data) {
     return DWCi_HtoLEs(data);

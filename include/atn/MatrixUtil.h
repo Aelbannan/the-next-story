@@ -25,8 +25,6 @@ void SinCosFIdx(float* sin, float* cos, float angle);
 }  // namespace nw4r
 
 // Math helpers that the game inlines everywhere. None of the names is recovered.
-inline float atan2f(float y, float x) { return (float)atan2(y, x); }  // stands in for the math.h function
-
 namespace atn {
 
 inline float Vector3::GetLengthXZ() const {  // 0x801C3910, name descriptive

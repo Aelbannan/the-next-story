@@ -63,7 +63,8 @@ struct GameSaveWriteBuffer {
     GameSaveData* GetGameSaveData() { return (GameSaveData*)mData; }
     GameSaveDataHeader* GetGameSaveDataHeader() { return (GameSaveDataHeader*)mHeader; }
 
-    unsigned char mHeader[0xB8];                // +0x00
+    // Both in the layout of the host; tns::save makes the file.
+    ALIGN(8) unsigned char mHeader[0xB8];       // +0x00
     unsigned char mData[sizeof(GameSaveData)];  // +0xB8, 0x80366454 frees the buffer without the destructor of the data
 };
 

@@ -1,0 +1,27 @@
+// tns_tests                    the tests that need no disc
+// tns_tests <path>...          also decodes these movies (.thp) of the disc, or all in a folder
+
+#include "test.hpp"
+
+namespace atn {
+class Task;
+}
+class SystemProfiler;
+
+// src/main.cpp defines these for the game.
+atn::Task* gRootTask;
+SystemProfiler* gSystemProfiler;
+
+int main(int argc, char** argv) {
+    tns_tests::testSaveFormat();
+    tns_tests::testThp();
+    for (int i = 1; i < argc; i++) {
+        tns_tests::testMovie(argv[i]);
+    }
+    if (tns_tests::gFailures != 0) {
+        std::printf("%d checks failed\n", tns_tests::gFailures);
+        return 1;
+    }
+    std::printf("all tests passed\n");
+    return 0;
+}

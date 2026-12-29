@@ -10,6 +10,8 @@
 #include "MemoryTag.h"
 #include "atn/CalenderTime.h"
 #include "atn/Loader.h"
+#include "atn/net/Manager.h"
+#include "tns/save_format.hpp"
 
 namespace MP {
 
@@ -49,7 +51,8 @@ void SaveLoad::Execute() {
                 int offset;
                 GameSaveLoadCommon::GetSystemFileName(name, offset);
                 mTransferBuffer.reset(new (MEMORY_TAG_1, "", "", 0) signed char[(request.mSize + 31) & ~31]);
-                memcpy(mTransferBuffer.get(), request.mBuffer, request.mSize);
+                // The only data that goes this way. The size of the request is that in the file.
+                tns::save::encodeUserData(*(const atn::net::UserData*)request.mBuffer, mTransferBuffer.get());
                 mSave->Start(name, mTransferBuffer.get(), request.mSize, offset, 1);
                 mState = STATE_SAVE;
             } else if (request.mType == REQUEST_SAVE_SLOT) {
@@ -63,7 +66,7 @@ void SaveLoad::Execute() {
         if (!mLoad->IsProcessing()) {
             if (mLoad->GetLastError() == 0) {
                 Request& request = mRequests.front();
-                memcpy(request.mBuffer, mTransferBuffer.get(), request.mSize);
+                tns::save::decodeUserData(*(atn::net::UserData*)request.mBuffer, mTransferBuffer.get());
                 mState = STATE_IDLE;
             } else {
                 mLastError = mLoad->GetLastError();
@@ -102,7 +105,7 @@ void SaveLoad::WriteSaveData() {
     if (mSaveData == 0 || mWriteBuffer.get() == 0 || mSlot < 0) {
         return;
     }
-    mSaveData->SetCrc();
+    mSaveData->SetCrc(mVersion);
     memcpy(mWriteBuffer->mData, mSaveData, sizeof(GameSaveData));
     mWriteBuffer->GetGameSaveDataHeader()->Create(*mWriteBuffer->GetGameSaveData(), atn::GetCalenderTime());
     mWriteBuffer->GetGameSaveDataHeader()->SetMembers(GameLoadTask::GetBackupHeader());

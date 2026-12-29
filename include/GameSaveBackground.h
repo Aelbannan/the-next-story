@@ -34,6 +34,8 @@ private:
     bool mWriteInfo;              // +0x160, the file information follows after the slot
     unsigned char mUnk161[0x1F];  // +0x161, never used
     GameSystemSaveData mSystemSaveData;  // +0x180, start of the save file, 32 byte aligned
+    // Not on the Wii: mSystemSaveData in the byte order of the file. The next save goes on with the flags of the other.
+    GameSystemSaveData mSystemSaveFile;
 };
 
 #endif  // GAMESAVEBACKGROUND_H

@@ -10,6 +10,7 @@
 #include "atn/Csv.h"
 #include "atn/Font.h"
 #include "atn/NandManager.h"
+#include "tns/save_format.hpp"
 
 // Values of the banner of the SDK, which its header does not have. The names are descriptive.
 enum {
@@ -148,6 +149,8 @@ inline void GameSaveBanner::MakeBanner() {
         SET_ICON_SPEED(&mBanner, mIconNum, ICON_SPEED_END);
     }
     mBanner.flags = mBanner.flags | mAnimeFlag | BANNER_FLAG_NO_COPY;
+    // As in the file, also to compare it with mLastBanner
+    tns::save::swapBanner(mBanner);
 }
 
 void GameSaveBanner::SaveBanner() {

@@ -30,6 +30,24 @@
       }
     },
     {
+      "name": "windows-x64-msvc-relwithdebinfo",
+      "displayName": "Windows x64 (RelWithDebInfo + Aurora, MSVC)",
+      "description": "Run it in an x64 developer prompt of Visual Studio",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/windows-x64-msvc-relwithdebinfo",
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl",
+        "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreadedDLL",
+        "TNS_ENABLE_AURORA": "ON"
+      }
+    },
+    {
       "name": "windows-x64-relwithdebinfo",
       "displayName": "Windows x64 (RelWithDebInfo + Aurora, clang-cl)",
       "description": "Run it in an x64 developer prompt of Visual Studio",
@@ -54,6 +72,16 @@
       "binaryDir": "${sourceDir}/build/macos-arm64",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
+        "TNS_ENABLE_AURORA": "ON"
+      }
+    },
+    {
+      "name": "macos-arm64-relwithdebinfo",
+      "displayName": "macOS arm64 (RelWithDebInfo + Aurora)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/macos-arm64-relwithdebinfo",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "TNS_ENABLE_AURORA": "ON"
       }
     },
@@ -110,6 +138,15 @@
       ]
     },
     {
+      "name": "windows-x64-msvc-relwithdebinfo",
+      "configurePreset": "windows-x64-msvc-relwithdebinfo",
+      "targets": [
+        "tns_compile_all",
+        "TheNextStory",
+        "TheNextStory_headless"
+      ]
+    },
+    {
       "name": "windows-x64-relwithdebinfo",
       "configurePreset": "windows-x64-relwithdebinfo",
       "targets": [
@@ -120,6 +157,14 @@
     {
       "name": "macos-arm64",
       "configurePreset": "macos-arm64",
+      "targets": [
+        "tns_compile_all",
+        "TheNextStory"
+      ]
+    },
+    {
+      "name": "macos-arm64-relwithdebinfo",
+      "configurePreset": "macos-arm64-relwithdebinfo",
       "targets": [
         "tns_compile_all",
         "TheNextStory"

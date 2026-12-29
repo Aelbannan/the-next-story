@@ -1,0 +1,26 @@
+#ifndef TNS_TESTS_TEST_HPP
+#define TNS_TESTS_TEST_HPP
+
+#include <cstdio>
+
+namespace tns_tests {
+
+inline int gFailures = 0;
+
+// Of save_format_test.cpp and thp_test.cpp
+void testSaveFormat();
+void testThp();
+// Decodes a movie, or all in a folder, of the disc that TNS_DISC_IMAGE or TNS_DATA_DIR gives.
+void testMovie(const char* path);
+
+} // namespace tns_tests
+
+#define CHECK(condition)                                                                           \
+    do {                                                                                           \
+        if (!(condition)) {                                                                        \
+            std::printf("%s(%d): failed: %s\n", __FILE__, __LINE__, #condition);                   \
+            tns_tests::gFailures++;                                                                \
+        }                                                                                          \
+    } while (0)
+
+#endif

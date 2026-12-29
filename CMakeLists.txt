@@ -219,6 +219,7 @@ set(TNS_PLATFORM_COMMON_SOURCES
     src/tns/fs/disc_nod.cpp
     src/tns/fs/dvd.cpp
     src/tns/fs/nand.cpp
+    src/tns/save/save_format.cpp
     src/tns/sys/cx.cpp
     src/tns/sys/enc.cpp
     src/tns/sys/hbm.cpp
@@ -287,6 +288,24 @@ add_executable(TheNextStory_headless
     ${TNS_HEADLESS_BACKEND_SOURCES}
 )
 target_link_libraries(TheNextStory_headless PRIVATE tns_common Threads::Threads)
+
+# Tests of the platform code, against the classes of the game: cmake --build <dir> --target tns_tests, then run it or
+# ctest. They need no disc.
+enable_testing()
+add_executable(tns_tests EXCLUDE_FROM_ALL
+    tests/main.cpp
+    tests/save_format_test.cpp
+    tests/thp_test.cpp
+    $<TARGET_OBJECTS:tns_game>
+    $<TARGET_OBJECTS:tns_atn>
+    $<TARGET_OBJECTS:tns_nw4r>
+    $<TARGET_OBJECTS:tns_nw4hbm>
+    $<TARGET_OBJECTS:tns_gamespy>
+    ${TNS_PLATFORM_COMMON_SOURCES}
+    ${TNS_HEADLESS_BACKEND_SOURCES}
+)
+target_link_libraries(tns_tests PRIVATE tns_common Threads::Threads)
+add_test(NAME tns_tests COMMAND tns_tests)
 
 # ---------------------------------------------------------------------------
 # Aurora (GX / WebGPU / SDL3 / DVD / WPAD / KPAD) and the windowed game
@@ -375,7 +394,7 @@ if (TNS_ENABLE_AURORA)
         unset(_tns_saved_bsl)
     endif ()
     if (TARGET nod::nod)
-        foreach (_tns_target IN ITEMS TheNextStory TheNextStory_headless)
+        foreach (_tns_target IN ITEMS TheNextStory TheNextStory_headless tns_tests)
             target_compile_definitions(${_tns_target} PRIVATE TNS_HAS_NOD=1)
             target_link_libraries(${_tns_target} PRIVATE nod::nod)
         endforeach ()
@@ -390,6 +409,7 @@ if (TNS_ENABLE_AURORA)
                 VERBATIM)
             add_dependencies(TheNextStory tns_nod_runtime)
             add_dependencies(TheNextStory_headless tns_nod_runtime)
+            add_dependencies(tns_tests tns_nod_runtime)
         endif ()
     else ()
         message(WARNING "nod not found: TheNextStory will not read disc images")

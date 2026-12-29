@@ -49,7 +49,7 @@ public:
     int mAnimeFlag;                  // +0x144, flag of the animation, 0x803B95F4
     int mHasLastBanner;              // +0x148, 1: mLastBanner has the banner that was saved before
     unsigned char mUnk14C[0x14];     // +0x14C, unknown, may be alignment
-    NANDBanner mBanner;              // +0x160, the new banner
+    NANDBanner mBanner;              // +0x160, the new banner, both in the byte order of the file
     NANDBanner mLastBanner;          // +0xF200, the banner of the last save
 };
 

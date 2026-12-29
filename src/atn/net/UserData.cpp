@@ -2,13 +2,13 @@
 #include <string.h>
 #include <wchar.h>
 
-#include "atn/Crc.h"
 #include "atn/Font.h"
 #include "atn/NandManager.h"
 #include "atn/StringUtil.h"
 #include "atn/net/Manager.h"
 #include "dwc/dwc.h"
 #include "dwc/dwc_account.h"
+#include "tns/save_format.hpp"
 
 namespace atn {
 namespace net {
@@ -61,8 +61,9 @@ int UserData::IsDirty() {
     return DWC_CheckDirtyFlag(&mUserData);
 }
 
-inline unsigned int UserData::CalcCheckSum() const {
-    return CalcCrc32Data((const char*)this, (const char*)&mCheckSum - (const char*)this);
+// It is that of the file, see tns/save_format.hpp.
+unsigned int UserData::CalcCheckSum() const {
+    return tns::save::calcUserDataCheckSum(*this);
 }
 
 int UserData::UpdateCheckSum() {
@@ -84,11 +85,16 @@ int UserData::CreateFriendKey() {
 }
 
 void UserData::Save() {
-    if (DWC_CheckDirtyFlag(&mUserData)) {
+    const bool isDirty = DWC_CheckDirtyFlag(&mUserData);
+    if (isDirty) {
         DWC_ClearDirtyFlag(&mUserData);
-        atn::NandManager::WriteFile("online/playerinfo7", 0, (const char*)&mUserData, sizeof(mUserData));
     }
-    atn::NandManager::WriteFile("online/playerinfo7", sizeof(mUserData), (const char*)mFriends, 0x9B0);
+    char file[SAVE_SIZE];
+    tns::save::encodeUserData(*this, file);
+    if (isDirty) {
+        atn::NandManager::WriteFile("online/playerinfo7", 0, file, sizeof(mUserData));
+    }
+    atn::NandManager::WriteFile("online/playerinfo7", sizeof(mUserData), file + sizeof(mUserData), 0x9B0);
 }
 
 inline int UserData::HasFriend(const DWCAccount* account) const {

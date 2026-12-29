@@ -30,6 +30,7 @@
 #include "atn/ShaderManager.h"
 #include "atn/SimpleVector.h"
 #include "atn/TextureMatrix.h"
+#include "tns/endian.hpp"
 
 #include <algorithm>
 #include <revolution/GX.h>
@@ -92,7 +93,10 @@ void RenderManager::CreateDepthRamp(GXTexObj* texture, int bias) {
         // The high byte is the column and the low byte the row, in blocks of 4 x 4 pixels.
         int x = (depth & 0xFF00) >> 8;
         int y = depth & 0xFF;
-        buffer[((y & 3) << 2) + ((y >> 2) << 10) + (((x >> 2) << 4) + (x & 3))] = i;
+        // Alpha is the high byte and comes first in the texture on every machine.
+        tns::BE<u16> texel;
+        texel = static_cast<u16>(i);
+        memcpy(&buffer[((y & 3) << 2) + ((y >> 2) << 10) + (((x >> 2) << 4) + (x & 3))], &texel, sizeof(texel));
     }
     GXInitTexObj(texture, buffer, 256, 256, GX_TF_IA8, GX_CLAMP, GX_REPEAT, GX_FALSE);
     GXInitTexObjLOD(texture, GX_NEAR, GX_NEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);

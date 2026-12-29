@@ -7,6 +7,8 @@
 #include <revolution/AI.h>
 #include <revolution/DSP.h>
 
+#include "ax_internal.hpp"
+
 #include "../os/os_internal.hpp"
 
 #include <atomic>
@@ -19,8 +21,16 @@ std::atomic<bool> sAiReady{false};
 std::atomic<u32> sDspSampleRate{AI_DSP_32KHZ};
 std::atomic<u32> sDmaLength{0};
 std::atomic<bool> sDspReady{false};
+const s16* sDmaBuffer; // protected by the interrupt lock
 
 } // namespace
+
+const s16* tns::audio::takeDmaBuffer(u32* length) {
+    const s16* buffer = sDmaBuffer;
+    *length = sDmaLength;
+    sDmaBuffer = nullptr;
+    return buffer;
+}
 
 extern "C" {
 
@@ -31,14 +41,18 @@ extern "C" {
 void AIInit(void*) { sAiReady = true; }
 BOOL AICheckInit(void) { return sAiReady; }
 
-void AIInitDMA(void*, u32 length) { sDmaLength = length; }
+void AIInitDMA(void* buffer, u32 length) {
+    InterruptLock lock;
+    sDmaBuffer = static_cast<const s16*>(buffer);
+    sDmaLength = length;
+}
 void AIStartDMA(void) {}
 void AIStopDMA(void) {}
 u32 AIGetDMABytesLeft(void) { return 0; }
 u32 AIGetDMALength(void) { return sDmaLength; }
 
-// There is no buffer: the mix goes straight to the device. THPSimple then mixes
-// nothing into its own.
+// There is no buffer: the mix of AX goes straight to the device. THPSimple then has
+// nothing but the sound of the movie in its own, which ax_driver.cpp adds to the mix.
 u32 AIGetDMAStartAddr(void) { return 0; }
 
 void AISetDSPSampleRate(u32 rate) { sDspSampleRate = rate; }

@@ -8,6 +8,7 @@
 #include "atn/File.h"
 #include "atn/Pad.h"
 #include "std/ios_base/Init.h"
+#include "tns/save_format.hpp"
 
 #include <stdio.h>
 #include <string.h>
@@ -91,7 +92,8 @@ void GameLoadTask::Execute() {
                         int offset;
                         char* buffer = ReadFile(filename);
                         GetSaveFilename(filename, offset, mCursor);
-                        memcpy(saveData_, buffer + offset + sizeof(GameSaveDataHeader), sizeof(GameSaveData));
+                        tns::save::decodeData(*saveData_, buffer + offset + tns::save::HEADER_SIZE,
+                                              mTestHeaders[mCursor].mVersion);
                         atn::FileFreeBuffer(buffer, false);
                         saveData_->Swap();
                         mState = STATE_CLOSE;
@@ -124,9 +126,9 @@ void GameLoadTask::Execute() {
                 saveDataIndex_ = mCursor;
                 saveDataVersion_ = mHeaders[mCursor].mVersion;
                 if (saveDataVersion_ < 4) {
-                    memcpy(saveData_, &mBuffer[0x38], sizeof(GameSaveData));
+                    tns::save::decodeData(*saveData_, &mBuffer[0x38], saveDataVersion_);
                 } else {
-                    memcpy(saveData_, &mBuffer[sizeof(GameSaveDataHeader)], sizeof(GameSaveData));
+                    tns::save::decodeData(*saveData_, &mBuffer[tns::save::HEADER_SIZE], saveDataVersion_);
                 }
                 saveData_->Swap();
             }
@@ -150,9 +152,9 @@ void GameLoadTask::MakeSaveData(int slot) {
     saveDataIndex_ = slot;
     saveDataVersion_ = mHeaders[slot].mVersion;
     if (saveDataVersion_ < 4) {
-        memcpy(saveData_, &mBuffer[0x38], sizeof(GameSaveData));
+        tns::save::decodeData(*saveData_, &mBuffer[0x38], saveDataVersion_);
     } else {
-        memcpy(saveData_, &mBuffer[sizeof(GameSaveDataHeader)], sizeof(GameSaveData));
+        tns::save::decodeData(*saveData_, &mBuffer[tns::save::HEADER_SIZE], saveDataVersion_);
     }
     saveData_->Swap();
 }

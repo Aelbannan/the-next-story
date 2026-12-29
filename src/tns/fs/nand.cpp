@@ -790,7 +790,7 @@ BOOL NANDSetAutoErrorMessaging(BOOL enabled) {
     return previous;
 }
 
-// In the byte order of the host, because GameSaveBanner goes on with the members. Only the menu of a console reads the file, which would need it in its own form.
+// In the byte order of the host, because GameSaveBanner goes on with the members. It swaps them at the end.
 void NANDInitBanner(NANDBanner* banner, u32 flags, const wchar_t* title,
                     const wchar_t* subtitle) {
     memset(banner, 0, sizeof(NANDBanner));

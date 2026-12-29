@@ -9,8 +9,8 @@
 // TNS_AUDIO_LOG=1 prints once a second how many voices play and how loud the
 // mix is, to check the sound of an unattended run.
 //
-// The movies' DMA buffers (AIInitDMA, used by THPSimple) are not played: the
-// decoder in sys/thp.cpp has no sound yet.
+// THPSimple hooks the DMA callback and gives the audio interface buffers of its
+// own (AIInitDMA), with the sound of the movie. They are added to the mix.
 
 #include "ax_internal.hpp"
 
@@ -94,6 +94,26 @@ private:
     int mMaxVoices = 0;
 };
 
+s16 addClamped(int a, int b) {
+    return static_cast<s16>(std::clamp(a + b, -32768, 32767));
+}
+
+// Adds the buffer that the DMA callback has set, if any. The audio interface
+// plays the right channel first.
+void mixDmaBuffer(s16* samples) {
+    u32 length;
+    const s16* dma = tns::audio::takeDmaBuffer(&length);
+    if (dma == nullptr) {
+        return;
+    }
+    const u32 frames =
+        std::min<u32>(length / (2 * sizeof(s16)), AX_SAMPLES_PER_FRAME);
+    for (u32 i = 0; i < frames; i++) {
+        samples[i * 2] = addClamped(samples[i * 2], dma[i * 2 + 1]);
+        samples[i * 2 + 1] = addClamped(samples[i * 2 + 1], dma[i * 2]);
+    }
+}
+
 // False if the thread has to end.
 bool renderNext(u32 generation, s16* samples, int* runningVoices) {
     InterruptLock lock;
@@ -103,6 +123,7 @@ bool renderNext(u32 generation, s16* samples, int* runningVoices) {
     *runningVoices = tns::audio::renderFrame(samples);
     if (sDmaCallback != nullptr) {
         sDmaCallback();
+        mixDmaBuffer(samples);
     }
     return true;
 }

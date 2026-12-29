@@ -1,9 +1,9 @@
 #include "GameSaveLoadBackgroundCommon.h"
 
 #include "GameSaveLoadCommon.h"
-#include "GameTask.h"
 #include "MemoryTag.h"
 #include "atn/NandManager.h"
+#include "tns/save_format.hpp"
 
 #include <string.h>
 
@@ -25,7 +25,7 @@ void GameSaveLoadBackgroundCommon::ClearSlot(int slot) {
     if (atn::NandManager::instance_ != 0) {
         int error;
         StartTransfer(1);
-        atn::NandManager::instance_->SaveRequest(name, mWriteBuffer, sizeof(GameSaveWriteBuffer), offset, error);
+        atn::NandManager::instance_->SaveRequest(name, mWriteBuffer, tns::save::SLOT_SIZE, offset, error);
     }
 }
 
@@ -33,8 +33,10 @@ void GameSaveLoadBackgroundCommon::StartTransfer(int allocate) {
     mIsRunning = true;
 
     if (allocate) {
-        mWriteBuffer = new (MEMORY_TAG_1, "", "", 0) char[sizeof(GameSaveWriteBuffer)];
-        memset(mWriteBuffer, 0, sizeof(GameSaveWriteBuffer));
+        if (mWriteBuffer == 0) {
+            mWriteBuffer = new (MEMORY_TAG_1, "", "", 0) char[tns::save::SLOT_SIZE];
+        }
+        memset(mWriteBuffer, 0, tns::save::SLOT_SIZE);
     }
 }
 

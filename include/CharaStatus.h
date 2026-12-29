@@ -249,8 +249,9 @@ public:
     CharaStatusBase();
     virtual ~CharaStatusBase();
 
-    // Weak function in the game, name descriptive: copies the whole object with memcpy.
-    void Copy(const CharaStatusBase& other) { memcpy(this, &other, sizeof(CharaStatusBase)); }  // 0x8052C668
+    // Weak function in the game, name descriptive: copies the whole object, there with memcpy. That would also replace
+    // the pointer to the vtable.
+    void Copy(const CharaStatusBase& other) { *this = other; }  // 0x8052C668
 
     // Inlined in Em208Queen::UpdateBite: the stack slots of the conversions show a function around the value there. The
     // name is descriptive.

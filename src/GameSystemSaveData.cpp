@@ -2,6 +2,7 @@
 
 #include "Config.h"
 #include "GameTask.h"
+#include "tns/save_format.hpp"
 
 #include <string.h>
 
@@ -19,7 +20,7 @@ void GameSystemSaveData::Save() {
     }
 }
 
-void GameSystemSaveData::Swap() {}
+void GameSystemSaveData::Swap() { tns::save::swapSystemData(*this); }
 
 int GameSystemSaveData::IsBroken() {
     if (0 > mChapterNo || 999999 < mChapterNo) {

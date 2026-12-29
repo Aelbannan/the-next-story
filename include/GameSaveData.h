@@ -292,15 +292,17 @@ struct GameSaveData {
     GameSaveData();  // 0x803BDB60
 
     void Save();               // 0x803BDEE4, name descriptive: saves the game
-    void SetCrc();             // 0x803BE550, name descriptive: sets the checksum
+    // 0x803BE550, name descriptive: sets the checksum. The game takes the version of the save data that is loaded; it
+    // must be that of the header that goes with this.
+    void SetCrc(int version);
     void LoadCommon();         // 0x803BE590, name descriptive: loads what does not depend on the scene
     void LoadMap();      // 0x803BE670, name descriptive: loads the state of the map
     void LoadCharas();   // 0x803BE6B8, name descriptive: loads the characters and the gimmicks
     void Swap();               // 0x803BE850, name in LastWorld_tools.rso, likely this one: empty
     int IsBroken() const;      // 0x803BE854, name descriptive: is the checksum wrong; 0 before version 12
 
-    // Checksum of everything before mCrc.
-    unsigned int CalcCrc() const;
+    // Checksum of everything before mCrc, in the file. The version is that of the header.
+    unsigned int CalcCrc(int version) const;
 
     PlayerStatusSaveData* GetStatusInfo() { return &mStatusInfo; }        // 0x804D6140, weak, the name is descriptive
     InventorySaveData* GetInventoryInfo() { return &mInventoryInfo; }  // inlined in 0x804E46E4
