@@ -47,6 +47,8 @@ static void* gsiResolveHostnameThread(void* arg) {
   handle->finishedResolving = 1;
 
   gsiLeaveCriticalSection(&aHostnameCrit);
+
+  return NULL;
 }
 
 int gsiStartResolvingHostname(const char* hostname,

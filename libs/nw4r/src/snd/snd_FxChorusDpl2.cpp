@@ -129,22 +129,7 @@ bool FxChorusDpl2::SetParam(const detail::FxChorusParam& rParam) {
         return true;
     }
 
-    u32 memSize = (AXFXChorusExpGetMemSize(&mMono) + 135) & ~31U;
-    u32 required = (AXFXChorusExpGetMemSizeDpl2(&mDpl2) + 135) & ~31U;
-    if (required < memSize) {
-        required = memSize;
-    }
-
-    // Available work-buffer space = end offset of the heap (MEMGetHeapTotalSize).
-    // Written inline to match retail's register allocation byte-for-byte.
-    MEMiHeapHead* heap = mImpl.mHeap;
-    u32 total;
-    if (heap == NULL) {
-        total = 0;
-    } else {
-        total = (u32)heap->heapEnd - (u32)heap;
-    }
-    if (required > total) {
+    if (GetRequiredMemSize() > mImpl.GetHeapTotalSize()) {
         return false;
     }
 

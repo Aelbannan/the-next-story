@@ -125,7 +125,7 @@ f32 TextWriterBase<T>::CalcFormatStringWidth(const T* pStr, ...) const {
     if (mFormatBuffer != NULL) {
         pBuffer = mFormatBuffer;
     } else {
-        pBuffer = static_cast<T*>(__alloca(mFormatBufferSize));
+        pBuffer = static_cast<T*>(__alloca(mFormatBufferSize * sizeof(T)));
     }
 
     int len = VSNPrintf(pBuffer, mFormatBufferSize, pStr, args);
@@ -148,7 +148,7 @@ f32 TextWriterBase<T>::CalcFormatStringHeight(const T* pStr, ...) const {
     if (mFormatBuffer != NULL) {
         pBuffer = mFormatBuffer;
     } else {
-        pBuffer = static_cast<T*>(__alloca(mFormatBufferSize));
+        pBuffer = static_cast<T*>(__alloca(mFormatBufferSize * sizeof(T)));
     }
 
     int len = VSNPrintf(pBuffer, mFormatBufferSize, pStr, args);
@@ -171,7 +171,7 @@ void TextWriterBase<T>::CalcFormatStringRect(Rect* pRect, const T* pStr,
     if (mFormatBuffer != NULL) {
         pBuffer = mFormatBuffer;
     } else {
-        pBuffer = static_cast<T*>(__alloca(mFormatBufferSize));
+        pBuffer = static_cast<T*>(__alloca(mFormatBufferSize * sizeof(T)));
     }
 
     int len = VSNPrintf(pBuffer, mFormatBufferSize, pStr, args);
@@ -188,7 +188,7 @@ void TextWriterBase<T>::CalcVStringRect(Rect* pRect, const T* pStr,
     if (mFormatBuffer != NULL) {
         pBuffer = mFormatBuffer;
     } else {
-        pBuffer = static_cast<T*>(__alloca(mFormatBufferSize));
+        pBuffer = static_cast<T*>(__alloca(mFormatBufferSize * sizeof(T)));
     }
 
     int len = VSNPrintf(pBuffer, mFormatBufferSize, pStr, args);
@@ -268,7 +268,7 @@ f32 TextWriterBase<T>::VPrintf(const T* pStr, std::va_list args) {
     if (mFormatBuffer != NULL) {
         pBuffer = mFormatBuffer;
     } else {
-        pBuffer = static_cast<T*>(__alloca(mFormatBufferSize));
+        pBuffer = static_cast<T*>(__alloca(mFormatBufferSize * sizeof(T)));
     }
 
     int len = VSNPrintf(pBuffer, mFormatBufferSize, pStr, args);

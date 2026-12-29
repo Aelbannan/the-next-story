@@ -147,85 +147,40 @@ void LayerOcclusionCPU::End() {
     }
 }
 
-// Zero to compare with and one, a pair for psq_l (0x807790A8). The name is descriptive.
-static float sZeroOne[2] = {0.0f, 1.0f};
+// How far a point is on the inner side of the plane. The original adds the products in this order.
+static inline float GetInnerDistance(const Plane2& plane, const Vector3& point) {
+    float xz = point.z * -plane.mNormal.z + point.x * -plane.mNormal.x;
+    float yw = -plane.mDistance + point.y * -plane.mNormal.y;
+    return xz + yw;
+}
 
 // Cuts off the part of a convex polygon that is on the outer side of the plane; numOut gets the number of the points
-// that are left. The name is descriptive. An asm function: it calculates with paired singles, keeps the results of two
-// compares in cr0 and cr1 and moves one to the other (mcrf), which no C++ makes.
-asm static void ClipPolygon(register const Plane2& plane, register const Vector3* points, register int count,
-                            register Vector3* out, register int* numOut) {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mfcr r0
-    lis r8, sZeroOne@ha
-    stw r0, 0xC(r1)
-    addi r8, r8, sZeroOne@l
-    li r9, 0
-    mtctr count
-    subi count, count, 1
-    psq_l f8, 0(r8), 0, 0
-    psq_l f0, 0(plane), 0, 0
-    psq_l f1, 8(plane), 0, 0
-    ps_neg f0, f0
-    ps_neg f1, f1
-    psq_l f2, 0(points), 0, 0
-    psq_l f3, 8(points), 1, 0
-    addi r3, points, 12
-    ps_mul f9, f2, f0
-    ps_madd f10, f3, f1, f9
-    ps_sum0 f6, f10, f10, f10
-    ps_cmpo0 cr0, f8, f6
-next:
-    psq_l f4, 0(r3), 0, 0
-    psq_l f5, 8(r3), 1, 0
-    ps_mul f9, f4, f0
-    ps_madd f10, f5, f1, f9
-    ps_sum0 f7, f10, f10, f10
-    ps_cmpo0 cr1, f8, f7
-    addi r3, r3, 12
-    blt lastInside
-    blt cr1, cross
-advance:
-    ps_mr f2, f4
-    ps_mr f3, f5
-    ps_mr f6, f7
-    mcrf cr0, cr1
-    subi count, count, 1
-    cmpwi cr2, count, 0
-    bne cr2, test
-    mr r3, points
-test:
-    bdnz next
-    b done
-lastInside:
-    blt cr1, add
-cross:
-    fsub f10, f6, f7
-    fres f9, f10
-    fmul f6, f9, f6
-    ps_sub f9, f4, f2
-    ps_sub f10, f5, f3
-    ps_madds0 f9, f9, f6, f2
-    ps_madds0 f10, f10, f6, f3
-    psq_st f9, 0(out), 0, 0
-    stfs f10, 8(out)
-    addi out, out, 12
-    addi r9, r9, 1
-    blt cr1, add
-    b advance
-add:
-    addi r9, r9, 1
-    psq_st f4, 0(out), 0, 0
-    stfs f5, 8(out)
-    addi out, out, 12
-    b advance
-done:
-    stw r9, 0(numOut)
-    lwz r12, 0xC(r1)
-    mtcrf 0xFF, r12
-    addi r1, r1, 0x10
-    blr
+// that are left. The name is descriptive.
+static void ClipPolygon(const Plane2& plane, const Vector3* points, int count, Vector3* out, int* numOut) {
+    int num = 0;
+    Vector3 last = points[0];
+    float lastDistance = GetInnerDistance(plane, last);
+    for (int i = 1; i <= count; i++) {
+        Vector3 point = points[i == count ? 0 : i];
+        float distance = GetInnerDistance(plane, point);
+        bool isLastInside = lastDistance > 0.0f;
+        bool isInside = distance > 0.0f;
+        if (isLastInside != isInside) {
+            // Where the edge crosses the plane.
+            float rate = __fres(lastDistance - distance) * lastDistance;
+            out[num].x = (point.x - last.x) * rate + last.x;
+            out[num].y = (point.y - last.y) * rate + last.y;
+            out[num].z = (point.z - last.z) * rate + last.z;
+            num++;
+        }
+        if (isInside) {
+            out[num] = point;
+            num++;
+        }
+        last = point;
+        lastDistance = distance;
+    }
+    *numOut = num;
 }
 
 void LayerOcclusionCPU::DrawTree(const OccluderTree* tree, const Frustum* frustum, int nodeNo) {
@@ -283,6 +238,7 @@ static inline float GetFacing(const Vector3& point0, const Vector3& point1, cons
 void LayerOcclusionCPU::DrawTriangles(const unsigned short* indices, int count, int type, int fraction,
                                       const unsigned char* vertices, int isClipped, const Matrix3x4* matrix) {
     // Both polygons and the spans are in the locked cache.
+    // TODO(M1): hosts have no memory at these addresses, nor at the OS_CACHE_BASE of Model.cpp and ModelCalcMatrix.cpp.
     Vector3* points[2];
     points[0] = (Vector3*)0xE0000000;
     points[1] = (Vector3*)0xE00000C0;
@@ -399,15 +355,9 @@ void LayerOcclusionCPU::AddEdge(int x0, int y0, int x1, int y1, int isStart, int
     }
 }
 
-// The larger one of two numbers. fsel is not made from C++; the difference and the result are in one register
-// (0x800B55C4, 0x800B55CC) and the result is copied to its variable (0x800B55E0). The name is descriptive.
-static inline float FastMax(register float a, register float b) {
-    register float result;
-    asm {
-        fsubs result, a, b
-        fsel result, result, a, b
-    }
-    return result;
+// The larger one of two numbers, the second one if they cannot be compared. The name is descriptive.
+static inline float FastMax(float a, float b) {
+    return a - b >= 0.0f ? a : b;
 }
 
 // The steps are those of the well-known FillConvexPolygon in Michael Abrash's Graphics Programming Black Book, and

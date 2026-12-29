@@ -15,6 +15,7 @@ double atof(const char* str);
 #include <wchar.h>
 
 #include <limits.h>
+#include <stdint.h>
 
 // Raw sockets are undefined on Revolution
 #define SB_NO_ICMP_SUPPORT
@@ -23,7 +24,10 @@ double atof(const char* str);
 #define GS_STATIC_CALLBACK
 
 //---------- Handle Endianess ----------------------
+// The Wii is big-endian, the hosts of the port are little-endian
+#ifndef TARGET_PC
 #define GSI_BIG_ENDIAN
+#endif
 
 #include <ctype.h>
 

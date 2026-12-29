@@ -82,22 +82,22 @@ int Battle::ApplySkillChara(ApplyResult* result, const db::Skill* skill, CharaTa
             CharaStatus* targetStatus = target->GetStatus();
             if (status->FindWeaponSP(db::wp::SP_TYPE_MORALE_DOWN) != 0) {
                 const db::wp::SP* sp = status->FindWeaponSP(db::wp::SP_TYPE_MORALE_DOWN);
-                db::wp::BuffSP buff(sp, (unsigned int)attacker->GetMainArms(), attacker, 900, 0);
+                db::wp::BuffSP buff(sp, (uintptr_t)attacker->GetMainArms(), attacker, 900, 0);
                 targetStatus->AddBuffSP(buff, 1);
             }
             if (status->FindWeaponSP(db::wp::SP_TYPE_ENEMY_DEF) != 0) {
                 const db::wp::SP* sp = status->FindWeaponSP(db::wp::SP_TYPE_ENEMY_DEF);
-                db::wp::BuffSP buff(sp, (unsigned int)attacker->GetMainArms(), attacker, 900, 0);
+                db::wp::BuffSP buff(sp, (uintptr_t)attacker->GetMainArms(), attacker, 900, 0);
                 targetStatus->AddBuffSP(buff, 1);
             }
             if (status->FindWeaponSP(db::wp::SP_TYPE_ENEMY_MDEF) != 0) {
                 const db::wp::SP* sp = status->FindWeaponSP(db::wp::SP_TYPE_ENEMY_MDEF);
-                db::wp::BuffSP buff(sp, (unsigned int)attacker->GetMainArms(), attacker, 900, 0);
+                db::wp::BuffSP buff(sp, (uintptr_t)attacker->GetMainArms(), attacker, 900, 0);
                 targetStatus->AddBuffSP(buff, 1);
             }
             if (status->FindWeaponSP(db::wp::SP_TYPE_POWUP) != 0) {
                 const db::wp::SP* sp = status->FindWeaponSP(db::wp::SP_TYPE_POWUP);
-                db::wp::BuffSP buff(sp, (unsigned int)attacker->GetMainArms(), attacker, 300, 0);
+                db::wp::BuffSP buff(sp, (uintptr_t)attacker->GetMainArms(), attacker, 300, 0);
                 targetStatus->AddBuffSP(buff, 0);
             }
             if (status->FindWeaponSP(db::wp::SP_TYPE_GOLD) != 0) {

@@ -597,7 +597,7 @@ void GraphicsDevice::OnBreakPoint() {
     }
 }
 
-void GraphicsDevice::OnPreRetrace(unsigned long count) {
+void GraphicsDevice::OnPreRetrace(u32 count) {
     GraphicsDevice* device = instance_;
     if (device->mSkipOddRetrace != 0 && (count & 1)) {
         VIFlush();
@@ -614,7 +614,7 @@ void GraphicsDevice::OnPreRetrace(unsigned long count) {
     }
 }
 
-void GraphicsDevice::OnPostRetrace(unsigned long count) {
+void GraphicsDevice::OnPostRetrace(u32 count) {
     if (instance_->mSkipOddRetrace != 0 && (count & 1)) {
         return;
     }

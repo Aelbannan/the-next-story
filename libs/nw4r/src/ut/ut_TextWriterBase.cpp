@@ -41,10 +41,10 @@ f32 TextWriterBase<T>::GetLineHeight() const {
 template <typename T>
 f32 TextWriterBase<T>::CalcFormatStringWidth(const T *format, ...) const {
     Rect rect;
-    _va_list_struct args;
+    va_list args;
 
     va_start(args, format);
-    CalcVStringRect(&rect, format, &args);
+    CalcVStringRect(&rect, format, args);
     va_end(args);
 
     return rect.GetWidth();
@@ -53,10 +53,10 @@ f32 TextWriterBase<T>::CalcFormatStringWidth(const T *format, ...) const {
 template <typename T>
 f32 TextWriterBase<T>::CalcFormatStringHeight(const T *format, ...) const {
     Rect rect;
-    _va_list_struct args;
+    va_list args;
 
     va_start(args, format);
-    CalcVStringRect(&rect, format, &args);
+    CalcVStringRect(&rect, format, args);
     va_end(args);
 
     return rect.GetHeight();
@@ -64,10 +64,10 @@ f32 TextWriterBase<T>::CalcFormatStringHeight(const T *format, ...) const {
 
 template <typename T>
 void TextWriterBase<T>::CalcFormatStringRect(Rect *rect, const T *format, ...) const {
-    _va_list_struct args;
+    va_list args;
 
     va_start(args, format);
-    CalcVStringRect(rect, format, &args);
+    CalcVStringRect(rect, format, args);
     va_end(args);
 }
 
@@ -78,7 +78,7 @@ void TextWriterBase<T>::CalcVStringRect(Rect *rect, const T *format, va_list arg
     if (mFormatBuffer != NULL) {
         pBuffer = mFormatBuffer;
     } else {
-        pBuffer = static_cast<T *>(__alloca(mFormatBufferSize));
+        pBuffer = static_cast<T *>(__alloca(mFormatBufferSize * sizeof(T)));
     }
 
     int len = VSNPrintf(pBuffer, mFormatBufferSize, format, args);
@@ -110,9 +110,9 @@ void TextWriterBase<T>::CalcStringRect(Rect *rect, const T *str, int len) const 
 template <typename T>
 f32 TextWriterBase<T>::Printf(const T *format, ...) {
     va_list args;
-    va_start(args[0], format);
+    va_start(args, format);
     f32 width = VPrintf(format, args);
-    va_end(args[0]);
+    va_end(args);
     return width;
 }
 
@@ -123,7 +123,7 @@ f32 TextWriterBase<T>::VPrintf(const T *str, va_list args) {
     if (mFormatBuffer != NULL) {
         pBuffer = mFormatBuffer;
     } else {
-        pBuffer = static_cast<T *>(__alloca(mFormatBufferSize));
+        pBuffer = static_cast<T *>(__alloca(mFormatBufferSize * sizeof(T)));
     }
 
     int len = VSNPrintf(pBuffer, mFormatBufferSize, str, args);
@@ -144,9 +144,9 @@ f32 TextWriterBase<T>::Print(const T *str, int len) {
 template <typename T>
 f32 TextWriterBase<T>::PrintfMutable(const T *format, ...) {
     va_list args;
-    va_start(args[0], format);
+    va_start(args, format);
     f32 width = VPrintfMutable(format, args);
-    va_end(args[0]);
+    va_end(args);
     return width;
 }
 
@@ -157,7 +157,7 @@ f32 TextWriterBase<T>::VPrintfMutable(const T *format, va_list args) {
     if (mFormatBuffer != NULL) {
         pBuffer = mFormatBuffer;
     } else {
-        pBuffer = static_cast<T *>(__alloca(mFormatBufferSize));
+        pBuffer = static_cast<T *>(__alloca(mFormatBufferSize * sizeof(T)));
     }
 
     int len = VSNPrintf(pBuffer, mFormatBufferSize, format, args);

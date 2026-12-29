@@ -30,9 +30,9 @@ void BlurTextureRotate(const GXTexObj* source, unsigned char* destination, int w
         sum += kernel[i];
     }
     float scale = 1.0f / sum;
-    GXColor color0 = (GXColor){(u8)(255.0f * kernel[0] * scale), (u8)(255.0f * kernel[1] * scale),
+    GXColor color0 = GXColor{(u8)(255.0f * kernel[0] * scale), (u8)(255.0f * kernel[1] * scale),
                       (u8)(255.0f * kernel[2] * scale), (u8)(255.0f * kernel[3] * scale)};
-    GXColor color1 = (GXColor){(u8)(255.0f * kernel[4] * scale), 0, 0, 0};
+    GXColor color1 = GXColor{(u8)(255.0f * kernel[4] * scale), 0, 0, 0};
     // What the rounding leaves goes to the first weight.
     int rest = 255;
     for (int i = 0; i < 5; i++) {

@@ -303,7 +303,7 @@ static void LockRight(void) {
 
         OSRegisterVersion(s_ncdVersion);
         OSInitMutex(&ncdMutex);
-        lo = (u8*)ROUND_UP((u32)IPCGetBufferLo(), 32);
+        lo = ROUND_UP_PTR(IPCGetBufferLo(), 32);
         hi = (u8*)IPCGetBufferHi();
         if ((u32)(hi - lo) < NCD_IPC_HEAP_SIZE) {
             OSPanic("ncdsystem.c", 1500, "Could not reserve heap for NCD library from IPC arena");

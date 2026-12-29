@@ -6,7 +6,12 @@ namespace {
 
 template <typename T> inline void ResolveOffset(T*& rpPtr, BinaryFileHeader* pBase) {
     char* base = reinterpret_cast<char*>(pBase);
-    s32 offset = reinterpret_cast<s32>(rpPtr);
+    // TODO(M1): the file has big-endian 32-bit offsets where these structures
+    // have pointers. With 64-bit pointers the fields behind them are misplaced,
+    // and storing a pointer here overwrites the next field. The font needs
+    // structures of its own, separate from the file data. Until then, at least
+    // do not take the next field for the upper half of the offset.
+    u32 offset = static_cast<u32>(reinterpret_cast<uintptr_t>(rpPtr));
     rpPtr = reinterpret_cast<T*>(base + offset);
 }
 

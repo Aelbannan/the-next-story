@@ -85,6 +85,8 @@ public:
             memcpy(info->mField54, *cursor, sizeof(info->mField54));
             *cursor += sizeof(info->mField54);
             memset(info->mField5C, 0, sizeof(info->mField5C));
+            // The original has no return here. The only caller, PacketPack, ignores the size.
+            return GetPayloadSize();
         } else {
             int payloadSize = GetPayloadSize();
             *cursor += payloadSize;

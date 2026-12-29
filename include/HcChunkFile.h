@@ -24,8 +24,10 @@ inline unsigned int ReverseBytes(unsigned int value) {
 struct ChunkEntry {
     int mId;             // +0x00
     int mUnk04;          // +0x04
-    char* mData;         // +0x08, in the file an offset (HcChunkFile::HcChunkFile)
+    int mData;           // +0x08, offset of the data from this word, 0: none. The Wii put an address in its place.
     unsigned int mSize;  // +0x0C
+
+    char* GetData() const { return mData != 0 ? (char*)&mData + mData : 0; }
 };
 
 // The directory of a chunk file. The names are descriptive.
@@ -35,7 +37,9 @@ struct ChunkDirectory {
     ChunkEntry mEntries[1];  // +0x08, mNum entries
 };
 
-// List of the pointers in a chunk file. The names are descriptive.
+// List of the pointers in a chunk file. The Wii replaced the offsets in these words with addresses. The words have
+// 32 bits, so here they stay offsets from their own place in the byte order of the processor.
+// The names are descriptive.
 struct ChunkRelocation {
     unsigned int mNum;         // +0x00
     unsigned int mDataOffset;  // +0x04, offset of the word that HcChunkFile::mDataOffset points to

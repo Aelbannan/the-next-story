@@ -66,7 +66,7 @@ int CalcLineRectImpl(ut::Rect* pRect, ut::TextWriterBase<T>* pWriter,
 
             pWriter->SetCursorX(lineWidth);
 
-            ut::TagProcessorBase<T>::Operation oper =
+            typename ut::TagProcessorBase<T>::Operation oper =
                 pWriter->GetTagProcessor()->CalcRect(&r, ch, &context);
 
             reader.Set(context.str);

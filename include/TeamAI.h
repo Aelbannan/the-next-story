@@ -2,6 +2,8 @@
 #ifndef TEAMAI_H
 #define TEAMAI_H
 
+#include <stdint.h>
+
 #include "gs/ScenePoint.h"
 
 class BattleCharaTask;
@@ -110,9 +112,10 @@ public:
             return index;
         }
         int GetIndex(const T* element) const {
-            int index = ((unsigned int)element - (unsigned int)mData) / sizeof(T);
-            if (index >= 0 && index < SIZE) {
-                return index;
+            // An element in front of the array wraps to a huge number: compare before it becomes an int.
+            uintptr_t index = ((uintptr_t)element - (uintptr_t)mData) / sizeof(T);
+            if (index < (uintptr_t)SIZE) {
+                return (int)index;
             }
             return -1;
         }

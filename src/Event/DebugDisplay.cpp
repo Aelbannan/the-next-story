@@ -84,7 +84,7 @@ void Table::Draw(int row, float x, float y, float size) const {
     }
 }
 
-bool Table::Contains(unsigned int id) const {
+bool Table::Contains(uintptr_t id) const {
     for (int i = 0; i < (int)mLines.size(); i++) {
         if (id == mLines[i].mId) {
             return true;
@@ -272,7 +272,7 @@ void DebugDisplay::DrawSequence(DebugDisplay* info) {
             Manager::s_Instance->GetPreCamIndex());
     atn::DrawHelper::GetInstance()->DrawFont(info->mX, info->mY + info->mSize * row++, -1000000.0f, info->mSize,
                                              info->mSize, text, 0xFFFFFFFF, true);
-    sprintf(text, " charaNum=%d ", Manager::s_Instance->mCharas.size());
+    sprintf(text, " charaNum=%d ", (int)Manager::s_Instance->mCharas.size());
     atn::DrawHelper::GetInstance()->DrawFont(info->mX, info->mY + info->mSize * row++, -1000000.0f, info->mSize,
                                              info->mSize, text, 0xFFFFFFFF, true);
     row++;
@@ -299,7 +299,8 @@ void DebugDisplay::DrawSequence(DebugDisplay* info) {
     sprintf(text, " startCut=%d, emptyHands=%s, customFov=%s, ", sequence->mStartCut, emptyHands, customFov);
     atn::DrawHelper::GetInstance()->DrawFont(info->mX, info->mY + info->mSize * row++, -1000000.0f, info->mSize,
                                              info->mSize, text, 0xFFFFFFFF, true);
-    sprintf(text, " orientation=%f, cutNumber=%d ", atn::RadToDeg(sequence->mOrientation), sequence->mCuts.size());
+    sprintf(text, " orientation=%f, cutNumber=%d ", atn::RadToDeg(sequence->mOrientation),
+            (int)sequence->mCuts.size());
     atn::DrawHelper::GetInstance()->DrawFont(info->mX, info->mY + info->mSize * row++, -1000000.0f, info->mSize,
                                              info->mSize, text, 0xFFFFFFFF, true);
     sprintf(text, " Origin: x=%f, y=%f, z=%f ", sequence->GetOrigin().x, sequence->GetOrigin().y,
@@ -333,7 +334,7 @@ void DebugDisplay::DrawCuts(DebugDisplay* info) {
     atn::DrawHelper::GetInstance()->DrawFont(info->mX, info->mY + info->mSize * row++, -1000000.0f, info->mSize,
                                              info->mSize, "Cut List:", 0xFFFFFFFF, true);
     row++;
-    sprintf(text, "Cut: num=%d", sequence->mCuts.size());
+    sprintf(text, "Cut: num=%d", (int)sequence->mCuts.size());
     atn::DrawHelper::GetInstance()->DrawFont(info->mX, info->mY + info->mSize * row++, -1000000.0f, info->mSize,
                                              info->mSize, text, 0xFFFFFFFF, true);
 
@@ -373,7 +374,7 @@ void DebugDisplay::DrawCuts(DebugDisplay* info) {
     }
 }
 
-bool DebugDisplay::IsNewAction(const Action* action, unsigned int id, int list) const {
+bool DebugDisplay::IsNewAction(const Action* action, uintptr_t id, int list) const {
     const Sequence* sequence = Manager::GetInstance()->GetCurrentSequence();
     if (sequence == 0) {
         return false;
@@ -438,7 +439,7 @@ void DebugDisplay::DrawActions(DebugDisplay* info) {
             Channel* channel = section->GetChannel(j);
             for (int k = 0; k < channel->GetActionCount(); k++) {
                 const Action* action = channel->GetAction(k);
-                if (info->IsNewAction(action, (unsigned int)action, 0) &&
+                if (info->IsNewAction(action, (uintptr_t)action, 0) &&
                     sequence->GetState() == Event::Sequence::STATE_PLAYING) {
                     char text[256];
                     line.mCells.clear();
@@ -454,7 +455,7 @@ void DebugDisplay::DrawActions(DebugDisplay* info) {
                     line.mCells.push_back(text);
                     sprintf(text, "%s", action->GetName());
                     line.mCells.push_back(text);
-                    line.mId = (unsigned int)action;
+                    line.mId = (uintptr_t)action;
                     info->mActions.Add(line);
                 }
             }
@@ -464,7 +465,7 @@ void DebugDisplay::DrawActions(DebugDisplay* info) {
 }
 
 void DebugDisplay::AddMotion(const Action* action, int motionNo, float speed, int startFrame, int isLoop, int isUpper) {
-    unsigned int id = (unsigned int)action + isUpper;
+    uintptr_t id = (uintptr_t)action + isUpper;
     unsigned int color = 0xFFFFFFFF;
     if (1.0f != speed) {
         if (speed >= 0.8f && speed <= 1.2f) {

@@ -918,7 +918,7 @@ GPResult gpiAuthBuddyRequest(GPConnection* connection, GPProfile profile) {
 
 GPIBool gpiFixBuddyIndices(GPConnection* connection, GPIProfile* profile,
                            void* data) {
-  int baseIndex = (int)(unsigned long)data;
+  int baseIndex = (int)(uintptr_t)data;
 
   GSI_UNUSED(connection);
 
@@ -977,7 +977,7 @@ GPResult gpiDeleteBuddy(GPConnection* connection, GPProfile profile,
     freeclear(pProfile->buddyStatus);
     iconnection->profileList.numBuddies--;
     assert(iconnection->profileList.numBuddies >= 0);
-    gpiProfileMap(connection, gpiFixBuddyIndices, (void*)(unsigned long)index);
+    gpiProfileMap(connection, gpiFixBuddyIndices, (void*)(uintptr_t)index);
   }
   if (pProfile->buddyStatusInfo) {
     index = pProfile->buddyStatusInfo->buddyIndex;
@@ -986,15 +986,15 @@ GPResult gpiDeleteBuddy(GPConnection* connection, GPProfile profile,
     freeclear(pProfile->buddyStatusInfo->gameType);
     freeclear(pProfile->buddyStatusInfo->gameVariant);
     freeclear(pProfile->buddyStatusInfo->gameMapName);
-    freeclear(pProfile->buddyStatusInfo);
     if (pProfile->buddyStatusInfo->extendedInfoKeys) {
       ArrayFree(pProfile->buddyStatusInfo->extendedInfoKeys);
       pProfile->buddyStatusInfo->extendedInfoKeys = NULL;
     }
+    freeclear(pProfile->buddyStatusInfo);
 
     iconnection->profileList.numBuddies--;
     assert(iconnection->profileList.numBuddies >= 0);
-    gpiProfileMap(connection, gpiFixBuddyIndices, (void*)(unsigned long)index);
+    gpiProfileMap(connection, gpiFixBuddyIndices, (void*)(uintptr_t)index);
   }
   return GP_NO_ERROR;
 }

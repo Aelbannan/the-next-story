@@ -34,8 +34,9 @@ private:
     BaseNode* Build(const char* text, int function);  // 0x800A6198
 
     BaseNode* mRoot;                // +0x04
-    unsigned char* mNodeBuffer;     // +0x08: owned, 0x18 bytes per operator (ParseTree::Parse)
-    unsigned int mValueBuffer[2];   // +0x0C: place of the first number or variable (ParseTree::CreateLeaf)
+    unsigned char* mNodeBuffer;     // +0x08: owned, a leaf and an operator per operator (ParseTree::Parse)
+    // +0x0C: place of the first number or variable (ParseTree::CreateLeaf), a vtable pointer and a member
+    alignas(void*) unsigned char mValueBuffer[2 * sizeof(void*)];
     int mOperatorNum;               // +0x14
 };
 

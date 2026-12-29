@@ -15,5 +15,4 @@
 #ifndef ALIGN_DECL
 #define ALIGN_DECL(ALIGNMENT) ALIGN(ALIGNMENT)
 #endif
-typedef struct __va_list_struct _va_list_struct;
 #endif

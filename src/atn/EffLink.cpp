@@ -6,7 +6,7 @@ using atn::eff::NB_LINK;
 
 // Element of an array whose elements have the given size and begin with a link.
 static inline NB_LINK* GetItem(NB_LINK* items, int size, int index) {
-    return (NB_LINK*)((unsigned int)items + index * size);
+    return (NB_LINK*)((uintptr_t)items + (intptr_t)index * size);
 }
 
 // 0x8023793C

@@ -2,6 +2,8 @@
 #ifndef EVENT_DEBUGDISPLAY_H
 #define EVENT_DEBUGDISPLAY_H
 
+#include <types.h>
+
 #include "std/basic_string.h"
 #include "std/vector.h"
 
@@ -21,7 +23,7 @@ struct Column {
 struct Line {
     Line() : mId(0), mColor(0xFFFFFFFF) {}
 
-    unsigned int mId;                     // +0x00
+    uintptr_t mId;                        // +0x00, address of the action
     std::vector<std::string> mCells;      // +0x04
     unsigned int mColor;                  // +0x10
 };
@@ -34,7 +36,7 @@ struct Table {
     int Add(const Line& line);                                        // 0x8022051C: 0 if the number of cells is wrong
     int Replace(const Line& line);                                    // 0x802214F8: the line with the same id
     void Draw(int row, float x, float y, float size) const;           // 0x802219CC
-    bool Contains(unsigned int id) const;                             // 0x80221CBC
+    bool Contains(uintptr_t id) const;                                // 0x80221CBC
     bool IsFull() const { return (int)mLines.size() >= mMaxLineNum - 1; }  // 0x80220620
     void Clear() { mLines.clear(); }                                       // 0x8022492C
 
@@ -61,7 +63,7 @@ private:
     static void DrawMotions(DebugDisplay* info);    // 0x80224184
     static void DrawCharaMotions(DebugDisplay* info);  // 0x80224638
 
-    bool IsNewAction(const Event::Action* action, unsigned int id, int list) const;  // 0x802238D0
+    bool IsNewAction(const Event::Action* action, uintptr_t id, int list) const;  // 0x802238D0
     // 0x80223F50
     void AddMotion(const Event::Action* action, int motionNo, float speed, int startFrame, int isLoop, int isUpper);
 

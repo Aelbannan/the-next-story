@@ -49,14 +49,17 @@ private:
         }
         return mBuffer + offset;
     }
+    // TODO(M1): both read an offset out of a pointer field and write the pointer back. The field has 32 bits in the
+    // file, so with real files every field that goes through them needs tns::OffsetPtr or a copy of the section in a
+    // type of the host: all of ChunkFile.cpp and ChunkFileRelocate.cpp, also arrays of pointers (ModelChunk::mNodes).
     // For a text and for the elements of a LocatorNode, which are not aligned.
     template <class T>
     T* FixUnaligned(T* pointer) const {
-        return (T*)GetText((int)pointer);
+        return (T*)GetText((int)(intptr_t)pointer);
     }
     template <class T>
     T* FixPointer(T* pointer) const {
-        return (T*)GetData((int)pointer);
+        return (T*)GetData((int)(intptr_t)pointer);
     }
 
     // One for each kind of section that has more than a few pointers.

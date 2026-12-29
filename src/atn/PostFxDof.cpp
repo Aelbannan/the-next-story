@@ -90,7 +90,7 @@ void PostFxDof::Render(RenderManager* render) {
     GXSetTevAlphaIn(GX_TEVSTAGE2, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_RASA);
     GXSetTevAlphaOp(GX_TEVSTAGE2, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
     if (RenderConfig::instance_->mDof.mView) {
-        GXSetTevKColor(GX_KCOLOR1, (GXColor){0, 0, 255, 255});
+        GXSetTevKColor(GX_KCOLOR1, GXColor{0, 0, 255, 255});
         GXSetTevKColorSel(GX_TEVSTAGE2, GX_TEV_KCSEL_K1);
         GXSetTevColorIn(GX_TEVSTAGE2, GX_CC_CPREV, GX_CC_KONST, GX_CC_C0, GX_CC_ZERO);
     }

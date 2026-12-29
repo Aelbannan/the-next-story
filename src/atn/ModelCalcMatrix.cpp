@@ -10,117 +10,23 @@
 
 namespace atn {
 
-// Sums of two or three weighted matrices. Inline asm: the original loads whole matrices as pairs with the update forms
-// and scales them with ps_muls0, which the compiler does not make from C++.
-// 0x80099F74
-asm void BlendMatricesPS(register const MatrixWeightT<2>* blend, register const Matrix3x4* matrices,
-                         register Matrix3x4* out, register int count) {
-    nofralloc
-    mtctr count
-    subi out, out, 8
-loop:
-    lwz r7, 0x4(blend)
-    lwz r8, 0xc(blend)
-    lfs f0, 0x8(blend)
-    lfs f1, 0x10(blend)
-    mulli r7, r7, 0x30
-    mulli r8, r8, 0x30
-    psq_lux f2, r7, matrices, 0, 0
-    psq_lu f3, 8(r7), 0, 0
-    psq_lu f4, 8(r7), 0, 0
-    psq_lu f5, 8(r7), 0, 0
-    psq_lu f6, 8(r7), 0, 0
-    psq_lu f7, 8(r7), 0, 0
-    psq_lux f8, r8, matrices, 0, 0
-    psq_lu f9, 8(r8), 0, 0
-    psq_lu f10, 8(r8), 0, 0
-    psq_lu f11, 8(r8), 0, 0
-    psq_lu f12, 8(r8), 0, 0
-    psq_lu f13, 8(r8), 0, 0
-    ps_muls0 f2, f2, f0
-    ps_muls0 f3, f3, f0
-    ps_muls0 f4, f4, f0
-    ps_muls0 f5, f5, f0
-    ps_muls0 f6, f6, f0
-    ps_muls0 f7, f7, f0
-    ps_madds0 f2, f8, f1, f2
-    ps_madds0 f3, f9, f1, f3
-    ps_madds0 f4, f10, f1, f4
-    ps_madds0 f5, f11, f1, f5
-    ps_madds0 f6, f12, f1, f6
-    ps_madds0 f7, f13, f1, f7
-    psq_stu f2, 8(out), 0, 0
-    psq_stu f3, 8(out), 0, 0
-    psq_stu f4, 8(out), 0, 0
-    psq_stu f5, 8(out), 0, 0
-    psq_stu f6, 8(out), 0, 0
-    psq_stu f7, 8(out), 0, 0
-    addi blend, blend, 0x14
-    bdnz loop
-    blr
-}
-
-// 0x8009A018
-asm void BlendMatricesPS(register const MatrixWeightT<3>* blend, register const Matrix3x4* matrices,
-                         register Matrix3x4* out, register int count) {
-    nofralloc
-    mtctr count
-    subi out, out, 8
-loop:
-    lwz r7, 0x4(blend)
-    lwz r8, 0xc(blend)
-    lfs f0, 0x8(blend)
-    lfs f1, 0x10(blend)
-    mulli r7, r7, 0x30
-    mulli r8, r8, 0x30
-    psq_lux f2, r7, matrices, 0, 0
-    psq_lu f3, 8(r7), 0, 0
-    psq_lu f4, 8(r7), 0, 0
-    psq_lu f5, 8(r7), 0, 0
-    psq_lu f6, 8(r7), 0, 0
-    psq_lu f7, 8(r7), 0, 0
-    psq_lux f8, r8, matrices, 0, 0
-    psq_lu f9, 8(r8), 0, 0
-    psq_lu f10, 8(r8), 0, 0
-    psq_lu f11, 8(r8), 0, 0
-    psq_lu f12, 8(r8), 0, 0
-    psq_lu f13, 8(r8), 0, 0
-    ps_muls0 f2, f2, f0
-    ps_muls0 f3, f3, f0
-    ps_muls0 f4, f4, f0
-    ps_muls0 f5, f5, f0
-    ps_muls0 f6, f6, f0
-    ps_muls0 f7, f7, f0
-    ps_madds0 f2, f8, f1, f2
-    ps_madds0 f3, f9, f1, f3
-    ps_madds0 f4, f10, f1, f4
-    ps_madds0 f5, f11, f1, f5
-    ps_madds0 f6, f12, f1, f6
-    ps_madds0 f7, f13, f1, f7
-    lwz r8, 0x14(blend)
-    lfs f1, 0x18(blend)
-    mulli r8, r8, 0x30
-    psq_lux f8, r8, matrices, 0, 0
-    psq_lu f9, 8(r8), 0, 0
-    psq_lu f10, 8(r8), 0, 0
-    psq_lu f11, 8(r8), 0, 0
-    psq_lu f12, 8(r8), 0, 0
-    psq_lu f13, 8(r8), 0, 0
-    ps_madds0 f2, f8, f1, f2
-    ps_madds0 f3, f9, f1, f3
-    ps_madds0 f4, f10, f1, f4
-    ps_madds0 f5, f11, f1, f5
-    ps_madds0 f6, f12, f1, f6
-    ps_madds0 f7, f13, f1, f7
-    psq_stu f2, 8(out), 0, 0
-    psq_stu f3, 8(out), 0, 0
-    psq_stu f4, 8(out), 0, 0
-    psq_stu f5, 8(out), 0, 0
-    psq_stu f6, 8(out), 0, 0
-    psq_stu f7, 8(out), 0, 0
-    addi blend, blend, 0x1c
-    bdnz loop
-    blr
+// Sums of two or three weighted matrices.
+// 0x80099F74 for two, 0x8009A018 for three
+template <int Num>
+static void BlendMatricesPS(const MatrixWeightT<Num>* blend, const Matrix3x4* matrices, Matrix3x4* out, int count) {
+    for (; count > 0; count--, blend++, out++) {
+        Matrix3x4 sum;
+        for (int row = 0; row < 3; row++) {
+            for (int column = 0; column < 4; column++) {
+                float value = matrices[blend->mWeights[0].mNodeNo].m[row][column] * blend->mWeights[0].mWeight;
+                for (int i = 1; i < Num; i++) {
+                    value = matrices[blend->mWeights[i].mNodeNo].m[row][column] * blend->mWeights[i].mWeight + value;
+                }
+                sum.m[row][column] = value;
+            }
+        }
+        *out = sum;
+    }
 }
 
 // Reads the blends through two buffers in the locked cache: one is filled while the other is in use.
@@ -138,7 +44,7 @@ public:
     unsigned int Load() {
         int count = mCount < BATCH ? mCount : BATCH;
         if (count != 0) {
-            mOffsets[mIndex] = (unsigned int)mSource & 31;
+            mOffsets[mIndex] = (uintptr_t)mSource & 31;
             const char* source = (const char*)mSource;
             unsigned int blocks =
                 LCLoadData(mBuffers[mIndex], source - mOffsets[mIndex], count * sizeof(MatrixWeightT<Num>));

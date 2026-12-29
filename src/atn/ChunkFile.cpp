@@ -110,6 +110,8 @@ inline void ChunkFile::FixOccluderPart(OccluderChunk::Part* part) {
 
 ChunkFile::ChunkFile() : mBuffer(0) {}
 
+// TODO(M1): the sections are laid over the file, whose fields are big-endian and whose pointers are offsets of 32 bits.
+// On 64-bit hosts the types of the sections do not have the layout of the file. See ChunkFile::FixPointer.
 void ChunkFile::Fix(char* buffer, unsigned int size, Callback callback, void* arg) {
     mBuffer = buffer;
     ChunkHeader* file = (ChunkHeader*)buffer;
@@ -117,8 +119,8 @@ void ChunkFile::Fix(char* buffer, unsigned int size, Callback callback, void* ar
         char* end = buffer + size;
         char* chunk = buffer + sizeof(ChunkHeader);
         while (chunk < end) {
-            if ((unsigned int)chunk % 16 != 0) {
-                chunk += (16 - (unsigned int)chunk) % 16;
+            if ((uintptr_t)chunk % 16 != 0) {
+                chunk += (16 - (uintptr_t)chunk) % 16;
             }
             char* next = FixSection((const ChunkHeader*)chunk, chunk);
             if (callback) {
@@ -218,44 +220,23 @@ struct HermiteKey {
     short mTangent;  // +0x04
 };
 
-// Coefficients of the Hermite polynomials.
-// 0x8078FBF0, name descriptive: factors of HermitePS
-static float sHermiteBasis[8] = {
-    2.0f, 1.0f, -3.0f, -2.0f, -2.0f, 1.0f, 3.0f, -1.0f,
-};
-
 static inline float ReadFrame(const short* frame) {
     return __OSs16tof32((short*)frame);
 }
 
-// Hermite interpolation between two keys. basis is sHermiteBasis; start and end point to a value and its tangent, both
-// in the format of GQR6. An asm function: C++ cannot use GQR6 or these paired singles.
-asm float HermitePS(register const short* start, register const short* end, register const float* basis,
-                  register float frame, register float length) {
-    nofralloc
-    fres f11, length
-    psq_l f4, 0(basis), 0, 0
-    psq_l f5, 8(basis), 0, 0
-    fmul f12, frame, f11
-    psq_l f6, 16(basis), 0, 0
-    psq_l f7, 24(basis), 0, 0
-    fmul f11, f12, f12
-    ps_merge10 f8, f4, f12
-    ps_merge10 f10, f4, length
-    ps_merge00 f9, f11, f11
-    ps_mul f9, f9, f8
-    psq_l f0, 0(start), 0, 6
-    psq_l f3, 0(end), 0, 6
-    ps_madds1 f11, f4, f9, f8
-    ps_muls1 f12, f6, f9
-    ps_madds0 f11, f5, f9, f11
-    ps_madds0 f12, f7, f9, f12
-    ps_mul f11, f0, f11
-    ps_mul f12, f3, f12
-    ps_add f11, f12, f11
-    ps_mul f11, f11, f10
-    ps_sum0 f1, f11, f11, f11
-    blr
+// Hermite interpolation between two keys. start and end point to a value and its tangent, both in the format of GQR6.
+// The original does this with paired singles; the sums have the same order here.
+static float HermitePS(const short* start, const short* end, float frame, float length) {
+    float t = frame * __fres(length);
+    float t2 = t * t;
+    float t3 = t2 * t;
+    float startValue = -3.0f * t2 + (2.0f * t3 + 1.0f);
+    float startTangent = -2.0f * t2 + (t3 + t);
+    float endValue = 3.0f * t2 + -2.0f * t3;
+    float endTangent = -1.0f * t2 + t3;
+    float value = ReadScaledValue(&end[0]) * endValue + ReadScaledValue(&start[0]) * startValue;
+    float tangent = ReadScaledValue(&end[1]) * endTangent + ReadScaledValue(&start[1]) * startTangent;
+    return value + tangent * length;
 }
 
 float CalcCurveValue(const AnimationCurve* curve, short* lastKey, float frame) {
@@ -333,7 +314,7 @@ float CalcCurveValue(const AnimationCurve* curve, short* lastKey, float frame) {
     const HermiteKey* b = &keys[next];
     float start = ReadFrame(&a->mFrame);
     float end = ReadFrame(&b->mFrame);
-    return HermitePS(&a->mValue, &b->mValue, sHermiteBasis, frame - start, end - start);
+    return HermitePS(&a->mValue, &b->mValue, frame - start, end - start);
 }
 
 }  // namespace atn

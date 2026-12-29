@@ -2,6 +2,11 @@
 #define NW4R_TYPES_H
 #include <types.h>
 
+// All hosts of the port are little-endian
+#if defined(TARGET_PC) && !defined(NW4R_LITTLE_ENDIAN)
+#define NW4R_LITTLE_ENDIAN
+#endif
+
 #define NW4R_BYTEORDER_BIG 0xFEFF
 #define NW4R_BYTEORDER_LITTLE 0xFFFE
 

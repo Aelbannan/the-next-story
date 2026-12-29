@@ -187,8 +187,8 @@ private:
     };
 
     static void OnBreakPoint();  // 0x80072BDC, name descriptive: the GPU has reached the end of a frame
-    static void OnPreRetrace(unsigned long count);  // 0x80072D74, name descriptive: called before a retrace
-    static void OnPostRetrace(unsigned long count);  // 0x80072E08, name descriptive: called after a retrace
+    static void OnPreRetrace(u32 count);  // 0x80072D74, name descriptive: called before a retrace
+    static void OnPostRetrace(u32 count);  // 0x80072E08, name descriptive: called after a retrace
     // 0x80076FD4, name descriptive: asks mTextureCache
     static GXTexRegion* GetTexRegion(const GXTexObj* texture, GXTexMapID map);
 

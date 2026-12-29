@@ -8006,60 +8006,36 @@ const wchar_t* Manager2::GetErrorReason(int* code, int value) {
         }
         known = true;
     }
-    switch (*code) {
-    case 20102 ... 20109:
-        mErrorTextNo = ID_ERROR_MESSAGE_06;
-        break;
-    case 20111 ... 20999:
-        mErrorTextNo = ID_ERROR_MESSAGE_06;
-        break;
-    case 20101:
-    case 23000 ... 23999:
-        mErrorTextNo = ID_ERROR_MESSAGE_07;
-        break;
-    case 20110:
+    int no = *code;
+    if (no == 20110) {
         mErrorTextNo = ID_ERROR_MESSAGE_08;
-        break;
-    case 29000:
+    } else if (no == 20101 || (no >= 23000 && no <= 23999)) {
+        mErrorTextNo = ID_ERROR_MESSAGE_07;
+    } else if (no >= 20102 && no <= 20999) {
+        mErrorTextNo = ID_ERROR_MESSAGE_06;
+    } else if (no == 29000) {
         mErrorTextNo = ID_ERROR_MESSAGE_09;
-        break;
-    case 29001:
+    } else if (no == 29001) {
         mErrorTextNo = ID_ERROR_MESSAGE_10;
-        break;
-    case 20100:
-    case 50000 ... 59999:
+    } else if (no == 20100 || (no >= 50000 && no <= 59999)) {
         mErrorTextNo = ID_ERROR_MESSAGE_11;
-        break;
-    case 80430:
+    } else if (no == 80430) {
         mErrorTextNo = ID_ERROR_MESSAGE_12;
-        break;
-    case 80431:
+    } else if (no == 80431) {
         mErrorTextNo = ID_ERROR_MESSAGE_13;
-        break;
-    case 80432:
+    } else if (no == 80432) {
         mErrorTextNo = ID_ERROR_MESSAGE_14;
-        break;
-    case 60000 ... 69999:
-        mErrorTextNo = ID_ERROR_MESSAGE_15;
-        break;
-    case 24000 ... 25999:
-    case 70000 ... 80429:
-    case 80433 ... 99999:
+    } else if ((no >= 24000 && no <= 25999) || (no >= 70000 && no <= 99999)) {
         mErrorTextNo = ID_ERROR_MESSAGE_15;
         if (error == 4) {
             mErrorTextNo = ID_ERROR_MESSAGE_18;
         } else if (error <= 1) {
             mErrorTextNo = ID_ERROR_MESSAGE_16;
         }
-        break;
-    case 31000 ... 31999:
+    } else if ((no >= 31000 && no <= 31999) || (no >= 60000 && no <= 69999)) {
         mErrorTextNo = ID_ERROR_MESSAGE_15;
-        break;
-    default:
-        if (!known) {
-            mErrorTextNo = ID_ERROR_MESSAGE_15;
-        }
-        break;
+    } else if (!known) {
+        mErrorTextNo = ID_ERROR_MESSAGE_15;
     }
     if (mErrorTextNo == -1) {
         return L"";

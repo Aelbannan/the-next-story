@@ -8,19 +8,21 @@ namespace atn {
 template <class T>
 inline T SwapEndian(const T& value) {
     T result;
-    if (sizeof(T) == 2) {
+    if constexpr (sizeof(T) == 2) {
         const unsigned short& bits = *(const unsigned short*)&value;
         *(unsigned short*)&result = ((bits >> 8) & 0xFF) | ((bits << 8) & 0xFF00);
-    } else if (sizeof(T) == 4) {
+    } else if constexpr (sizeof(T) == 4) {
         const unsigned int& bits = *(const unsigned int*)&value;
         *(unsigned int*)&result = (bits >> 24) | ((bits >> 8) & 0xFF00) | ((bits << 8) & 0xFF0000) |
                                   ((bits << 24) & 0xFF000000);
-    } else if (sizeof(T) == 8) {
+    } else if constexpr (sizeof(T) == 8) {
         const unsigned long long& bits = *(const unsigned long long*)&value;
         *(unsigned long long*)&result = (bits >> 56) | (bits << 56) | ((bits >> 8) & 0xFF000000ULL) |
                                         ((bits << 8) & 0xFF00000000ULL) | ((bits >> 24) & 0xFF0000ULL) |
                                         ((bits << 24) & 0xFF0000000000ULL) | ((bits >> 40) & 0xFF00ULL) |
                                         ((bits << 40) & 0xFF000000000000ULL);
+    } else {
+        result = value;
     }
     return result;
 }

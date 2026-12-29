@@ -5,9 +5,11 @@
 static const char sMagic[] = "@HOC";
 
 // The files have offsets in the place of the pointers, relative to the address of the pointer itself.
+// TODO: they have 32 bits, but the structures of ColliData.h that lie over the file have pointers of the host. The
+// files cannot be read on a 64-bit host before these structures hold offsets or are built apart from the file.
 template <typename T>
 static inline void Relocate(T** pointer) {
-    *pointer = (T*)((int)pointer + (int)*pointer);
+    *pointer = (T*)((intptr_t)pointer + (intptr_t)*pointer);
 }
 
 inline void HcColliOctTreeReader::SwapTree(HC_COLLI_OCT_TREE_IMAGE* tree) {
@@ -50,7 +52,7 @@ inline void HcColliOctTreeReader::RelocateItems(atn::ColliTreeItem* items, unsig
         SwapItems((atn::ColliTreeItemData*)items, num);
     }
     for (unsigned int i = 0; i < num; i++, items++) {
-        if ((unsigned int)items->mAttribute != 1) {
+        if ((uintptr_t)items->mAttribute != 1) {
             Relocate(&items->mAttribute);
         }
     }
@@ -59,19 +61,19 @@ inline void HcColliOctTreeReader::RelocateItems(atn::ColliTreeItem* items, unsig
 inline void HcColliOctTreeReader::RelocateChunks() {
     const ChunkEntry* entry = mFile.FindChunk(CHUNK_TREE, 0);
     if (entry != 0) {
-        mTreeData = (HC_COLLI_OCT_TREE_IMAGE*)entry->mData;
+        mTreeData = (HC_COLLI_OCT_TREE_IMAGE*)entry->GetData();
     }
     if (mTreeData != 0) {
         RelocateTree(mTreeData);
         entry = mFile.FindChunk(CHUNK_ITEM, 0);
         if (entry != 0) {
-            mItems = (atn::ColliTreeItem*)entry->mData;
+            mItems = (atn::ColliTreeItem*)entry->GetData();
             mItemNum = entry->mSize / sizeof(atn::ColliTreeItem);
             RelocateItems(mItems, mItemNum);
         }
         entry = mFile.FindChunk(CHUNK_ATTRIBUTE, 0);
         if (entry != 0) {
-            atn::ColliAttribute* attributes = (atn::ColliAttribute*)entry->mData;
+            atn::ColliAttribute* attributes = (atn::ColliAttribute*)entry->GetData();
             unsigned int num = entry->mSize / sizeof(atn::ColliAttribute);
             if (attributes != 0 && mIsSwapNeeded != 0) {
                 SwapAttributes(attributes, num);
@@ -104,18 +106,18 @@ void HcColliOctTreeReader::SwapChunks() {
     for (unsigned int i = 0; i < num; i++, entry++) {
         switch (entry->mId) {
             case CHUNK_NODE:
-                SwapNode((atn::ColliTreeNode*)entry->mData);
+                SwapNode((atn::ColliTreeNode*)entry->GetData());
                 break;
             case CHUNK_TREE:
-                SwapTree((HC_COLLI_OCT_TREE_IMAGE*)entry->mData);
+                SwapTree((HC_COLLI_OCT_TREE_IMAGE*)entry->GetData());
                 break;
             case CHUNK_ITEM: {
                 unsigned int itemNum = entry->mSize / sizeof(atn::ColliTreeItemData);
-                SwapItems((atn::ColliTreeItemData*)entry->mData, itemNum);
+                SwapItems((atn::ColliTreeItemData*)entry->GetData(), itemNum);
                 break;
             }
             case CHUNK_ATTRIBUTE:
-                SwapAttributes((atn::ColliAttribute*)entry->mData, entry->mSize / sizeof(atn::ColliAttribute));
+                SwapAttributes((atn::ColliAttribute*)entry->GetData(), entry->mSize / sizeof(atn::ColliAttribute));
                 break;
         }
     }

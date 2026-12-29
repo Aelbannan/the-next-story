@@ -592,6 +592,7 @@ static int nInfoCache;
 static int nInfoMemory;
 static int nAuthSig;
 static int nPeerSig;
+static int nBlocked;
 static int nTotalMemory;
 
 static GPIBool gpiReportProfile(GPConnection* connection, GPIProfile* profile,
@@ -637,6 +638,8 @@ static GPIBool gpiReportProfile(GPConnection* connection, GPIProfile* profile,
     nAuthSig++;
   if (profile->peerSig)
     nPeerSig++;
+  if (profile->blocked)
+    nBlocked++;
 
   return GPITrue;
 }
@@ -652,6 +655,7 @@ void gpiReport(GPConnection* connection, void (*report)(const char* output)) {
   nInfoMemory = 0;
   nAuthSig = 0;
   nPeerSig = 0;
+  nBlocked = 0;
   nTotalMemory = 0;
 
   report("START PROFILE MAP");

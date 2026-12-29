@@ -43,6 +43,13 @@
 
 namespace Event {
 
+// Number that sets the effects of an action apart from others of the same sequence, which is the key of the group. The
+// Wii has the address of the action here. EffectManager keeps an int, so this is the lower half of the address: actions
+// cannot have the same one unless they are 4 GB apart, and it is never -1. Must not be turned back into a pointer.
+static inline int GetEffectGroup(const Action* action) {
+    return (int)(uint32_t)(uintptr_t)action;
+}
+
 int ActionEffectPlay::Notify(Action* action, int mode) {
     switch (mode) {
     case MODE_START: {
@@ -66,7 +73,7 @@ int ActionEffectPlay::Notify(Action* action, int mode) {
             if (continueType != CONTINUE_PLAY) {
                 break;
             }
-            sequence->SetContinueEffect(slot, effectId, (int)action);
+            sequence->SetContinueEffect(slot, effectId, GetEffectGroup(action));
         }
         EffectData* effect = sequence->mEffects.Find(effectId);
         Actor* actor = sequence->GetActors().Find(actorId);
@@ -82,7 +89,7 @@ int ActionEffectPlay::Notify(Action* action, int mode) {
         atn::EffectManager::instance_->mDirector.mKind = atn::eff::NB_EMIT::KIND_EVENT;
         if (effect->GetType() == EffectData::TYPE_EFF) {
             const atn::EffFile* eff = effect->GetEff();
-            atn::eff::nbEffGroup(sequence, (int)action);
+            atn::eff::nbEffGroup(sequence, GetEffectGroup(action));
             if (matrix != 0) {
                 atn::EffectManager::instance_->PlayEx(eff, -1, 5, matrix, &offset, &rotation, scale, 0, fixRot != 0, -1,
                                                       1);
@@ -91,7 +98,7 @@ int ActionEffectPlay::Notify(Action* action, int mode) {
             }
         } else {
             const atn::EfpFile* efp = effect->GetEfp();
-            atn::eff::nbEffGroup(sequence, (int)action);
+            atn::eff::nbEffGroup(sequence, GetEffectGroup(action));
             atn::EffectManager::instance_->PlayEfp(*efp, model, offset, rotation, scale);
         }
         atn::EffectManager::instance_->SetKind(atn::eff::NB_EMIT::KIND_NONE);
@@ -100,7 +107,7 @@ int ActionEffectPlay::Notify(Action* action, int mode) {
     case MODE_END:
     case MODE_STOP: {
         Sequence* sequence = action->GetSequence();
-        int group = (int)action;
+        int group = GetEffectGroup(action);
         int isContinued = action->GetParamInt(12);
         int continueType = action->GetParamInt(13);
         if (isContinued != 0) {

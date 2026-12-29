@@ -38,7 +38,7 @@ struct Sound3DParam {
     u8 decayCurve;       // at 0x1C
     u8 decayRatio;       // at 0x1D
     u8 dopplerFactor;    // at 0x1E
-    u32 actorUserParam;  // at 0x20
+    uintptr_t actorUserParam; // at 0x20
     u32 soundUserParam;  // at 0x24
 };
 

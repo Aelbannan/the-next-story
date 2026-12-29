@@ -1441,7 +1441,7 @@ int CharaStatus::GetWeaponSPNum(int type, int condition) const {
 }
 
 // Element of mBuffSPs with this type and mSource or null (inlined, the name is descriptive).
-inline db::wp::BuffSP* CharaStatus::FindBuff(int type, unsigned int source) {
+inline db::wp::BuffSP* CharaStatus::FindBuff(int type, uintptr_t source) {
     for (unsigned int i = 0; i < mBuffSPs.size(); i++) {
         db::wp::BuffSP& buff = mBuffSPs[i];
         if (buff.mSP->mType == type && buff.mSource == source) {

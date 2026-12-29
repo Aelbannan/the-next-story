@@ -583,7 +583,7 @@ static void DWCi_UpdateFriendReq(DWCAccount* list, int listLength) {
             } else if (DWC_GetGsProfileId(DWCi_GetUserData(), &list[stpFriendCnt->buddyUpdateIdx]) == -1) {
                 DWC_LoginIdToUserName(DWCi_GetUserData(), &list[stpFriendCnt->buddyUpdateIdx], userName);
                 gpProfileSearch(stpFriendCnt->pGpObj, NULL, NULL, NULL, NULL, userName, 0, GP_NON_BLOCKING,
-                                (GPCallback)DWCi_GPProfileSearchCallback, (void*)stpFriendCnt->buddyUpdateIdx);
+                                (GPCallback)DWCi_GPProfileSearchCallback, (void*)(intptr_t)stpFriendCnt->buddyUpdateIdx);
                 DWC_Printf(DWC_REPORTFLAG_UPDATE_SV, "Called gpProfileSearch().\n");
                 stpFriendCnt->buddyUpdateState = DWC_BUDDY_UPDATE_STATE_PSEARCH;
                 break;
@@ -749,7 +749,7 @@ static int DWCi_HandlePersError(int result) {
 }
 
 static void DWCi_GPProfileSearchCallback(GPConnection* connection, GPProfileSearchResponseArg* arg, void* param) {
-    int listIndex = (int)param;
+    int listIndex = (int)(intptr_t)param;
     int buddyIndex;
     int i;
 

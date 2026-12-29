@@ -11,9 +11,16 @@ FxDelayDpl2::FxDelayDpl2() : mIsActive(false) {
 }
 
 u32 FxDelayDpl2::GetRequiredMemSize() {
-    u32 mono = (AXFXDelayExpGetMemSize(&mMono) + 135) & ~31U;
-    u32 dpl2 = (AXFXDelayExpGetMemSizeDpl2(&mDpl2) + 135) & ~31U;
-    return (dpl2 < mono) ? mono : dpl2;
+    u32 memSize = ut::RoundUp(AXFXDelayExpGetMemSize(&mMono) +
+                                  detail::AxfxImpl::HEAP_SIZE_MIN,
+                              32);
+    u32 required = ut::RoundUp(AXFXDelayExpGetMemSizeDpl2(&mDpl2) +
+                                  detail::AxfxImpl::HEAP_SIZE_MIN,
+                              32);
+    if (required < memSize) {
+        required = memSize;
+    }
+    return required;
 }
 
 bool FxDelayDpl2::AssignWorkBuffer(void* pBuffer, u32 size) {
@@ -77,14 +84,6 @@ void FxDelayDpl2::Shutdown() {
 }
 
 bool FxDelayDpl2::SetParam(const detail::FxDelayParam& rParam) {
-    // Register-allocation-sensitive: MWCC assigns callee-saved locals in reverse
-    // declaration order (last-declared live local -> lowest r30/r31), so `memSize`
-    // (mono) is declared before `changed` to land mono in r31 and changed in r30.
-    // The heap-total is read through named `pHeap`/`total` locals so the DPL2
-    // memsize (`required`) keeps the call-return register r3 (matches retail).
-    u32 memSize;
-    u32 required;
-
     mParam.delay = rParam.delay;
     mParam.feedback = rParam.feedback;
     mParam.outGain = rParam.outGain;
@@ -128,21 +127,7 @@ bool FxDelayDpl2::SetParam(const detail::FxDelayParam& rParam) {
         return true;
     }
 
-    memSize = (AXFXDelayExpGetMemSize(&mMono) + 135) & ~31U;
-    required =
-        (AXFXDelayExpGetMemSizeDpl2(&mDpl2) + 135) & ~31U;
-    if (required < memSize) {
-        required = memSize;
-    }
-
-    u32 total;
-    MEMiHeapHead* pHeap = mImpl.mHeap;
-    if (pHeap == NULL) {
-        total = 0;
-    } else {
-        total = (u32)MEMGetHeapTotalSize(pHeap);
-    }
-    if (required > total) {
+    if (GetRequiredMemSize() > mImpl.GetHeapTotalSize()) {
         return false;
     }
 

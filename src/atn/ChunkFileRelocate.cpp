@@ -10,6 +10,9 @@
 #include "atn/OccluderChunk.h"
 #include "atn/SceneChunk.h"
 
+// TODO(M1): all functions here patch pointers into fields of the file that have 32 bits, see ChunkFile::FixPointer. Two
+// also expect the elements right behind a structure: FixAnimationNode (node + 1) and FixLocatorFile (file + 1).
+
 namespace atn {
 
 // Value that the user gave to a node. The name is in LastWorld_tools.rso, assigned by elimination.

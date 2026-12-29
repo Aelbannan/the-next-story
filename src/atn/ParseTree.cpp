@@ -9,6 +9,7 @@
 
 #include <math.h>
 #include <new>
+#include <stdint.h>
 #include <string.h>
 
 namespace atn {
@@ -139,7 +140,7 @@ int ParseTree::Parse(const char* text) {
     int operandNum = 0;
     if (Count(text, &operandNum, &mOperatorNum)) {
         if (mOperatorNum > 0) {
-            unsigned int size = mOperatorNum * sizeof(ValueNode) + mOperatorNum * 16;
+            unsigned int size = mOperatorNum * sizeof(ValueNode) + mOperatorNum * sizeof(OperatorNode);
             mNodeBuffer = new (MEMORY_TAG_8, "", "", 0) unsigned char[size];
             memset(mNodeBuffer, 0, size);
         }
@@ -340,6 +341,9 @@ VariableNode* ParseTree::CreateVariable() {
 }
 
 // Operations of a formula. A value and a variable are followed by four bytes.
+// TODO(M1): the four bytes of a variable are its address, which does not fit on 64-bit hosts: Write and Link write over
+// the code behind it (and behind the end of the array), Calculate and Unlink read it back. The formulas of layouts come
+// from files, so the size of the operand cannot change; it could be the index in a table of addresses.
 enum {
     CODE_VALUE = 0,
     CODE_VARIABLE = 1,
@@ -370,7 +374,7 @@ void ParseByteCode::Write(unsigned char* code, const BaseNode* node, int* positi
     } else if (type == BaseNode::TYPE_VARIABLE) {
         code[(*position)++] = CODE_VARIABLE;
         float* variable = static_cast<const VariableNode*>(node)->GetVariable();
-        if ((unsigned int)variable == 0xFFFFFFFF) {
+        if ((uintptr_t)variable == UINTPTR_MAX) {
             *(float**)&code[*position] = &sVariable;
         } else {
             *(float**)&code[*position] = variable;

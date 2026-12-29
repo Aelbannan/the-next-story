@@ -197,7 +197,7 @@ inline void ReadPart(LoadReader& reader, D2A_Reference& reference) {
     for (unsigned int i = 0; i < reference.mParts.size(); i++) {
         unsigned short number = 0;
         reader.Read(number);
-        reference.mParts[i] = (D2A_Common*)number;
+        reference.mParts[i] = (D2A_Common*)(uintptr_t)number;
     }
 }
 
@@ -353,7 +353,7 @@ int ReadLayout(const char* file, unsigned int size, D2A_Data* data, D2A_Manager:
         if ((PartType)data->mChildren[i]->mType == PART_REFERENCE) {
             D2A_Reference* reference = (D2A_Reference*)data->mChildren[i];
             for (unsigned int j = 0; j < reference->mParts.size(); j++) {
-                D2A_Common* child = data->FindPartByIndex((unsigned int)reference->mParts[j]);
+                D2A_Common* child = data->FindPartByIndex((unsigned int)(uintptr_t)reference->mParts[j]);
                 reference->mParts[j] = child;
                 child->SetParent(reference);
             }

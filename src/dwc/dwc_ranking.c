@@ -10,6 +10,16 @@
 
 #include <revolution/OS.h>
 
+// Entry of a ranking in an answer: DWCRnkData with the user data itself in place of the pointer
+typedef struct DWCiRankingRow {
+    /* 0x00 */ u32 order;
+    /* 0x04 */ s32 pid;
+    /* 0x08 */ s32 score;
+    /* 0x0C */ u32 region;
+    /* 0x10 */ u32 lastupdate;
+    /* 0x14 */ u32 size; // of the user data that follows at +0x18
+} DWCiRankingRow;
+
 // Answer to a request
 typedef struct DWCiRankingResponse {
     /* 0x00 */ DWCRnkGetMode mode;
@@ -18,7 +28,7 @@ typedef struct DWCiRankingResponse {
         struct {
             u32 count;
             u32 total;
-            DWCRnkData rankingdata; // the user data follows in place of the pointer
+            DWCiRankingRow rankingdata; // the first one
         }* listheader;
         struct {
             u32 order;
@@ -265,7 +275,8 @@ static DWCRnkError DWCi_RankingGetResponse(DWCiRankingResponse* out, u32* size) 
 }
 
 DWCRnkError DWC_RnkResGetRow(DWCRnkData* out, u32 index) {
-    DWCRnkData* ptr;
+    DWCiRankingRow* ptr;
+    u8* rowdata;
     DWCiRankingResponse res;
     u32 size;
     DWCRnkError err;
@@ -299,14 +310,20 @@ DWCRnkError DWC_RnkResGetRow(DWCRnkData* out, u32 index) {
 
     ptr = &res.listheader->rankingdata;
     while (index-- > 0) {
-        ptr = (DWCRnkData*)((u8*)&ptr->userdata + ptr->size);
+        ptr = (DWCiRankingRow*)((u8*)(ptr + 1) + ptr->size);
     }
-    if ((u32)&ptr->userdata + ptr->size > (u32)res.header + size) {
+    rowdata = (u8*)(ptr + 1);
+    if ((uintptr_t)rowdata + ptr->size > (uintptr_t)res.header + size) {
         return DWC_RNK_ERROR_INVALID_PARAMETER;
     }
 
-    *out = *ptr;
-    out->userdata = &ptr->userdata;
+    out->order = ptr->order;
+    out->pid = ptr->pid;
+    out->score = ptr->score;
+    out->region = (DWCRnkRegion)ptr->region;
+    out->lastupdate = ptr->lastupdate;
+    out->size = ptr->size;
+    out->userdata = rowdata;
     return DWC_RNK_SUCCESS;
 }
 

@@ -186,6 +186,8 @@ u32 AxVoice::GetDspAddressBySample(const void* pBase, u32 samples,
         pPhys = OSCachedToPhysical(pBase);
     }
 
+    // Addresses of the DSP have 32 bits
+    u32 baseAddr = static_cast<u32>(ut::GetIntPtr(pPhys));
     u32 addr = 0;
 
     switch (fmt) {
@@ -193,19 +195,19 @@ u32 AxVoice::GetDspAddressBySample(const void* pBase, u32 samples,
         // clang-format off
         addr = (samples / AX_ADPCM_SAMPLES_PER_FRAME * AX_ADPCM_NIBBLES_PER_FRAME) +
                (samples % AX_ADPCM_SAMPLES_PER_FRAME) +
-               (reinterpret_cast<u32>(pPhys) * sizeof(u16)) +
+               (baseAddr * sizeof(u16)) +
                sizeof(u16);
         // clang-format on
         break;
     }
 
     case SAMPLE_FORMAT_PCM_S8: {
-        addr = reinterpret_cast<u32>(pPhys) + samples;
+        addr = baseAddr + samples;
 
         break;
     }
     case SAMPLE_FORMAT_PCM_S16: {
-        addr = reinterpret_cast<u32>(pPhys) / sizeof(u16) + samples;
+        addr = baseAddr / sizeof(u16) + samples;
         break;
     }
     }
@@ -219,11 +221,13 @@ u32 AxVoice::GetSampleByDspAddress(const void* pBase, u32 addr,
         pBase = OSCachedToPhysical(pBase);
     }
 
+    // Addresses of the DSP have 32 bits
+    u32 baseAddr = static_cast<u32>(ut::GetIntPtr(pBase));
     u32 samples = 0;
 
     switch (fmt) {
     case SAMPLE_FORMAT_DSP_ADPCM: {
-        samples = addr - reinterpret_cast<u32>(pBase) * sizeof(u16);
+        samples = addr - baseAddr * sizeof(u16);
         // clang-format off
         samples = (samples % AX_ADPCM_NIBBLES_PER_FRAME) +
                   (samples / AX_ADPCM_NIBBLES_PER_FRAME * AX_ADPCM_SAMPLES_PER_FRAME) -
@@ -233,12 +237,12 @@ u32 AxVoice::GetSampleByDspAddress(const void* pBase, u32 addr,
     }
 
     case SAMPLE_FORMAT_PCM_S8: {
-        samples = addr - reinterpret_cast<u32>(pBase);
+        samples = addr - baseAddr;
         break;
     }
 
     case SAMPLE_FORMAT_PCM_S16: {
-        samples = addr - reinterpret_cast<u32>(pBase) / sizeof(u16);
+        samples = addr - baseAddr / sizeof(u16);
         break;
     }
     }

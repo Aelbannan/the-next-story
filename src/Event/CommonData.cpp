@@ -85,8 +85,8 @@ int ModelData::check() const {
 
 void EffectData::load() {
     const char* name = mName.c_str();
-    char* efp = strstr(name, ".efp");
-    char* eff = strstr(name, ".eff");
+    const char* efp = strstr(name, ".efp");
+    const char* eff = strstr(name, ".eff");
     if (efp > eff) {
         mEfp = new (MEMORY_TAG_4, "", "", 0) atn::EfpFile;
         mEfp->LoadRequest(name);

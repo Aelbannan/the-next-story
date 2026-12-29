@@ -478,7 +478,7 @@ GPIBool gpiCanFreeProfile(GPIProfile* profile) {
 // gpiFixBuddyIndices in gpiBuddy.c; the name and body are not proven.
 static GPIBool gpiFixBlockIndices(GPConnection* connection, GPIProfile* profile,
                                   void* udata) {
-  int baseIndex = (int)(unsigned long)udata;
+  int baseIndex = (int)(uintptr_t)udata;
 
   GSI_UNUSED(connection);
 
@@ -540,7 +540,7 @@ GPResult gpiRemoveFromBlockedList(GPConnection* connection, int profileid) {
     index = profile->blockIndex;
     profile->blocked = gsi_false;
     iconnection->profileList.numBlocked--;
-    gpiProfileMap(connection, gpiFixBlockIndices, (void*)(unsigned long)index);
+    gpiProfileMap(connection, gpiFixBlockIndices, (void*)(uintptr_t)index);
 
     // Send the request.
     ////////////////////

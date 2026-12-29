@@ -17,6 +17,7 @@
 #include "gsPlatformSocket.h"
 #include "natneg.h"
 #include "qr2regkeys.h"
+#include "sb_internal.h"
 
 #include <stdio.h>
 #include <stdlib.h>

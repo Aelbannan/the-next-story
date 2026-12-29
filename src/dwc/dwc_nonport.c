@@ -25,12 +25,12 @@ void DWCi_Np_CPUCopyFast(void* dst, const void* src, u32 size) {
     const u8* s = src;
 
     if (size > 32) {
-        u32 diff = ((u32)dst ^ (u32)src) & 15;
+        u32 diff = (u32)(((uintptr_t)dst ^ (uintptr_t)src) & 15);
 
         if (diff & 1) {
             goto copy8;
         } else if (diff & 2) {
-            int head = 2 - ((u32)dst & 1);
+            int head = 2 - (int)((uintptr_t)dst & 1);
 
             if (head != 0) {
                 d = dst;
@@ -42,7 +42,7 @@ void DWCi_Np_CPUCopyFast(void* dst, const void* src, u32 size) {
             }
             goto copy16;
         } else if (diff & 4) {
-            int head = 4 - ((u32)dst & 3);
+            int head = 4 - (int)((uintptr_t)dst & 3);
 
             switch (head) {
                 case 3:
@@ -57,7 +57,7 @@ void DWCi_Np_CPUCopyFast(void* dst, const void* src, u32 size) {
             }
             goto copy32;
         } else {
-            int head = 8 - ((u32)dst & 7);
+            int head = 8 - (int)((uintptr_t)dst & 7);
 
             switch (head) {
                 case 7:
@@ -82,13 +82,13 @@ void DWCi_Np_CPUCopyFast(void* dst, const void* src, u32 size) {
         }
     }
 
-    if (((u32)dst & 7) == 0 && ((u32)src & 7) == 0) {
+    if (((uintptr_t)dst & 7) == 0 && ((uintptr_t)src & 7) == 0) {
         goto copy64;
     }
-    if (((u32)dst & 3) == 0 && ((u32)src & 3) == 0) {
+    if (((uintptr_t)dst & 3) == 0 && ((uintptr_t)src & 3) == 0) {
         goto copy32;
     }
-    if (((u32)dst & 1) == 0 && ((u32)src & 1) == 0) {
+    if (((uintptr_t)dst & 1) == 0 && ((uintptr_t)src & 1) == 0) {
         goto copy16;
     }
 

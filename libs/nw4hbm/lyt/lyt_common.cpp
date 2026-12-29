@@ -261,8 +261,10 @@ void DrawLine(const math::VEC2& pos, const Size& size, ut::Color color) {
  *
  ******************************************************************************/
 void InitGXTexObjFromTPL(GXTexObj* pTexObj, TPLPalette* pTpl, u32 idx) {
-    // Resolve TPL file addresses if not already linked
-    if (reinterpret_cast<u32>(pTpl->descriptorArray) < 0x80000000) {
+    // Resolve TPL file addresses if not already linked. The array stands behind
+    // the palette, so until then it is a small offset, below the palette's address.
+    if (reinterpret_cast<uintptr_t>(pTpl->descriptorArray) <
+        reinterpret_cast<uintptr_t>(pTpl)) {
         TPLBind(pTpl);
     }
 

@@ -47,7 +47,8 @@ RenderManager* RenderManager::instance_;
 Scene* RenderManager::sMainScene;
 
 void DeferredMeshCommand::CalcKey() {
-    mKey = (((unsigned int)mMaterial << 2) & 0x1FFFFFC0) | (mFlags & 0x3F);
+    // Only sorts equal materials together: two that differ in the upper bits of the address may share a key.
+    mKey = (((unsigned int)(uintptr_t)mMaterial << 2) & 0x1FFFFFC0) | (mFlags & 0x3F);
     if (mMaterial != 0) {
         mKey |= mMaterial->mSortPriority << 28;
     }

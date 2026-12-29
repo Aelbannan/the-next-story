@@ -11,7 +11,7 @@ HcColliObjectReader::HcColliObjectReader(char* buffer) : mFile(buffer, *(const u
     }
     const ChunkEntry* entry = mFile.FindChunk(CHUNK_OBJECT, 0);
     if (entry != 0) {
-        mObjectData = (HC_COLLI_OBJECT*)entry->mData;
+        mObjectData = (HC_COLLI_OBJECT*)entry->GetData();
     }
 }
 
@@ -64,20 +64,20 @@ void HcColliObjectReader::SwapChunks() {
     for (unsigned int i = 0; i < num; i++, entry++) {
         switch (entry->mId) {
             case CHUNK_TRIANGLE:
-                SwapTriangles((atn::ColliMeshTriangleData*)entry->mData,
+                SwapTriangles((atn::ColliMeshTriangleData*)entry->GetData(),
                               entry->mSize / sizeof(atn::ColliMeshTriangleData));
                 break;
             case CHUNK_MESH:
-                SwapMesh((atn::ColliMesh*)entry->mData);
+                SwapMesh((atn::ColliMesh*)entry->GetData());
                 break;
             case CHUNK_NODE:
-                SwapNode((atn::ColliNode*)entry->mData);
+                SwapNode((atn::ColliNode*)entry->GetData());
                 break;
             case CHUNK_OBJECT:
-                SwapObjectData((HC_COLLI_OBJECT*)entry->mData);
+                SwapObjectData((HC_COLLI_OBJECT*)entry->GetData());
                 break;
             case CHUNK_ATTRIBUTE:
-                SwapAttributes((atn::ColliAttribute*)entry->mData, entry->mSize / sizeof(atn::ColliAttribute));
+                SwapAttributes((atn::ColliAttribute*)entry->GetData(), entry->mSize / sizeof(atn::ColliAttribute));
                 break;
         }
     }

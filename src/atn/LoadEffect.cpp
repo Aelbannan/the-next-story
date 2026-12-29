@@ -13,6 +13,9 @@ using namespace atn;
 namespace atn {
 
 // Begin of the file. The pointers are offsets in the file.
+// TODO(M1): they have 32 bits there, so this must not be laid over a real file on 64-bit hosts (tns::OffsetPtr, or a
+// copy in a type of the host). The same is true of EffectCurve::mKeys and of the other types with pointers that the
+// file contains.
 struct EffectFile {
     char mMagic[4];                // +0x00
     unsigned int mVersion;         // +0x04
@@ -104,9 +107,10 @@ SwapFormat sCurveKeyFormat[] = {
 };
 
 // Makes a pointer from an offset in the file.
+// TODO(M1): one of the places that patch pointers into the file, see EffectFile; SwapPointer below is the other one.
 template <class T>
 inline T* GetPointer(T* offset, const EffectFile* file) {
-    return (T*)((unsigned int)offset + (unsigned int)file);
+    return (T*)((uintptr_t)offset + (uintptr_t)file);
 }
 
 // The same for an offset in the other byte order. The parts of the number come in another order here than in
@@ -115,7 +119,7 @@ template <class T>
 inline T* SwapPointer(T* const& value) {
     unsigned int bits = *(const unsigned int*)&value;
     bits = (bits >> 24) | (bits << 24) | ((bits >> 8) & 0xFF00) | ((bits << 8) & 0xFF0000);
-    return (T*)bits;
+    return (T*)(uintptr_t)bits;
 }
 
 template <class T>

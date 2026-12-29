@@ -5,6 +5,7 @@
 #include "atn/static_vector.h"
 #include "db/CharaParamBase.h"
 
+#include <stdint.h>
 #include <string.h>
 
 class CharaTask;
@@ -194,11 +195,11 @@ struct SP {
 struct BuffSP {
     BuffSP() : mSP(0), mSource(0), mOwner(0), mCount(-1), mUnk10(0) {}
     // Inlined in BattleTask::CalcWeaponPassiveSp.
-    BuffSP(const SP* sp, unsigned int source, const CharaTask* owner, int count, int c)
+    BuffSP(const SP* sp, uintptr_t source, const CharaTask* owner, int count, int c)
         : mSP(sp), mSource(source), mOwner(owner), mCount(count), mUnk10(c) {}
 
     const SP* mSP;             // +0x00
-    unsigned int mSource;       // +0x04
+    uintptr_t mSource;         // +0x04, address of the weapon or its parameters, only compared
     const CharaTask* mOwner;   // +0x08, 0x8013407C removes the entries of the owner itself
     int mCount;                // +0x0C, initially -1, debug text "SP [%s] count=%d"
     int mUnk10;  // +0x10, only set by the constructor
@@ -401,7 +402,7 @@ public:
     db::wp::SP* FindWeaponSP(int type);    // 0x80133EE8, name descriptive: element of mSPs with this type or null
     int CalcWeaponSPTotal(int type, int condition) const;  // 0x80133F18, name descriptive: sum of mValue in mSPs
     int GetWeaponSPNum(int type, int condition) const;  // 0x80133F6C, name descriptive: number of entries in mSPs
-    db::wp::BuffSP* FindBuff(int type, unsigned int source);
+    db::wp::BuffSP* FindBuff(int type, uintptr_t source);
     void AddBuffSP(const db::wp::BuffSP& buff, int merge);  // 0x80133FBC, name descriptive
     void ClearBuffSP();  // 0x8013407C, name descriptive: removes the buffs of the owner
     // 0x80134134, name descriptive: element of mBuffSPs with this type or null

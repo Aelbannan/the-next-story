@@ -29,19 +29,18 @@ static inline char* GetTarget(char* base, int offset, size_t position = 0) {
 
 // The same for an offset in the other byte order.
 static inline char* GetSwappedTarget(char* base, unsigned int offset, size_t position = 0) {
-    return base + atn::SwapEndian(offset) + position;
+    return base + (int)atn::SwapEndian(offset) + position;
 }
 
-// Turn the offsets in the list into the byte order of the processor, and the offsets that they lead to into addresses.
+// Turn the offsets in the list and the offsets that they lead to into the byte order of the processor. The latter do not
+// become addresses as on the Wii, which would not fit (see ChunkRelocation).
 static inline void RelocateSwappedPointers(ChunkRelocation* relocation) {
     unsigned int* offset = relocation->mOffsets;
     unsigned int num = atn::SwapEndian(relocation->mNum);
     for (unsigned int i = 0; i < num; i++, offset++) {
         WriteSwapped(*offset, offset);
-        int* pointer = (int*)GetTarget((char*)offset, *offset);
-        if (*pointer != 0) {
-            *pointer = (int)GetSwappedTarget((char*)pointer, *pointer);
-        }
+        unsigned int* pointer = (unsigned int*)GetTarget((char*)offset, *offset);
+        WriteSwapped(*pointer, pointer);
     }
 }
 
@@ -77,14 +76,7 @@ HcChunkFile::HcChunkFile(char* buffer, unsigned int magic)
         mDataOffset = (unsigned int*)GetTarget((char*)mRelocation, mRelocation->mDataOffset,
                                                offsetof(ChunkRelocation, mDataOffset));
         mData = GetTarget((char*)mDataOffset, *mDataOffset);
-        unsigned int* offset = mRelocation->mOffsets;
-        unsigned int num = mRelocation->mNum;
-        for (unsigned int i = 0; i < num; i++, offset++) {
-            int* pointer = (int*)GetTarget((char*)offset, *offset);
-            if (*pointer != 0) {
-                *pointer = (int)GetTarget((char*)pointer, *pointer);
-            }
-        }
+        // The Wii turned the offsets of mRelocation into addresses here (see ChunkRelocation).
         mIsValid = 1;
     } else {
         mIsSwapped = 1;

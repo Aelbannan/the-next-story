@@ -151,25 +151,7 @@ bool FxReverbStdDpl2::SetParam(const detail::FxReverbStdParam& rParam) {
         return true;
     }
 
-    u32 memSize = ut::RoundUp(AXFXReverbStdExpGetMemSize(&mMono) +
-                                  detail::AxfxImpl::HEAP_SIZE_MIN,
-                              32);
-    u32 required = ut::RoundUp(AXFXReverbStdExpGetMemSizeDpl2(&mDpl2) +
-                                  detail::AxfxImpl::HEAP_SIZE_MIN,
-                              32);
-    if (required < memSize) {
-        required = memSize;
-    }
-
-    // Available work-buffer space = end offset of the heap.
-    MEMiHeapHead* heap = mImpl.mHeap;
-    u32 total;
-    if (heap == NULL) {
-        total = 0;
-    } else {
-        total = (u32)heap->heapEnd - (u32)heap;
-    }
-    if (required > total) {
+    if (GetRequiredMemSize() > mImpl.GetHeapTotalSize()) {
         return false;
     }
 

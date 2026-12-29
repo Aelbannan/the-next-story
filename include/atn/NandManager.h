@@ -110,7 +110,7 @@ public:
     // Whether the name exists and is a file, or a directory. With inHomeDir the home directory is put before it,
     // otherwise it is a full path.
     int ExistFileOrDirectory(const char* name, int& error, int isFile, int inHomeDir);  // 0x800A45D0
-    int GetFileLength(unsigned long& length, int& error);  // 0x800A472C, name descriptive: length of the open file
+    int GetFileLength(u32& length, int& error);  // 0x800A472C, name descriptive: length of the open file
 
     // They start a request and return 1, or 0 and the error.
     int CreateFileRequest(const char* name, int size, int& error);  // 0x800A4794
@@ -163,7 +163,7 @@ public:
     int mError;                       // +0x158: error of the last operation
     int mState;                       // +0x15C: STATE_IDLE while no request is running
     int mUnk160;                      // +0x160: only set by the constructor
-    unsigned long mCheckAnswer;       // +0x164: answer of NANDCheckAsync
+    u32 mCheckAnswer;                 // +0x164: answer of NANDCheckAsync
     int mLastError;                   // +0x168
     int mErrorCode;                   // +0x16C: state, request and error in one number
     int mWait;                        // +0x170: frames until a save request starts, 5

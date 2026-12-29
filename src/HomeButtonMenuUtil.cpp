@@ -232,7 +232,7 @@ int UpdateHomeButton(HBMControllerData* controllers) {
         case WPAD_ERR_TRANSFER:
         case WPAD_ERR_INVALID:
         case WPAD_ERR_CORRUPTED:
-        case WPAD_ERR_OK:
+        case WPAD_ERR_OK: {
             con->kpad = &atn::WiiPad::instance_->mStatus[i][0];
             BOOL isMoved = MovePointerByKeys(con->kpad->ex_status.cl.hold, &con->pos);
             isMoved |= MoveByStick(con->kpad->ex_status.cl.lstick.x / 14.222222f,
@@ -242,6 +242,7 @@ int UpdateHomeButton(HBMControllerData* controllers) {
                 con->pos.y = con->kpad->pos.y;
             }
             break;
+        }
         default:
             con->kpad = 0;
             break;

@@ -659,7 +659,7 @@ void NewTitleTask::Execute() {
             int error;
             if (!atn::NandManager::instance_->IsProcessing(error)) {
                 if (error == 0) {
-                    unsigned long length;
+                    u32 length;
                     if (!atn::NandManager::instance_->GetFileLength(length, error)) {
                         SetState(STATE_FILE_ERROR);
                         if (ErrorManager::instance_ != 0) {

@@ -427,7 +427,7 @@ void SoundCore::SetSoundRange(float distance, int rangeMode) {
     m3dParam.mPosition = mActor.GetPosition();
     m3dParam.mDistance = distance;
     if (rangeMode) {
-        mActor.mActor.SetUserParam((u32)&m3dParam);
+        mActor.mActor.SetUserParam((uintptr_t)&m3dParam);
     } else {
         mActor.mActor.SetUserParam(0);
     }

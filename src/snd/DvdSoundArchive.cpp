@@ -238,7 +238,7 @@ DvdSoundArchive::DvdFileStream::DvdFileStream(const DVDFileInfo* pFileInfo, u32 
 
 s32 DvdSoundArchive::DvdFileStream::Read(void* pDst, u32 size) {
 #line 381
-    NW4R_DB_ASSERT(((u32)pDst & 31) == 0, "NW4R:Alignment Error(0x%x)\nbuf must be aligned to 32 bytes boundary.", pDst);
+    NW4R_DB_ASSERT(((uintptr_t)pDst & 31) == 0, "NW4R:Alignment Error(%p)\nbuf must be aligned to 32 bytes boundary.", pDst);
     NW4R_DB_ASSERT((size & 31) == 0, "NW4R:Alignment Error(0x%x)\nlength must be aligned to 32 bytes boundary.", size);
 
     u32 fileOffset = ut::DvdLockedFileStream::Tell();

@@ -5918,7 +5918,7 @@ void BattleTask::CalcWeaponPassiveSp(CharaTask* chara) {
             for (int j = 0; j < 2; j++) {
                 if (weapon->CheckSPChara(j, chara)) {
                     const db::wp::SP& sp = weapon->GetParam()->mSPs[j];
-                    db::wp::BuffSP buff(&sp, (unsigned int)weapon, chara, 1, 0);
+                    db::wp::BuffSP buff(&sp, (uintptr_t)weapon, chara, 1, 0);
                     if (sp.mType == db::wp::SP_TYPE_P_DEF || sp.mType == db::wp::SP_TYPE_P_MDEF ||
                         sp.mType == db::wp::SP_TYPE_P_POWUP) {
                         for (PlayerTask* player = PlayerManager::instance_->GetCharaTop(); player != 0;
@@ -5939,7 +5939,7 @@ void BattleTask::CalcWeaponPassiveSp(CharaTask* chara) {
                         if (sub->CheckSPChara(j, chara)) {
                             const db::wp::SP& sp = sub->GetParam()->mSPs[j];
                             if (sp.mType == db::wp::SP_TYPE_BOOST_ARROW) {
-                                db::wp::BuffSP buff(&sp, (unsigned int)sub->GetParam(), chara, 1, 0);
+                                db::wp::BuffSP buff(&sp, (uintptr_t)sub->GetParam(), chara, 1, 0);
                                 chara->GetStatus()->AddBuffSP(buff, 1);
                             }
                         }
@@ -5954,7 +5954,7 @@ void BattleTask::CalcWeaponPassiveSp(CharaTask* chara) {
                             if (third->CheckSPChara(j, chara)) {
                                 const db::wp::SP& sp = third->GetParam()->mSPs[j];
                                 if (sp.mType == db::wp::SP_TYPE_BOOST_ARROW) {
-                                    db::wp::BuffSP buff(&sp, (unsigned int)third->GetParam(), chara, 1, 0);
+                                    db::wp::BuffSP buff(&sp, (uintptr_t)third->GetParam(), chara, 1, 0);
                                     chara->GetStatus()->AddBuffSP(buff, 1);
                                 }
                             }
@@ -5971,7 +5971,7 @@ void BattleTask::CalcWeaponPassiveSp(CharaTask* chara) {
             for (int j = 0; j < 2; j++) {
                 const db::wp::SP& sp = equip->GetEquipParam()->mSPs[j];
                 if (CheckSPCharaCondition(sp, chara)) {
-                    db::wp::BuffSP buff(&sp, (unsigned int)equip->GetEquipParam(), chara, 1, 0);
+                    db::wp::BuffSP buff(&sp, (uintptr_t)equip->GetEquipParam(), chara, 1, 0);
                     if (sp.mType == db::wp::SP_TYPE_P_DEF || sp.mType == db::wp::SP_TYPE_P_MDEF ||
                         sp.mType == db::wp::SP_TYPE_P_POWUP) {
                         for (PlayerTask* player = PlayerManager::instance_->GetCharaTop(); player != 0;

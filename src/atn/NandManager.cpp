@@ -633,7 +633,7 @@ int NandManager::ExistFileOrDirectory(const char* name, int& error, int isFile, 
     return 0;
 }
 
-int NandManager::GetFileLength(unsigned long& length, int& error) {
+int NandManager::GetFileLength(u32& length, int& error) {
     error = 0;
     int result = NANDGetLength(&mFileInfo, &length);
     if (result != NAND_RESULT_OK) {

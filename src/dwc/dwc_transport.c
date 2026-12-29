@@ -7,6 +7,7 @@
 #include "dwc/dwc_match.h"
 #include "dwc/dwc_memfunc.h"
 #include "dwc/dwc_nonport.h"
+#include "dwc/dwc_reliable.h"
 #include "dwc/dwc_report.h"
 
 #include <string.h>

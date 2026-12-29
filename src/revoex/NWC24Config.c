@@ -2,6 +2,7 @@
 
 #include <revolution/NWC24.h>
 #include <revolution/OS.h>
+#include <revolution/nwc24/NWC24Manage.h>
 #include <revolution/os/OSHardware.h>
 
 // The friend code of the console.

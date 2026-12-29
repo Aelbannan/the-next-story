@@ -77,25 +77,25 @@ MemoryManager::~MemoryManager() {}
 enum { ARENA_MEM1, ARENA_MEM2 };
 
 // GetArena, Skip and InitMem1 are inferred: they are inlined in Init, where only the registers show them. The logic is
-// certain, the wording is not: the casts to u32*, the const of Skip, its write to the parameter and the order of its
-// addition were chosen because the registers of Init match only with them.
+// certain, the wording is not: the const of Skip and its write to the parameter were chosen because the registers of
+// Init match only with them.
 // Returns the start of an arena, also gives its end and its size.
-static inline unsigned char* GetArena(int arena, u32* end, u32* size) {
+static inline unsigned char* GetArena(int arena, uintptr_t* end, unsigned int* size) {
     unsigned char* begin;
     if (arena == ARENA_MEM1) {
-        *end = (u32)OSGetMEM1ArenaHi();
+        *end = (uintptr_t)OSGetMEM1ArenaHi();
         begin = (unsigned char*)OSGetMEM1ArenaLo();
     } else {
-        *end = (u32)OSGetMEM2ArenaHi();
+        *end = (uintptr_t)OSGetMEM2ArenaHi();
         begin = (unsigned char*)OSGetMEM2ArenaLo();
     }
-    *size = *end - (u32)begin;
+    *size = (unsigned int)(*end - (uintptr_t)begin);
     return begin;
 }
 
 // Moves an address on by a number of bytes.
 static inline const unsigned char* Skip(const unsigned char* address, unsigned int size) {
-    address = (const unsigned char*)(size + (u32)address);
+    address += size;
     return address;
 }
 
@@ -107,12 +107,12 @@ static inline void InitMem1(DLAllocator& matrixBuffers, DLAllocator& mem1, unsig
 
 void MemoryManager::Init() {
     unsigned char* begin;
-    unsigned int end;
+    uintptr_t end;
     unsigned int size;
-    begin = GetArena(ARENA_MEM1, (u32*)&end, (u32*)&size);
+    begin = GetArena(ARENA_MEM1, &end, &size);
     InitMem1(mMatrixBuffers, mMem1, begin, size);
 
-    begin = GetArena(ARENA_MEM2, (u32*)&end, (u32*)&size);
+    begin = GetArena(ARENA_MEM2, &end, &size);
     // More than 64 MB: a console for development.
     if (size > 0x4000000) {
         unsigned int mem2Size = size - 0x4100000;

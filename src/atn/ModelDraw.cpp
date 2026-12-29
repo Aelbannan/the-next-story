@@ -216,50 +216,29 @@ void SetIndirectMatrices(const Material* material);  // 0x8009C84C, name descrip
 void SetLightMap(const Material* material);  // 0x8009DCE0, name descriptive
 
 // Colors that depend on the scene and on the model: the color of the material times that of the model, the ambient
-// light of the scene times that of the material. Inline asm: the original reads and writes the bytes of the colors
-// through GQR6, the same in both copies (0x8009C05C, 0x8009C2F8).
+// light of the scene times that of the material. Like the paired singles of the original, __OSf32tou8 rounds towards 0
+// and limits the value to a byte.
 static inline void SetSceneColors(const Material* material, const Scene* scene, const Color& color) {
     GXColor matColor = material->GetMatColor();
     GXColor ambColor;
     Color matAmbient(material->GetAmbColor());
-    register const Color* matAmb = &matAmbient;
-    register GXColor* matCol = &matColor;
-    register GXColor* ambCol = &ambColor;
-    register const Color* modelColor = &color;
-    register const Color* sceneAmb = &scene->mAmbient;
-    OSSetGQR6(OS_GQR_TYPE_U8, 0);
-    register float toFloat = 1.0f / 255.0f;
-    register float toByte = 255.0f;
-    asm {
-        psq_l f2, 0(matCol), 0, 6
-        psq_l f3, 2(matCol), 0, 6
-        ps_muls0 f2, f2, toFloat
-        psq_l f4, 0(modelColor), 0, 0
-        ps_muls0 f3, f3, toFloat
-        psq_l f5, 8(modelColor), 0, 0
-        psq_l f6, 0(sceneAmb), 0, 0
-        ps_mul f2, f2, f4
-        psq_l f8, 0(matAmb), 0, 0
-        ps_mul f3, f3, f5
-        psq_l f7, 8(sceneAmb), 0, 0
-        psq_l f9, 8(matAmb), 0, 0
-        ps_mul f6, f6, f8
-        ps_muls0 f2, f2, toByte
-        ps_mul f7, f7, f9
-        ps_muls0 f3, f3, toByte
-        ps_muls0 f6, f6, toByte
-        ps_muls0 f7, f7, toByte
-        psq_st f2, 0(matCol), 0, 6
-        psq_st f3, 2(matCol), 0, 6
-        psq_st f6, 0(ambCol), 0, 6
-        psq_st f7, 2(ambCol), 0, 6
-    }
+    const Color& sceneAmb = scene->mAmbient;
+    const float toFloat = 1.0f / 255.0f;
+    const float toByte = 255.0f;
+    matColor.r = __OSf32tou8(matColor.r * toFloat * color.r * toByte);
+    matColor.g = __OSf32tou8(matColor.g * toFloat * color.g * toByte);
+    matColor.b = __OSf32tou8(matColor.b * toFloat * color.b * toByte);
+    matColor.a = __OSf32tou8(matColor.a * toFloat * color.a * toByte);
+    ambColor.r = __OSf32tou8(sceneAmb.r * matAmbient.r * toByte);
+    ambColor.g = __OSf32tou8(sceneAmb.g * matAmbient.g * toByte);
+    ambColor.b = __OSf32tou8(sceneAmb.b * matAmbient.b * toByte);
+    ambColor.a = __OSf32tou8(sceneAmb.a * matAmbient.a * toByte);
     GXSetChanMatColor(GX_COLOR0A0, matColor);
     if (material->mMatSrc == 1) {
         GXSetTevKColor(GX_KCOLOR1, matColor);
     } else {
         // Each inlined copy of this literal has its own constant (0x80880C50, 0x80880C54); a named local has only one.
-        GXSetTevKColor(GX_KCOLOR1, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
+        GXSetTevKColor(GX_KCOLOR1, GXColor{0xFF, 0xFF, 0xFF, 0xFF});
     }
     GXSetTevKColor(GX_KCOLOR2, scene->mLightSurround);
     GXSetChanAmbColor(GX_COLOR0A0, ambColor);

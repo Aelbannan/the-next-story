@@ -155,7 +155,7 @@ u8 Pane::GetColorElement(u32 idx) const {
     return GetVtxColorElement(idx);
 }
 
-void nw4hbm::lyt::Pane::SetColorElement(unsigned long idx, unsigned char value) {
+void Pane::SetColorElement(u32 idx, u8 value) {
     if (idx == 16) {
         mAlpha = value;
     } else {

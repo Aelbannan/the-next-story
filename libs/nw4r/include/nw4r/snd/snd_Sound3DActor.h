@@ -29,10 +29,11 @@ public:
     virtual void detail_Update(void* pArg,
                                const detail::BasicSound* pSound);
 
-    u32 GetUserParam() const {
+    // Holds a pointer in the game
+    uintptr_t GetUserParam() const {
         return mUserParam;
     }
-    void SetUserParam(u32 param) {
+    void SetUserParam(uintptr_t param) {
         mUserParam = param;
     }
 
@@ -51,7 +52,7 @@ private:
 private:
     Sound3DManager* m3DManager;              // at 0x58
     SoundArchivePlayer* mSoundArchivePlayer; // at 0x5C
-    u32 mUserParam;                          // at 0x60
+    uintptr_t mUserParam;                    // at 0x60
     math::VEC3 mPosition;                    // at 0x64
     math::VEC3 mVelocity;                    // at 0x70
     bool mResetFlag;                         // at 0x7C

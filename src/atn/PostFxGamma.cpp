@@ -46,7 +46,7 @@ static void ScaleIndMatrix(float matrix[2][3], int* exponent) {  // 0x800ACFC8, 
 
 // Number of the highest bit that is set. The name is descriptive.
 static inline int GetLog2(int value) {
-    const int masks[] = {0x2, 0xC, 0xF0, 0xFF00, 0xFFFF0000};
+    const int masks[] = {0x2, 0xC, 0xF0, 0xFF00, static_cast<int>(0xFFFF0000)};
     const int shifts[] = {1, 2, 4, 8, 16};
     int result = 0;
     for (int i = 4; i >= 0; i--) {
