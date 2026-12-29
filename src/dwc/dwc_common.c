@@ -84,7 +84,7 @@ u32 DWCi_GetMathRand32(u32 max) {
     return MATH_Rand32(&stRandContext32, max);
 }
 
-u32 _StrLenW(const u16* text) {
+u32 _StrLenW(const wchar_t* text) {
     u32 length = 0;
 
     while (*text != 0) {

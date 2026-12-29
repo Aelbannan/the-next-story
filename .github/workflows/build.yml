@@ -1,0 +1,209 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', LICENSE]
+  pull_request:
+    paths-ignore: ['**.md', LICENSE]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  macos:
+    name: macOS arm64
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: brew install ninja
+
+      - name: Configure
+        # Homebrew's libraries would have to be installed wherever the game runs.
+        # Without a deployment target the game needs the macOS version it was built on.
+        run: |
+          cmake --preset macos-arm64-relwithdebinfo \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
+            -DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew \
+            -DCMAKE_DISABLE_FIND_PACKAGE_PkgConfig=ON
+
+      - name: Build
+        run: cmake --build --preset macos-arm64-relwithdebinfo
+
+      - name: Test
+        run: |
+          cmake --build build/macos-arm64-relwithdebinfo --target tns_tests
+          ctest --test-dir build/macos-arm64-relwithdebinfo --output-on-failure --no-tests=error
+
+      # In an archive, because artifacts lose the executable bit
+      - name: Package
+        run: |
+          cd build/macos-arm64-relwithdebinfo
+          mkdir -p package
+          cp TheNextStory package/
+          tar -czf TheNextStory-macos-arm64.tar.gz -C package .
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TheNextStory-macos-arm64
+          path: build/macos-arm64-relwithdebinfo/TheNextStory-macos-arm64.tar.gz
+          if-no-files-found: error
+
+  linux:
+    name: Linux x64
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      # What SDL needs to build its video, audio and input backends, and Vulkan's headers
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build clang lld pkg-config \
+            libvulkan-dev libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev \
+            libx11-dev libx11-xcb-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+            libxi-dev libxinerama-dev libxss-dev libxtst-dev libxkbcommon-dev \
+            libwayland-dev libdecor-0-dev \
+            libasound2-dev libpulse-dev libpipewire-0.3-dev \
+            libudev-dev libdbus-1-dev libusb-1.0-0-dev \
+            libfreetype-dev libpng-dev zlib1g-dev
+
+      - name: Configure
+        run: cmake --preset linux-x64-relwithdebinfo
+
+      - name: Build
+        run: cmake --build --preset linux-x64-relwithdebinfo
+
+      - name: Test
+        run: |
+          cmake --build build/linux-x64-relwithdebinfo --target tns_tests
+          ctest --test-dir build/linux-x64-relwithdebinfo --output-on-failure --no-tests=error
+
+      - name: Package
+        run: |
+          cd build/linux-x64-relwithdebinfo
+          mkdir -p package
+          cp TheNextStory package/
+          strip --strip-debug package/TheNextStory
+          tar -czf TheNextStory-linux-x64.tar.gz -C package .
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TheNextStory-linux-x64
+          path: build/linux-x64-relwithdebinfo/TheNextStory-linux-x64.tar.gz
+          if-no-files-found: error
+
+  windows:
+    name: Windows x64
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Enable the Visual Studio environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: amd64
+
+      - name: Install dependencies
+        run: choco install ninja -y --no-progress
+
+      - name: Configure
+        run: cmake --preset windows-x64-msvc-relwithdebinfo
+
+      - name: Build
+        # -k 0: shows the errors of all files at once
+        run: cmake --build --preset windows-x64-msvc-relwithdebinfo -- -k 0
+
+      - name: Test
+        run: |
+          cmake --build build/windows-x64-msvc-relwithdebinfo --target tns_tests
+          ctest --test-dir build/windows-x64-msvc-relwithdebinfo --output-on-failure --no-tests=error
+
+      # Aurora links SDL, Dawn and nod as DLLs on Windows
+      - name: Package
+        shell: pwsh
+        run: |
+          $build = 'build/windows-x64-msvc-relwithdebinfo'
+          New-Item -ItemType Directory -Force "$build/package" | Out-Null
+          Copy-Item "$build/TheNextStory.exe" "$build/package/"
+          Get-ChildItem $build -Recurse -Filter *.dll |
+            Where-Object { $_.FullName -notmatch '\\(package|CMakeFiles)\\' } |
+            Copy-Item -Destination "$build/package/" -Force
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TheNextStory-windows-x64
+          path: build/windows-x64-msvc-relwithdebinfo/package/
+          if-no-files-found: error
+
+  android:
+    name: Android arm64 APK
+    runs-on: ubuntu-24.04
+    env:
+      # Keep in step with platforms/android/app/build.gradle
+      NDK_VERSION: 29.0.14206865
+      SDK_CMAKE_VERSION: 3.31.6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v4
+
+      # The NDK has Vulkan's headers and loader
+      - name: Install the Android SDK and NDK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" \
+            "cmake;$SDK_CMAKE_VERSION" "ndk;$NDK_VERSION"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      # nod, which reads the disc images, is built from source for Android
+      - name: Install Rust for Android
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-linux-android
+
+      - name: Build the APK
+        working-directory: platforms/android
+        run: sh ./gradlew --no-daemon :app:assembleDebug
+
+      - name: Check the 16 KB page alignment
+        run: |
+          unzip -o -q platforms/android/app/build/outputs/apk/debug/app-debug.apk 'lib/*' -d apk
+          readelf="$(echo "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-readelf)"
+          test -f apk/lib/arm64-v8a/libmain.so
+          for lib in apk/lib/arm64-v8a/*.so; do
+            echo "$lib"
+            # Any multiple of 0x4000 will do
+            "$readelf" -lW "$lib" | awk '
+              $1 == "LOAD" { print; if ($NF !~ /^0x([0-9a-f]*[1-9a-f][0-9a-f]*[048c]|[48c])000$/) bad = 1 }
+              END { exit bad }'
+          done
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 \
+            platforms/android/app/build/outputs/apk/debug/app-debug.apk
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TheNextStory-android-arm64
+          path: platforms/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

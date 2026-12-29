@@ -7,7 +7,9 @@ namespace tns_tests {
 
 inline int gFailures = 0;
 
-// Of save_format_test.cpp and thp_test.cpp
+// Of config_test.cpp, resolution_scale_test.cpp, save_format_test.cpp and thp_test.cpp
+void testConfig();
+void testResolutionScale();
 void testSaveFormat();
 void testThp();
 // Decodes a movie, or all in a folder, of the disc that TNS_DISC_IMAGE or TNS_DATA_DIR gives.

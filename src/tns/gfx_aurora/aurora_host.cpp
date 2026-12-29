@@ -1,13 +1,16 @@
 // See aurora_host.hpp. This file only sees Aurora's headers.
 
 #include "aurora_host.hpp"
+#include "../../../include/tns/config.hpp"
 #include "../audio/audio_output.hpp"
 #include "aurora_abi.hpp"
 #include "input_aurora.hpp"
+#include "resolution_scale.hpp"
 #include "screenshot.hpp"
 
 #include <aurora/aurora.h>
 #include <aurora/event.h>
+#include <aurora/gfx.hpp>
 #include <dolphin/gx.h>
 #include <dolphin/vi.h>
 #include <revolution/kpad.h>
@@ -55,11 +58,45 @@ TlutSlot s_tluts[256];
 
 uint32_t s_frame = 0; // finished frames, only for the display thread
 
+// Large enough for four times the size of a 4K window
+constexpr uint32_t kMaxFrameBufferSize = 16384;
+
+Size s_window = {0, 0}; // in pixels
+Size s_renderMode = {640, 480}; // Aurora's own until VIConfigure
+
+// Vulkan only promises 4096, and many phones stop at 8192.
+uint32_t getMaxFrameBufferSize() {
+    wgpu::Limits limits{};
+    const wgpu::Device device = aurora::gfx::device();
+    if (device == nullptr || !device.GetLimits(&limits)) {
+        return 4096;
+    }
+    return std::min(limits.maxTextureDimension2D, kMaxFrameBufferSize);
+}
+
+// Aurora's frame buffer has the size of the window unless it is given a scale, which is relative to
+// the render mode. So the scale depends on both, and has to follow their changes. The picture of
+// res_scale 1 is Aurora's own: it never gets a scale.
+void updateResolutionScale() {
+    const int multiple = config::get().resScale;
+    if (multiple <= 1 || s_window.width == 0 || s_window.height == 0 || s_renderMode.width == 0 ||
+        s_renderMode.height == 0) {
+        return;
+    }
+    VISetFrameBufferScale(
+        getFrameBufferScale(s_window, s_renderMode, multiple, getMaxFrameBufferSize()));
+}
+
 } // namespace
 
 // ---------------------------------------------------------------------------
 // Frames
 // ---------------------------------------------------------------------------
+
+void start(uint32_t windowWidth, uint32_t windowHeight) {
+    s_window = {windowWidth, windowHeight};
+    updateResolutionScale();
+}
 
 bool pollEvents() {
     bool open = true;
@@ -67,6 +104,12 @@ bool pollEvents() {
          event++) {
         if (event->type == AURORA_EXIT) {
             open = false;
+        } else if (event->type == AURORA_WINDOW_RESIZED ||
+                   event->type == AURORA_DISPLAY_SCALE_CHANGED) {
+            s_window = {event->windowSize.native_fb_width, event->windowSize.native_fb_height};
+            updateResolutionScale();
+        } else if (event->type == AURORA_SDL_EVENT && event->sdl.type == SDL_EVENT_KEY_DOWN) {
+            input_aurora::handleHotkey(event->sdl.key);
         }
     }
     return open;
@@ -90,7 +133,10 @@ void shutdownAndExit(int code) {
 }
 
 void configureVideo(const void* renderMode) {
-    VIConfigure(static_cast<const GXRenderModeObj*>(renderMode));
+    const auto* mode = static_cast<const GXRenderModeObj*>(renderMode);
+    VIConfigure(mode);
+    s_renderMode = {mode->fbWidth, mode->efbHeight};
+    updateResolutionScale();
 }
 
 // ---------------------------------------------------------------------------

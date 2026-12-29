@@ -215,6 +215,7 @@ set(TNS_PLATFORM_COMMON_SOURCES
     src/tns/mem/heap_common.cpp
     src/tns/mtx/mtx.cpp
     src/tns/mtx/vec_quat.cpp
+    src/tns/config/config.cpp
     src/tns/fs/arc.cpp
     src/tns/fs/disc_nod.cpp
     src/tns/fs/dvd.cpp
@@ -294,6 +295,8 @@ target_link_libraries(TheNextStory_headless PRIVATE tns_common Threads::Threads)
 enable_testing()
 add_executable(tns_tests EXCLUDE_FROM_ALL
     tests/main.cpp
+    tests/config_test.cpp
+    tests/resolution_scale_test.cpp
     tests/save_format_test.cpp
     tests/thp_test.cpp
     $<TARGET_OBJECTS:tns_game>

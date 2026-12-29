@@ -219,8 +219,8 @@ void Sound3DCalculator::CalcPanDpl2(const math::VEC3& rPosition,
     // clang-format on
 
     f32 cosAvg =
-        (std::cosf(frontSpeakerAngle) + std::cosf(rearSpeakerAngle)) / 2.0f;
-    f32 rearFactor = cosAvg / (cosAvg + -std::cosf(rearSpeakerAngle));
+        (::cosf(frontSpeakerAngle) + ::cosf(rearSpeakerAngle)) / 2.0f;
+    f32 rearFactor = cosAvg / (cosAvg + -::cosf(rearSpeakerAngle));
 
     panLR *= panRange;
     panFR *= panRange;

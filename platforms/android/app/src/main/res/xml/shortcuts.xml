@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="change_disc"
+        android:shortcutLongLabel="@string/disc_change"
+        android:shortcutShortLabel="@string/disc_change_short">
+        <intent
+            android:action="org.thenextstory.action.CHANGE_DISC"
+            android:targetClass="org.thenextstory.TheNextStoryActivity"
+            android:targetPackage="org.thenextstory" />
+    </shortcut>
+</shortcuts>

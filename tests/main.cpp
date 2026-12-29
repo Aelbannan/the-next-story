@@ -13,6 +13,8 @@ atn::Task* gRootTask;
 SystemProfiler* gSystemProfiler;
 
 int main(int argc, char** argv) {
+    tns_tests::testConfig();
+    tns_tests::testResolutionScale();
     tns_tests::testSaveFormat();
     tns_tests::testThp();
     for (int i = 1; i < argc; i++) {

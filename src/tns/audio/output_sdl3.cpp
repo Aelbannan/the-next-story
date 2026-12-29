@@ -2,6 +2,8 @@
 
 #include "audio_output.hpp"
 
+#include "../../../include/tns/config.hpp"
+
 #include <SDL3/SDL.h>
 
 #include <mutex>
@@ -52,6 +54,13 @@ bool openOutput(int sampleRate) {
     spec.freq = sampleRate;
     sStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
                                         &spec, nullptr, nullptr);
+    // The device starts paused, so nothing is heard before the volume is set
+    const tns::config::Config& config = tns::config::get();
+    const float gain =
+        config.mute ? 0.0f : static_cast<float>(config.volume) / tns::config::MAX_VOLUME;
+    if (sStream != nullptr && gain != 1.0f && !SDL_SetAudioStreamGain(sStream, gain)) {
+        SDL_Log("audio: %s", SDL_GetError());
+    }
     if (sStream == nullptr || !SDL_ResumeAudioStreamDevice(sStream)) {
         SDL_Log("audio: %s", SDL_GetError());
         SDL_DestroyAudioStream(sStream);

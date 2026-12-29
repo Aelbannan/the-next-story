@@ -46,3 +46,32 @@ set(Rust_CARGO_TARGET aarch64-linux-android CACHE STRING "Rust target triple")
 set(CMAKE_DISABLE_FIND_PACKAGE_PkgConfig ON)
 set(CMAKE_DISABLE_FIND_PACKAGE_zstd ON)
 set(FT_DISABLE_BZIP2 ON CACHE BOOL "") # Freetype looks for it with pkg-config in its own way
+
+# ---------------------------------------------------------------------------
+# Java
+# ---------------------------------------------------------------------------
+
+# SDL's activity compares its version with the library's when it starts. Runs at the end of
+# CMakeLists.txt, when Aurora has fetched SDL.
+function(_tns_android_check_sdl_java)
+    if (NOT AURORA_SDL3_JAVA_SOURCE_DIR)
+        return() # TNS_ENABLE_AURORA is off
+    endif ()
+    set(_ours "${CMAKE_SOURCE_DIR}/platforms/android/app/src/main/java/org/libsdl/app")
+    file(GLOB _files RELATIVE "${AURORA_SDL3_JAVA_SOURCE_DIR}/org/libsdl/app"
+        "${AURORA_SDL3_JAVA_SOURCE_DIR}/org/libsdl/app/*.java")
+    foreach (_file IN LISTS _files)
+        execute_process(
+            COMMAND ${CMAKE_COMMAND} -E compare_files --ignore-eol
+                "${AURORA_SDL3_JAVA_SOURCE_DIR}/org/libsdl/app/${_file}" "${_ours}/${_file}"
+            RESULT_VARIABLE _differs
+            OUTPUT_QUIET ERROR_QUIET)
+        if (_differs)
+            message(WARNING "${_ours}/${_file} is not from the SDL release that Aurora uses. "
+                "Run platforms/android/scripts/sync-sdl-java.sh.")
+            return()
+        endif ()
+    endforeach ()
+endfunction()
+
+cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL _tns_android_check_sdl_java)

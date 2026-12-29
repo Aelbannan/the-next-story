@@ -2,8 +2,15 @@
 
 #include "screenshot.hpp"
 
+#include "../../../include/tns/config.hpp"
+
 #include <dolphin/gx.h>
 #include <dolphin/gx/GXAurora.h>
+
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_iostream.h>
+#include <SDL3/SDL_time.h>
 
 #include <algorithm>
 #include <array>
@@ -11,6 +18,7 @@
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace tns {
@@ -25,6 +33,7 @@ struct Settings {
 
 struct Capture {
     AuroraReadbackStream stream = 0;
+    std::string path;
     uint32_t frame = 0;
     uint32_t width = 0;
     uint32_t height = 0;
@@ -33,9 +42,7 @@ struct Capture {
 const Settings& settings() {
     static const Settings result = [] {
         Settings s;
-        if (const char* path = std::getenv("TNS_SCREENSHOT_PATH")) {
-            s.path = path;
-        }
+        s.path = config::getEnvironment("TNS_SCREENSHOT_PATH");
         if (const char* list = std::getenv("TNS_SCREENSHOT_FRAME")) {
             while (*list != '\0') {
                 char* end;
@@ -55,6 +62,8 @@ const Settings& settings() {
     return result;
 }
 
+std::string s_userDirectory;
+bool s_requested = false;
 size_t s_nextFrame = 0;
 std::vector<Capture> s_captures;
 
@@ -137,12 +146,7 @@ bool writePng(const std::string& path, uint32_t width, uint32_t height,
     appendChunk(file, "IDAT", zlib);
     appendChunk(file, "IEND", {});
 
-    std::FILE* out = std::fopen(path.c_str(), "wb");
-    if (out == nullptr) {
-        return false;
-    }
-    const bool written = std::fwrite(file.data(), 1, file.size(), out) == file.size();
-    return std::fclose(out) == 0 && written;
+    return SDL_SaveFile(path.c_str(), file.data(), file.size()); // unlike fopen, takes UTF-8 on Windows
 }
 
 std::string getPath(uint32_t frame) {
@@ -158,6 +162,35 @@ std::string getPath(uint32_t frame) {
     return path;
 }
 
+// Named after the current time. Empty if there is no place for it.
+std::string makeRequestedPath() {
+    const std::string directory = s_userDirectory + "screenshots";
+    SDL_Time now;
+    SDL_DateTime date;
+    if (s_userDirectory.empty() || !SDL_CreateDirectory(directory.c_str()) ||
+        !SDL_GetCurrentTime(&now) || !SDL_TimeToDateTime(now, &date, true)) {
+        return "";
+    }
+    char name[96];
+    std::snprintf(name, sizeof(name), "/tns_%04d-%02d-%02d_%02d-%02d-%02d-%03d.png", date.year,
+                  date.month, date.day, date.hour, date.minute, date.second,
+                  date.nanosecond / 1000000);
+    return directory + name;
+}
+
+void startCapture(const std::string& path, uint32_t frame) {
+    Capture c;
+    c.path = path;
+    c.frame = frame;
+    c.stream = AuroraReadbackCreateStream();
+    if (AuroraReadbackCaptureColor(c.stream, 0, &c.width, &c.height) != GX_TRUE) {
+        std::fprintf(stderr, "[screenshot] cannot capture frame %u\n", c.frame);
+        AuroraReadbackDestroyStream(c.stream);
+        return;
+    }
+    s_captures.push_back(std::move(c));
+}
+
 } // namespace
 
 static bool willCapture(uint32_t frame) {
@@ -171,27 +204,31 @@ static bool willCapture(uint32_t frame) {
     return s_nextFrame < s.frames.size() && frame >= s.frames[s_nextFrame];
 }
 
-void capture(uint32_t frame) {
-    if (!willCapture(frame)) {
-        return;
-    }
-    const Settings& s = settings();
+void setUserDirectory(const std::string& directory) { s_userDirectory = directory; }
 
-    Capture c;
-    c.frame = s.frames.empty() ? frame : s.frames[s_nextFrame];
-    s_nextFrame++;
-    c.stream = AuroraReadbackCreateStream();
-    if (AuroraReadbackCaptureColor(c.stream, 0, &c.width, &c.height) != GX_TRUE) {
-        std::fprintf(stderr, "[screenshot] cannot capture frame %u\n", c.frame);
-        AuroraReadbackDestroyStream(c.stream);
-        return;
+void request() { s_requested = true; }
+
+void capture(uint32_t frame) {
+    if (s_requested) {
+        s_requested = false;
+        const std::string path = makeRequestedPath();
+        if (path.empty()) {
+            std::fprintf(stderr, "[screenshot] no directory to save to: %s\n", SDL_GetError());
+        } else {
+            startCapture(path, frame);
+        }
     }
-    s_captures.push_back(c);
+    if (willCapture(frame)) {
+        const Settings& s = settings();
+        const uint32_t wanted = s.frames.empty() ? frame : s.frames[s_nextFrame];
+        s_nextFrame++;
+        startCapture(getPath(wanted), wanted);
+    }
 }
 
 void update() {
     for (size_t i = 0; i < s_captures.size();) {
-        const Capture c = s_captures[i];
+        const Capture& c = s_captures[i];
         std::vector<uint8_t> rgba(size_t{c.width} * c.height * 4);
         AuroraReadbackDest dest = {0, rgba.data(), static_cast<u32>(rgba.size()), GX_FALSE};
         AuroraReadbackGet(c.stream, &dest, 1);
@@ -200,12 +237,11 @@ void update() {
             continue;
         }
 
-        const std::string path = getPath(c.frame);
-        if (writePng(path, c.width, c.height, rgba)) {
-            std::printf("[screenshot] frame %u: %s, %ux%u\n", c.frame, path.c_str(), c.width,
+        if (writePng(c.path, c.width, c.height, rgba)) {
+            std::printf("[screenshot] frame %u: %s, %ux%u\n", c.frame, c.path.c_str(), c.width,
                         c.height);
         } else {
-            std::fprintf(stderr, "[screenshot] cannot write %s\n", path.c_str());
+            std::fprintf(stderr, "[screenshot] cannot write %s: %s\n", c.path.c_str(), SDL_GetError());
         }
         AuroraReadbackDestroyStream(c.stream);
         s_captures.erase(s_captures.begin() + i);

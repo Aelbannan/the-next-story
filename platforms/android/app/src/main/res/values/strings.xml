@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">The Next Story</string>
+    <string name="disc_title">Disc image needed</string>
+    <string name="disc_message">Choose your own .rvz, .iso or .wbfs image of The Last Story (Wii). It is copied into the app\'s storage, which can take several minutes.</string>
+    <string name="disc_choose">Choose file</string>
+    <string name="disc_change">Choose another disc image</string>
+    <string name="disc_change_short">Change disc</string>
+    <string name="disc_quit">Quit</string>
+    <string name="disc_copying">Copying the disc image…</string>
+    <string name="disc_error_no_picker">This device has no file picker. See the README for how to copy the disc image with adb.</string>
+    <string name="disc_error_format">That file is not a Wii .rvz, .iso or .wbfs disc image.</string>
+    <string name="disc_error_space">Not enough free storage: %1$s needed, %2$s free.</string>
+    <string name="disc_error_copy">The disc image could not be copied: %1$s</string>
+</resources>

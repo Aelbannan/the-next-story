@@ -1,0 +1,75 @@
+plugins {
+    id 'com.android.application'
+}
+
+def repoDir = rootProject.projectDir.parentFile.parentFile
+
+// The file VERSION, or the tag of a release build: -PTNS_VERSION=1.2.3
+def tnsVersion = (findProperty('TNS_VERSION') ?: new File(repoDir, 'VERSION').text).trim()
+def versionParts = (tnsVersion =~ /^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/)
+if (!versionParts.matches()) {
+    throw new GradleException("'${tnsVersion}' is not a version like 1.2.3 or 1.2.3-rc1")
+}
+def (vMajor, vMinor, vPatch) = [1, 2, 3].collect { versionParts.group(it).toInteger() }
+// Android only installs an update over an app if this does not go down, and allows 2100000000
+if (vMajor > 2099 || vMinor > 999 || vPatch > 999) {
+    throw new GradleException("'${tnsVersion}' does not fit into a versionCode")
+}
+
+android {
+    namespace 'org.thenextstory'
+    compileSdk 35
+    // r29. Keep in step with .github/workflows/build.yml
+    ndkVersion '29.0.14206865'
+
+    defaultConfig {
+        applicationId 'org.thenextstory'
+        minSdk 28
+        targetSdk 35
+        versionCode vMajor * 1000000 + vMinor * 1000 + vPatch
+        versionName tnsVersion
+
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+
+        externalNativeBuild {
+            cmake {
+                // The rest of the native configuration is in cmake/Android.cmake
+                arguments '-DANDROID_STL=c++_static',
+                    // 16 KB pages
+                    '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON',
+                    '-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384',
+                    // For debug APKs too: an unoptimised game is too slow to play
+                    '-DCMAKE_BUILD_TYPE=RelWithDebInfo',
+                    '-DTNS_ENABLE_AURORA=ON',
+                    "-DTNS_VERSION=${tnsVersion}"
+                targets 'TheNextStory' // libmain.so
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path new File(repoDir, 'CMakeLists.txt')
+            version '3.31.6'
+        }
+    }
+
+    sourceSets {
+        main {
+            // AuroraSurface, the Java half of Aurora's window
+            java.srcDir new File(repoDir, 'extern/aurora/platforms/android/java')
+        }
+    }
+
+    lint {
+        abortOnError false
+    }
+}

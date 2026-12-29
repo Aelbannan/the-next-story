@@ -1,14 +1,13 @@
 // Entry point of TheNextStory: opens the window and runs the game in it. This file
 // only sees Aurora's headers.
 //
-// --disc <path>      the disc image to play: .rvz, .iso, .wbfs, ...
-// --data-dir <path>  the directory with the files of the disc, used if there is no disc image
-//
-// Without them the environment variables TNS_DISC_IMAGE and TNS_DATA_DIR say where the game is, see
-// fs/dvd.cpp.
+// --help lists the options. They are settings of tns/config.hpp.
 
+#include "../../include/tns/config.hpp"
 #include "audio/audio_output.hpp"
 #include "fs/disc_nod.hpp"
+#include "gfx_aurora/aurora_host.hpp"
+#include "gfx_aurora/screenshot.hpp"
 #include "gfx_aurora/vi_aurora.hpp"
 
 #include <aurora/aurora.h>
@@ -16,10 +15,13 @@
 #include <dolphin/gx.h>
 
 #include <SDL3/SDL_filesystem.h>
+#ifdef __ANDROID__
+#include <SDL3/SDL_system.h>
+#endif
 
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
+#include <string>
 
 // The game's main(), in src/main.cpp
 extern "C" int tns_game_main();
@@ -52,63 +54,54 @@ void log(AuroraLogLevel level, const char* module, const char* message, unsigned
     }
 }
 
-struct PathOption {
-    const char* name;
-    void (*set)(const char* path);
-};
-
-const PathOption PATH_OPTIONS[] = {
-    {"--disc", &tns::disc::setImagePath},
-    {"--data-dir", &tns::disc::setDataFolder},
-};
-
-// Takes both "--disc path" and "--disc=path". The arguments are UTF-8 on every host: on Windows SDL
-// makes them from the wide command line. False if a path is missing. Another option is not taken for
-// the path: one that starts with "--" needs the form with "=".
-bool parseArguments(int argc, char* argv[]) {
-    for (int i = 1; i < argc; i++) {
-        const PathOption* found = nullptr;
-        const char* path = nullptr;
-        for (const PathOption& option : PATH_OPTIONS) {
-            const size_t length = std::strlen(option.name);
-            if (std::strncmp(argv[i], option.name, length) != 0) {
-                continue;
-            }
-            if (argv[i][length] == '=') {
-                found = &option;
-                path = argv[i] + length + 1;
-            } else if (argv[i][length] == '\0') {
-                found = &option;
-                const bool hasPath = i + 1 < argc && std::strncmp(argv[i + 1], "--", 2) != 0;
-                path = hasPath ? argv[++i] : "";
-            }
-            if (found != nullptr) {
-                break;
-            }
-        }
-
-        if (found == nullptr) {
-            std::fprintf(stderr, "Unknown argument '%s' ignored\n", argv[i]);
-        } else if (path[0] == '\0') {
-            std::fprintf(stderr, "%s needs a path\n", found->name);
-            return false;
-        } else {
-            found->set(path);
-        }
+void loadConfig(const tns::config::CommandLine& commandLine, const char* userPath) {
+    std::string path = commandLine.configPath;
+    if (path.empty() && userPath != nullptr) {
+        path = std::string(userPath) + "tns.ini";
     }
-    return true;
+    tns::config::Warnings warnings;
+    const tns::config::Config config =
+        tns::config::load(path, commandLine, &tns::config::getEnvironment, warnings);
+    for (const std::string& warning : warnings) {
+        std::fprintf(stderr, "[config] %s\n", warning.c_str());
+    }
+    tns::config::set(config);
+
+    // These include the environment variables, which the DVD code would otherwise read itself
+    tns::disc::setImagePath(config.discPath.c_str());
+    tns::disc::setDataFolder(config.dataDir.c_str());
+}
+
+// The folder that "screenshots" goes in, with a separator at its end.
+std::string getScreenshotParent(const char* userPath) {
+#ifdef __ANDROID__
+    // The user cannot reach the other one. This is where the activity keeps tns.ini and the saves.
+    if (const char* external = SDL_GetAndroidExternalStoragePath()) {
+        return std::string(external) + "/";
+    }
+#endif
+    return userPath != nullptr ? userPath : "";
 }
 
 } // namespace
 
 // aurora/main.h renames this: Aurora's own main() calls it
 int main(int argc, char* argv[]) {
-    if (!parseArguments(argc, argv)) {
+    const tns::config::CommandLine commandLine = tns::config::parseCommandLine(argc, argv);
+    if (commandLine.help) {
+        std::fputs(tns::config::getHelpText(), stdout);
+        return EXIT_SUCCESS;
+    }
+    if (!commandLine.error.empty()) {
+        std::fprintf(stderr, "TheNextStory: %s\n\n%s", commandLine.error.c_str(),
+                     tns::config::getHelpText());
         return EXIT_FAILURE;
     }
 
     // Never freed: Aurora copies it, and the process ends with it
     const char* dataPath = SDL_GetPrefPath(nullptr, "TheNextStory");
+    loadConfig(commandLine, dataPath);
+    tns::screenshot::setUserDirectory(getScreenshotParent(dataPath));
 
     AuroraConfig config = {};
     config.appName = "The Next Story";
@@ -116,13 +109,15 @@ int main(int argc, char* argv[]) {
     config.cachePath = dataPath;
     config.vsync = true;
     config.emulateXfb = true; // the game ends its frames with GXCopyDisp
+    config.startFullscreen = tns::config::get().fullscreen;
     config.windowPosX = -1;
     config.windowPosY = -1;
     config.windowWidth = 1280;
     config.windowHeight = 720;
     config.logCallback = &log;
     config.logLevel = LOG_INFO;
-    aurora_initialize(argc, argv, &config);
+    const AuroraInfo info = aurora_initialize(argc, argv, &config);
+    tns::aurora_host::start(info.windowSize.native_fb_width, info.windowSize.native_fb_height);
 
     // SCGetAspectRatio says 16:9, so the game's 640x448 picture is anamorphic
     AuroraSetViewportPolicy(AURORA_VIEWPORT_STRETCH);

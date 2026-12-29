@@ -2,17 +2,19 @@
 
 #include "input_aurora.hpp"
 
+#include "../../../include/tns/config.hpp"
+#include "screenshot.hpp"
+
 #include <aurora/pad.hpp>
 #include <aurora/wpad.h>
 #include <aurora/wpad.hpp>
+#include <dolphin/vi.h>
 
+#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_gamepad.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_scancode.h>
 
-#include <cstdio>
-#include <cstdlib>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -108,18 +110,6 @@ void bindGamepad() {
     });
 }
 
-uint32_t getDevice() {
-    const char* env = std::getenv("TNS_CONTROLLER");
-    const std::string_view name = env != nullptr ? env : "";
-    if (name == "nunchuk") {
-        return WPAD_DEV_FREESTYLE;
-    }
-    if (!name.empty() && name != "classic") {
-        std::fprintf(stderr, "[tns] TNS_CONTROLLER: '%s' is neither classic nor nunchuk\n", env);
-    }
-    return WPAD_DEV_CLASSIC;
-}
-
 } // namespace
 
 void init() {
@@ -131,9 +121,21 @@ void init() {
 
     bindKeyboard();
     bindGamepad();
-    const uint32_t device = getDevice();
+    const bool isNunchuk = config::get().controller == config::Controller::Nunchuk;
+    const uint32_t device = isNunchuk ? WPAD_DEV_FREESTYLE : WPAD_DEV_CLASSIC;
     for (int32_t chan = 0; chan < WPAD_MAX_CONTROLLERS; chan++) {
         aurora_wpad_set_device(chan, device);
+    }
+}
+
+void handleHotkey(const SDL_KeyboardEvent& key) {
+    if (key.repeat) {
+        return;
+    }
+    if (key.scancode == SDL_SCANCODE_F11) {
+        VISetWindowFullscreen(!VIGetWindowFullscreen());
+    } else if (key.scancode == SDL_SCANCODE_F12) {
+        screenshot::request();
     }
 }
 

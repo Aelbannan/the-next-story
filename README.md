@@ -41,6 +41,26 @@ All Wii byte-matching, MWCC compiler, and decompilation harness tooling has been
 
 ---
 
+## Settings
+
+All enhancements are off by default, so the game plays like the Wii version. Options of the command line override environment variables, which override `tns.ini`. The game makes that file on its first run, on Windows in `%APPDATA%\TheNextStory`. `TheNextStory --help` lists the options.
+
+| `tns.ini` | Option | Variable | Values (default first) |
+| --- | --- | --- | --- |
+| `disc` | `--disc` | `TNS_DISC_IMAGE` | Path of the disc image (`.rvz`, `.iso`, `.wbfs`) |
+| `data_dir` | `--data-dir` | `TNS_DATA_DIR` | Folder with the files of the disc, used without a disc image |
+| `res_scale` | `--res-scale` | `TNS_RES_SCALE` | `1` to `4`: internal resolution, in multiples of the window's |
+| `fullscreen` | `--fullscreen`, `--windowed` | `TNS_FULLSCREEN` | `false`, `true` |
+| `controller` | `--controller` | `TNS_CONTROLLER` | `classic`, `nunchuk` |
+| `volume` | `--volume` | `TNS_VOLUME` | `100` down to `0` |
+| `mute` | `--mute` | `TNS_MUTE` | `false`, `true` |
+
+`--config <path>` uses another settings file. **F11** switches between window and fullscreen, **F12** saves a screenshot in the folder `screenshots` beside the default `tns.ini`.
+
+For Android see [`platforms/android/README.md`](platforms/android/README.md).
+
+---
+
 ## Codebase Layout
 
 | Directory | Subsystem | Role |

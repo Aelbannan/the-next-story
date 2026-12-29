@@ -73,7 +73,7 @@ inline f32 FAbs(register f32 x) {
 }
 
 inline f32 FCeil(f32 x) {
-    return std::ceilf(x);
+    return ::ceilf(x);
 }
 
 inline f32 FExp(f32 x) {
@@ -81,7 +81,7 @@ inline f32 FExp(f32 x) {
 }
 
 inline f32 FFloor(f32 x) {
-    return std::floorf(x);
+    return ::floorf(x);
 }
 
 inline f32 FInv(register f32 x) {
@@ -107,11 +107,11 @@ inline f32 FInv(register f32 x) {
 }
 
 inline f32 FMod(f32 x, f32 y) {
-    return std::fmodf(x, y);
+    return ::fmodf(x, y);
 }
 
 inline f32 FModf(f32 x, f32* pY) {
-    return std::modff(x, pY);
+    return ::modff(x, pY);
 }
 
 inline f32 FSqrt(f32 x) {

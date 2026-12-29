@@ -25,7 +25,7 @@ int DWC_GetCommonValueString(const char* key, char* value, const char* buffer, c
 // Random number below max, or any number if max is 0.
 u32 DWCi_GetMathRand32(u32 max);
 
-u32 _StrLenW(const u16* text);
+u32 _StrLenW(const wchar_t* text);
 
 #ifdef __cplusplus
 }

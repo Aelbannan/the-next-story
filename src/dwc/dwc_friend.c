@@ -258,7 +258,7 @@ BOOL DWC_SavePublicDataAsync(char* data, void* param) {
     return TRUE;
 }
 
-void DWCi_FriendInit(DWCFriendControl* control, GPConnection* connection, const u16* playerName, DWCAccount* list,
+void DWCi_FriendInit(DWCFriendControl* control, GPConnection* connection, const wchar_t* playerName, DWCAccount* list,
                  int listLength) {
     int i;
 

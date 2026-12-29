@@ -11,6 +11,10 @@ namespace aurora_host {
 
 // --- Frames. Only for the thread that runs the window. ---
 
+// Once, after aurora_initialize: the size of the window in pixels, which the internal resolution
+// depends on.
+void start(uint32_t windowWidth, uint32_t windowHeight);
+// Also handles the hotkeys (input_aurora.hpp).
 // False once the user asked to close the window.
 bool pollEvents();
 // False while there is nothing to draw to.

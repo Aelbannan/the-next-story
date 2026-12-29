@@ -63,7 +63,7 @@ typedef struct DWCFriendControl {
     /* 0x23 */ u8 svUpdateComplete;
     /* 0x24 */ u32 persCallbackLevel;
     /* 0x28 */ int profileID;
-    /* 0x2C */ const u16* playerName;
+    /* 0x2C */ const wchar_t* playerName;
     /* 0x30 */ DWCUpdateServersCallback updateCallback;
     /* 0x34 */ void* updateParam;
     /* 0x38 */ DWCFriendStatusCallback statusCallback;
@@ -80,7 +80,7 @@ typedef struct DWCFriendControl {
 } DWCFriendControl;
 
 u8 DWC_GetFriendStatusSC(const DWCAccount* account, u8* maxEntry, u8* numEntry, char* statusString);
-void DWCi_FriendInit(DWCFriendControl* control, GPConnection* connection, const u16* playerName, DWCAccount* list,
+void DWCi_FriendInit(DWCFriendControl* control, GPConnection* connection, const wchar_t* playerName, DWCAccount* list,
                  int listLength);
 void DWCi_FriendProcess(void);
 BOOL DWCi_IsUpdatingServers(void);

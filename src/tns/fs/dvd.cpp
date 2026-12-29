@@ -1,8 +1,10 @@
 // DVD: the disc's files, read from a disc image or from a host directory. The first of these that
 // has files is used:
 //
-// 1. the disc image of --disc, or TNS_DISC_IMAGE if neither --disc nor --data-dir is given
-// 2. the directory of --data-dir, or TNS_DATA_DIR, or ./orig/SLSEXJ/files
+// 1. the disc image of setImagePath, or TNS_DISC_IMAGE if neither it nor setDataFolder gave a path
+// 2. the directory of setDataFolder, or TNS_DATA_DIR, or ./orig/SLSEXJ/files
+//
+// The windowed game calls these two with its settings (tns/config.hpp).
 //
 // Builds without nod (TNS_HAS_NOD) only read directories.
 //
@@ -217,7 +219,7 @@ bool useDiscImage(Table& entries, const HostString& path) {
     return true;
 }
 
-// The paths of the command line, empty if not given.
+// The paths of setImagePath and setDataFolder, empty if not given.
 HostString& imageOption() {
     static NeverDestroyed<HostString> sPath;
     return sPath.get();
