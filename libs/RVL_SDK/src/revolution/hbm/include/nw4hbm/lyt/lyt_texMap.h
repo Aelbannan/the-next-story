@@ -192,6 +192,10 @@ private:
     u8 PADDING[4];    // at 0x1C (retail TexMap entries are 32 bytes)
 };
 
+// Material keeps GXTexObj in these. With 64-bit pointers the sizes differ, so
+// index an array of them as TexMap, never as GXTexObj.
+static_assert(sizeof(TexMap) >= sizeof(GXTexObj));
+
 } // namespace lyt
 } // namespace nw4hbm
 

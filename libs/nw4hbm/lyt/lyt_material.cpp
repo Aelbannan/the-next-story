@@ -276,9 +276,9 @@ Material::Material(const res::Material* pRes, const ResBlockSet& rBlockSet) {
         reinterpret_cast<const res::TexMap*>(reinterpret_cast<const u8*>(pRes) + offset);
     offset += pRes->resNum.GetTexMapNum() * sizeof(res::TexMap);
 
-    const TexSRT* const pResTexSrt =
-        reinterpret_cast<const TexSRT*>(reinterpret_cast<const u8*>(pRes) + offset);
-    offset += pRes->resNum.GetTexSRTNum() * sizeof(TexSRT);
+    const res::TexSRT* const pResTexSrt =
+        reinterpret_cast<const res::TexSRT*>(reinterpret_cast<const u8*>(pRes) + offset);
+    offset += pRes->resNum.GetTexSRTNum() * sizeof(res::TexSRT);
 
     const TexCoordGen* const pResTexCoordGen =
         reinterpret_cast<const TexCoordGen*>(reinterpret_cast<const u8*>(pRes) + offset);
@@ -376,14 +376,14 @@ Material::Material(const res::Material* pRes, const ResBlockSet& rBlockSet) {
         if (indTexSrtNum != 0) {
             TexSRT* const pIndTexSrt = GetIndTexSRTAry();
 
-            const TexSRT* const pResIndTexSrt =
-                detail::ConvertOffsToPtr<TexSRT>(pRes, offset);
+            const res::TexSRT* const pResIndTexSrt =
+                detail::ConvertOffsToPtr<res::TexSRT>(pRes, offset);
 
             for (int i = 0; i < indTexSrtNum; i++) {
                 pIndTexSrt[i] = pResIndTexSrt[i];
             }
         }
-        offset += pRes->resNum.GetIndTexSRTNum() * sizeof(TexSRT);
+        offset += pRes->resNum.GetIndTexSRTNum() * sizeof(res::TexSRT);
 
         if (indStageNum != 0) {
             SetIndStageNum(indStageNum);
@@ -600,7 +600,8 @@ void Material::SetTexCoordGenNum(u8 num) {
 }
 
 void Material::SetTextureNoWrap(u8 idx, TPLPalette* pTpl) {
-    GXTexObj* const pTexObj = reinterpret_cast<GXTexObj*>(GetTexMapAry()) + idx;
+    GXTexObj* const pTexObj =
+        reinterpret_cast<GXTexObj*>(&GetTexMapAry()[idx]);
 
     GXTexWrapMode wrapS = GXGetTexObjWrapS(pTexObj);
     GXTexWrapMode wrapT = GXGetTexObjWrapT(pTexObj);
@@ -610,7 +611,8 @@ void Material::SetTextureNoWrap(u8 idx, TPLPalette* pTpl) {
 }
 
 void Material::SetTexture(u8 idx, const GXTexObj& rTexObj) {
-    GXTexObj* const pTexObj = reinterpret_cast<GXTexObj*>(GetTexMapAry()) + idx;
+    GXTexObj* const pTexObj =
+        reinterpret_cast<GXTexObj*>(&GetTexMapAry()[idx]);
 
     *pTexObj = rTexObj;
     GXInitTexObjUserData(pTexObj, NULL);

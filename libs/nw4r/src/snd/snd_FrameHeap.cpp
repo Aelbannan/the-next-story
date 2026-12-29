@@ -20,7 +20,7 @@ bool FrameHeap::Create(void* pBase, u32 size) {
     }
 
     void* pEnd = static_cast<u8*>(pBase) + size;
-    pBase = ut::RoundUp(pBase, 4);
+    pBase = ut::RoundUp(pBase, sizeof(void*));
     if (pBase > pEnd) {
         return false;
     }
@@ -111,7 +111,7 @@ u32 FrameHeap::GetFreeSize() const {
 }
 
 bool FrameHeap::NewSection() {
-    void* pSection = MEMAllocFromFrmHeap(mHandle, sizeof(Section));
+    void* pSection = MEMAllocFromFrmHeapEx(mHandle, sizeof(Section), sizeof(void*));
     if (pSection == NULL) {
         return false;
     }

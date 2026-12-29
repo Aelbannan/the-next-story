@@ -142,11 +142,12 @@ inline bool IsCITexelFormat(GXTexFmt format) {
 }
 
 inline s32 GetSignatureInt(const char* pSignature) {
-    return *reinterpret_cast<const s32*>(pSignature);
+    // Same order as in FOURCC
+    return tns::be_load<s32>(pSignature);
 }
 
 inline const char* GetStrTableStr(const void* pTable, int index) {
-    const u32* pOffsetTbl = static_cast<const u32*>(pTable);
+    const be_u32* pOffsetTbl = static_cast<const be_u32*>(pTable);
     const char* pStringPool = static_cast<const char*>(pTable);
     return pStringPool + pOffsetTbl[index];
 }

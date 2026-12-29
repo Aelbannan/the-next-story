@@ -8,6 +8,7 @@
 #include <nw4hbm/ut/ut_LinkList.h>
 #include <nw4hbm/ut/ut_NonCopyable.h>
 #include <nw4hbm/ut/ut_Rect.h>
+#include <nw4hbm/ut/ut_ResEndian.h>
 #include <nw4hbm/ut/ut_ResFont.h>
 #include <nw4hbm/ut/ut_ResFontBase.h>
 #include <nw4hbm/ut/ut_RuntimeTypeInfo.h>

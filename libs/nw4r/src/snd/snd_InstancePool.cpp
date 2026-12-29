@@ -12,8 +12,8 @@ namespace detail {
 u32 PoolImpl::CreateImpl(void* pBuffer, u32 size, u32 stride) {
     BOOL old = OSDisableInterrupts();
 
-    u8* pPtr = static_cast<u8*>(ut::RoundUp(pBuffer, 4));
-    stride = ut::RoundUp(stride, 4);
+    u8* pPtr = static_cast<u8*>(ut::RoundUp(pBuffer, sizeof(void*)));
+    stride = ut::RoundUp<u32>(stride, sizeof(void*));
 
     // Account for the aligned buffer address
     u32 length = (size - ut::GetOffsetFromPtr(pBuffer, pPtr)) / stride;

@@ -4,6 +4,8 @@
 
 #include <nw4r/ut.h>
 
+#include <cstddef>
+
 namespace nw4r {
 namespace snd {
 namespace detail {
@@ -17,27 +19,32 @@ namespace SeqFile {
 
 struct Header {
     ut::BinaryFileHeader fileHeader; // at 0x0
-    u32 dataBlockOffset;             // at 0x10
-    u32 dataBlockSize;               // at 0x14
-    u32 labelBlockOffset;            // at 0x18
-    u32 labelBlockSize;              // at 0x1C
+    be_u32 dataBlockOffset;          // at 0x10
+    be_u32 dataBlockSize;            // at 0x14
+    be_u32 labelBlockOffset;         // at 0x18
+    be_u32 labelBlockSize;           // at 0x1C
 };
 
 struct LabelInfo {
-    u32 offset;   // at 0x0
-    u32 nameLen;  // at 0x4
+    be_u32 offset;   // at 0x0
+    be_u32 nameLen;  // at 0x4
     char name[1]; // at 0x8
 };
 
 struct LabelBlock {
     ut::BinaryBlockHeader blockHeader; // at 0x0
-    Util::Table<u32> labelInfoTable;   // at 0x8
+    Util::Table<be_u32> labelInfoTable;   // at 0x8
 };
 
 struct DataBlock {
     ut::BinaryBlockHeader blockHeader; // at 0x0
-    u32 baseOffset;                    // at 0x8
+    be_u32 baseOffset;                 // at 0x8
 };
+
+static_assert(sizeof(Header) == 0x20);
+static_assert(offsetof(LabelInfo, name) == 0x8);
+static_assert(offsetof(LabelBlock, labelInfoTable) == 0x8);
+static_assert(offsetof(DataBlock, baseOffset) == 0x8);
 
 } // namespace SeqFile
 

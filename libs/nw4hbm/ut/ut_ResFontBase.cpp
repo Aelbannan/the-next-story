@@ -30,19 +30,19 @@ int ResFontBase::GetDescent() const {
 }
 
 int ResFontBase::GetBaselinePos() const {
-    return mFontInfo->pGlyph->baselinePos;
+    return GetTextureGlyph()->baselinePos;
 }
 
 int ResFontBase::GetCellHeight() const {
-    return mFontInfo->pGlyph->cellHeight;
+    return GetTextureGlyph()->cellHeight;
 }
 
 int ResFontBase::GetCellWidth() const {
-    return mFontInfo->pGlyph->cellWidth;
+    return GetTextureGlyph()->cellWidth;
 }
 
 int ResFontBase::GetMaxCharWidth() const {
-    return mFontInfo->pGlyph->maxCharWidth;
+    return GetTextureGlyph()->maxCharWidth;
 }
 
 Font::Type ResFontBase::GetType() const {
@@ -50,7 +50,7 @@ Font::Type ResFontBase::GetType() const {
 }
 
 GXTexFmt ResFontBase::GetTextureFormat() const {
-    return static_cast<GXTexFmt>(mFontInfo->pGlyph->sheetFormat);
+    return static_cast<GXTexFmt>(GetTextureGlyph()->sheetFormat.get());
 }
 
 int ResFontBase::GetLineFeed() const {
@@ -112,11 +112,11 @@ u16 ResFontBase::FindGlyphIndex(const FontCodeMap* pMap, u16 ch) const {
 
     case FONT_MAPMETHOD_SCAN: {
         struct CMapScanEntry {
-            u16 ccode; // at 0x0
-            u16 index; // at 0x2
+            be_u16 ccode; // at 0x0
+            be_u16 index; // at 0x2
         };
         struct CMapInfoScan {
-            u16 num;                 // at 0x0
+            be_u16 num;              // at 0x0
             CMapScanEntry entries[]; // at 0x2
         };
 
@@ -146,7 +146,7 @@ u16 ResFontBase::FindGlyphIndex(const FontCodeMap* pMap, u16 ch) const {
 }
 
 void ResFontBase::GetGlyphFromIndex(Glyph* pGlyph, u16 index) const {
-    const FontTextureGlyph* pTexGlyph = mFontInfo->pGlyph;
+    const FontTextureGlyph* pTexGlyph = GetTextureGlyph();
 
     u32 cellsInASheet = pTexGlyph->sheetRow * pTexGlyph->sheetLine;
 
@@ -159,12 +159,13 @@ void ResFontBase::GetGlyphFromIndex(Glyph* pGlyph, u16 index) const {
     u32 pixelX = unitX * (pTexGlyph->cellWidth + 1);
     u32 pixelY = unitY * (pTexGlyph->cellHeight + 1);
 
-    pGlyph->pTexture = pTexGlyph->sheetImage + glyphSheet * pTexGlyph->sheetSize;
+    pGlyph->pTexture = GetResourcePtr<u8>(pTexGlyph->ofsImage) +
+                       glyphSheet * pTexGlyph->sheetSize;
 
     pGlyph->widths = GetCharWidthsFromIndex(index);
     pGlyph->height = pTexGlyph->cellHeight;
 
-    pGlyph->texFormat = static_cast<GXTexFmt>(pTexGlyph->sheetFormat);
+    pGlyph->texFormat = static_cast<GXTexFmt>(pTexGlyph->sheetFormat.get());
 
     pGlyph->texWidth = pTexGlyph->sheetWidth;
     pGlyph->texHeight = pTexGlyph->sheetHeight;

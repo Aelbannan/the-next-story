@@ -2,6 +2,8 @@
 #define NW4R_SND_TYPES_H
 #include <nw4r/types_nw4r.h>
 
+#include <nw4r/ut/ut_ResEndian.h>
+
 namespace nw4r {
 namespace snd {
 
@@ -161,6 +163,32 @@ struct AdpcmLoopParam {
     u16 loop_yn1;        // at 0x2
     u16 loop_yn2;        // at 0x4
 };
+
+// ADPCM parameters in a file (big endian).
+struct ResAdpcmParamSet {
+    be_u16 coef[16];        // at 0x0
+    be_u16 gain;            // at 0x20
+    be_u16 pred_scale;      // at 0x22
+    be_u16 yn1;             // at 0x24
+    be_u16 yn2;             // at 0x26
+    be_u16 loop_pred_scale; // at 0x28
+    be_u16 loop_yn1;        // at 0x2A
+    be_u16 loop_yn2;        // at 0x2C
+
+    void Read(AdpcmParam* pParam, AdpcmLoopParam* pLoopParam) const {
+        for (int i = 0; i < 16; i++) {
+            pParam->coef[i] = coef[i];
+        }
+        pParam->gain = gain;
+        pParam->pred_scale = pred_scale;
+        pParam->yn1 = yn1;
+        pParam->yn2 = yn2;
+        pLoopParam->loop_pred_scale = loop_pred_scale;
+        pLoopParam->loop_yn1 = loop_yn1;
+        pLoopParam->loop_yn2 = loop_yn2;
+    }
+};
+static_assert(sizeof(ResAdpcmParamSet) == 0x2E);
 
 } // namespace detail
 } // namespace snd

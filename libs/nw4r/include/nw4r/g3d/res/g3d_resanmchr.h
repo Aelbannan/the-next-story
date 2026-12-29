@@ -64,7 +64,7 @@ struct ChrAnmResult {
  ******************************************************************************/
 struct ResAnmChrFrm32Data {
     union {
-        u32 fvsU32; // at 0x0
+        be_u32 fvsU32; // at 0x0
 
         struct {
             u8 frame; // at 0x0
@@ -72,36 +72,39 @@ struct ResAnmChrFrm32Data {
         } fvs;
     };
 };
+static_assert(sizeof(ResAnmChrFrm32Data) == 0x4);
 struct ResAnmChrFVS32Data {
-    f32 scale;                         // at 0x0
-    f32 offset;                        // at 0x4
+    be_f32 scale;                      // at 0x0
+    be_f32 offset;                     // at 0x4
     ResAnmChrFrm32Data frameValues[1]; // at 0x8
 };
 
 struct ResAnmChrFrm48Data {
-    s16 frame; // at 0x0
-    u16 value; // at 0x2
-    s16 slope; // at 0x4
+    be_s16 frame; // at 0x0
+    be_u16 value; // at 0x2
+    be_s16 slope; // at 0x4
 };
+static_assert(sizeof(ResAnmChrFrm48Data) == 0x6);
 struct ResAnmChrFVS48Data {
-    f32 scale;                         // at 0x0
-    f32 offset;                        // at 0x4
+    be_f32 scale;                      // at 0x0
+    be_f32 offset;                     // at 0x4
     ResAnmChrFrm48Data frameValues[1]; // at 0x8
 };
 
 struct ResAnmChrFrm96Data {
-    f32 frame; // at 0x0
-    f32 value; // at 0x4
-    f32 slope; // at 0x8
+    be_f32 frame; // at 0x0
+    be_f32 value; // at 0x4
+    be_f32 slope; // at 0x8
 };
+static_assert(sizeof(ResAnmChrFrm96Data) == 0xC);
 struct ResAnmChrFVS96Data {
     ResAnmChrFrm96Data frameValues[1]; // at 0x0
 };
 
 struct ResAnmChrFVSData {
-    u16 numFrameValues;        // at 0x0
+    be_u16 numFrameValues;     // at 0x0
     u8 PADDING_0x2[0x4 - 0x2]; // at 0x2
-    f32 invKeyFrameRange;      // at 0x4
+    be_f32 invKeyFrameRange;   // at 0x4
 
     union {
         ResAnmChrFVS32Data fvs32; // at 0x8
@@ -116,17 +119,17 @@ struct ResAnmChrFVSData {
  *
  ******************************************************************************/
 struct ResAnmChrCV8Data {
-    f32 scale;    // at 0x0
-    f32 offset;   // at 0x4
-    u8 values[1]; // at 0x8
+    be_f32 scale;  // at 0x0
+    be_f32 offset; // at 0x4
+    u8 values[1];  // at 0x8
 };
 struct ResAnmChrCV16Data {
-    f32 scale;     // at 0x0
-    f32 offset;    // at 0x4
-    u16 values[1]; // at 0x8
+    be_f32 scale;     // at 0x0
+    be_f32 offset;    // at 0x4
+    be_u16 values[1]; // at 0x8
 };
 struct ResAnmChrCV32Data {
-    f32 values[1]; // at 0x0
+    be_f32 values[1]; // at 0x0
 };
 
 struct ResAnmChrCVData {
@@ -215,32 +218,33 @@ struct ResAnmChrNodeData {
     };
 
     union AnmData {
-        s32 toResAnmChrAnmData; // at 0x0
-        f32 constValue;         // at 0x0
+        be_s32 toResAnmChrAnmData; // at 0x0
+        be_f32 constValue;         // at 0x0
     };
 
-    s32 name;        // at 0x0
-    u32 flags;       // at 0x4
+    be_s32 name;     // at 0x0
+    be_u32 flags;    // at 0x4
     AnmData anms[1]; // at 0x8
 };
 
 struct ResAnmChrInfoData {
-    u16 numFrame;            // at 0x0
-    u16 numNode;             // at 0x2
-    AnmPolicy policy;        // at 0x4
-    ScalingRule scalingRule; // at 0x8
+    be_u16 numFrame;                      // at 0x0
+    be_u16 numNode;                       // at 0x2
+    ut::ResEnum<AnmPolicy> policy;        // at 0x4
+    ut::ResEnum<ScalingRule> scalingRule; // at 0x8
 };
 
 struct ResAnmChrData {
     ResBlockHeaderData header; // at 0x0
-    u32 revision;              // at 0x8
-    s32 toResFileData;         // at 0xC
-    s32 toChrDataDic;          // at 0x10
-    s32 toResUserData;         // at 0x14
-    s32 name;                  // at 0x18
-    s32 original_path;         // at 0x1C
+    be_u32 revision;           // at 0x8
+    be_s32 toResFileData;      // at 0xC
+    be_s32 toChrDataDic;       // at 0x10
+    be_s32 toResUserData;      // at 0x14
+    be_s32 name;               // at 0x18
+    be_s32 original_path;      // at 0x1C
     ResAnmChrInfoData info;    // at 0x20
 };
+static_assert(sizeof(ResAnmChrData) == 0x2C);
 
 class ResAnmChr : public ResCommon<ResAnmChrData> {
 public:

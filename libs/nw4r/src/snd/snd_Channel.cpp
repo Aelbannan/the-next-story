@@ -20,7 +20,7 @@ u32 ChannelManager::GetRequiredMemSize() {
 }
 
 u32 ChannelManager::GetRequiredMemSize(int channelCount) {
-    return (channelCount + 1) * sizeof(Channel);
+    return (channelCount + 1) * CHANNEL_WORK_SIZE;
 }
 
 void ChannelManager::Setup(void* pWork, u32 workSize) {

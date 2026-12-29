@@ -17,19 +17,20 @@ namespace g3d {
  *
  ******************************************************************************/
 struct ResVtxPosData {
-    u32 size;          // at 0x0
-    s32 toResMdlData;  // at 0x4
-    s32 toVtxPosArray; // at 0x8
-    s32 name;          // at 0xC
-    u32 id;            // at 0x10
-    GXCompCnt cmpcnt;  // at 0x14
-    GXCompType tp;     // at 0x18
-    u8 frac;           // at 0x1C
-    u8 stride;         // at 0x1D
-    u16 numPos;        // at 0x1E
-    math::_VEC3 min;   // at 0x20
-    math::_VEC3 max;   // at 0x2C
+    be_u32 size;                   // at 0x0
+    be_s32 toResMdlData;           // at 0x4
+    be_s32 toVtxPosArray;          // at 0x8
+    be_s32 name;                   // at 0xC
+    be_u32 id;                     // at 0x10
+    ut::ResEnum<GXCompCnt> cmpcnt; // at 0x14
+    ut::ResEnum<GXCompType> tp;    // at 0x18
+    u8 frac;                       // at 0x1C
+    u8 stride;                     // at 0x1D
+    be_u16 numPos;                 // at 0x1E
+    ut::ResVec3 min;               // at 0x20
+    ut::ResVec3 max;               // at 0x2C
 };
+static_assert(sizeof(ResVtxPosData) == 0x38);
 
 class ResVtxPos : public ResCommon<ResVtxPosData> {
 public:
@@ -71,17 +72,18 @@ public:
  *
  ******************************************************************************/
 struct ResVtxNrmData {
-    u32 size;          // at 0x0
-    s32 toResMdlData;  // at 0x4
-    s32 toVtxNrmArray; // at 0x8
-    s32 name;          // at 0xC
-    u32 id;            // at 0x10
-    GXCompCnt cmpcnt;  // at 0x14
-    GXCompType tp;     // at 0x18
-    u8 frac;           // at 0x1C
-    u8 stride;         // at 0x1D
-    u16 numNrm;        // at 0x1E
+    be_u32 size;                   // at 0x0
+    be_s32 toResMdlData;           // at 0x4
+    be_s32 toVtxNrmArray;          // at 0x8
+    be_s32 name;                   // at 0xC
+    be_u32 id;                     // at 0x10
+    ut::ResEnum<GXCompCnt> cmpcnt; // at 0x14
+    ut::ResEnum<GXCompType> tp;    // at 0x18
+    u8 frac;                       // at 0x1C
+    u8 stride;                     // at 0x1D
+    be_u16 numNrm;                 // at 0x1E
 };
+static_assert(sizeof(ResVtxNrmData) == 0x20);
 
 class ResVtxNrm : public ResCommon<ResVtxNrmData> {
 public:
@@ -123,17 +125,18 @@ public:
  *
  ******************************************************************************/
 struct ResVtxClrData {
-    u32 size;          // at 0x0
-    s32 toResMdlData;  // at 0x4
-    s32 toVtxClrArray; // at 0x8
-    s32 name;          // at 0xC
-    u32 id;            // at 0x10
-    GXCompCnt cmpcnt;  // at 0x14
-    GXCompType tp;     // at 0x18
-    u8 stride;         // at 0x1C
-    u8 PADDING_0x1D;   // at 0x1D
-    u16 numClr;        // at 0x1E
+    be_u32 size;                   // at 0x0
+    be_s32 toResMdlData;           // at 0x4
+    be_s32 toVtxClrArray;          // at 0x8
+    be_s32 name;                   // at 0xC
+    be_u32 id;                     // at 0x10
+    ut::ResEnum<GXCompCnt> cmpcnt; // at 0x14
+    ut::ResEnum<GXCompType> tp;    // at 0x18
+    u8 stride;                     // at 0x1C
+    u8 PADDING_0x1D;               // at 0x1D
+    be_u16 numClr;                 // at 0x1E
 };
+static_assert(sizeof(ResVtxClrData) == 0x20);
 
 class ResVtxClr : public ResCommon<ResVtxClrData> {
 public:
@@ -175,19 +178,20 @@ public:
  *
  ******************************************************************************/
 struct ResVtxTexCoordData {
-    u32 size;            // at 0x0
-    s32 toResMdlData;    // at 0x4
-    s32 toTexCoordArray; // at 0x8
-    s32 name;            // at 0xC
-    u32 id;              // at 0x10
-    GXCompCnt cmpcnt;    // at 0x14
-    GXCompType tp;       // at 0x18
-    u8 frac;             // at 0x1C
-    u8 stride;           // at 0x1D
-    u16 numTexCoord;     // at 0x1E
-    math::_VEC2 min;     // at 0x20
-    math::_VEC2 max;     // at 0x2C
+    be_u32 size;                   // at 0x0
+    be_s32 toResMdlData;           // at 0x4
+    be_s32 toTexCoordArray;        // at 0x8
+    be_s32 name;                   // at 0xC
+    be_u32 id;                     // at 0x10
+    ut::ResEnum<GXCompCnt> cmpcnt; // at 0x14
+    ut::ResEnum<GXCompType> tp;    // at 0x18
+    u8 frac;                       // at 0x1C
+    u8 stride;                     // at 0x1D
+    be_u16 numTexCoord;            // at 0x1E
+    ut::ResVec2 min;               // at 0x20
+    ut::ResVec2 max;               // at 0x28
 };
+static_assert(sizeof(ResVtxTexCoordData) == 0x30);
 
 class ResVtxTexCoord : public ResCommon<ResVtxTexCoordData> {
 public:
@@ -226,19 +230,20 @@ public:
  *
  ******************************************************************************/
 struct ResVtxFurPosData {
-    u32 size;          // at 0x0
-    s32 toResMdlData;  // at 0x4
-    s32 toFurPosArray; // at 0x8
-    s32 name;          // at 0xC
-    u32 id;            // at 0x10
-    GXCompCnt cmpcnt;  // at 0x14
-    GXCompType tp;     // at 0x18
-    u8 frac;           // at 0x1C
-    u8 stride;         // at 0x1D
-    u16 numFurPos;     // at 0x1E
-    u32 numLayer;      // at 0x20
-    u32 ofsLayer;      // at 0x24
+    be_u32 size;                   // at 0x0
+    be_s32 toResMdlData;           // at 0x4
+    be_s32 toFurPosArray;          // at 0x8
+    be_s32 name;                   // at 0xC
+    be_u32 id;                     // at 0x10
+    ut::ResEnum<GXCompCnt> cmpcnt; // at 0x14
+    ut::ResEnum<GXCompType> tp;    // at 0x18
+    u8 frac;                       // at 0x1C
+    u8 stride;                     // at 0x1D
+    be_u16 numFurPos;              // at 0x1E
+    be_u32 numLayer;               // at 0x20
+    be_u32 ofsLayer;               // at 0x24
 };
+static_assert(sizeof(ResVtxFurPosData) == 0x28);
 
 class ResVtxFurPos : public ResCommon<ResVtxFurPosData> {
 public:
@@ -258,12 +263,12 @@ public:
  *
  ******************************************************************************/
 struct ResVtxFurVecData {
-    u32 size;          // at 0x0
-    s32 toResMdlData;  // at 0x4
-    s32 toFurVecArray; // at 0x8
-    s32 name;          // at 0xC
-    u32 id;            // at 0x10
-    u16 numFurVec;     // at 0x14
+    be_u32 size;          // at 0x0
+    be_s32 toResMdlData;  // at 0x4
+    be_s32 toFurVecArray; // at 0x8
+    be_s32 name;          // at 0xC
+    be_u32 id;            // at 0x10
+    be_u16 numFurVec;     // at 0x14
 };
 
 class ResVtxFurVec : ResCommon<ResVtxFurVecData> {

@@ -275,8 +275,7 @@ bool StrmFileLoader::ReadAdpcmInfo(AdpcmParam* pParam,
                 pChannelInfo->refAdpcmInfo,
                 &mReader.mHeadBlock->refDataHeader);
 
-            *pParam = pAdpcmData->adpcmParam;
-            *pLoopParam = pAdpcmData->adpcmLoopParam;
+            pAdpcmData->Read(pParam, pLoopParam);
         }
     }
     return true;
@@ -298,7 +297,7 @@ bool StrmFileLoader::ReadAdpcBlockData(u16* pYN1, u16* pYN2, int block,
 
     mStream.Seek(offset, ut::FileStream::SEEK_ORIGIN_BEG);
 
-    ALIGN(32) u16 buffer[2 * 8];
+    ALIGN(32) be_u16 buffer[2 * 8];
     if (mStream.Read(buffer, sizeof(buffer)) != sizeof(buffer)) {
         return false;
     }

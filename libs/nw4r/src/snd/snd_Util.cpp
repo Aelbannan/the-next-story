@@ -112,7 +112,8 @@ const void* Util::GetDataRefAddressImpl(RefType type, u32 value,
     }
 
     if (type == REFTYPE_ADDRESS) {
-        return reinterpret_cast<void*>(Util::ReadBigEndian(value));
+        // Address of the console, which is an offset into the arena.
+        return ut::DecodeResPtr(Util::ReadBigEndian(value));
     }
 
     return NULL;

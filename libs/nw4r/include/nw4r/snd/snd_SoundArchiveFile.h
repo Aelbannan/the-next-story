@@ -7,6 +7,8 @@
 
 #include <nw4r/ut.h>
 
+#include <cstddef>
+
 namespace nw4r {
 namespace snd {
 namespace detail {
@@ -17,30 +19,41 @@ namespace SoundArchiveFile {
  * Symbol (SYMB) block
  *
  ******************************************************************************/
+// Big-endian field at any address. The string trees follow the label text, and
+// real archives have them at addresses that are not a multiple of four.
+template <typename T> struct UnalignedBe {
+    u8 bytes[sizeof(T)]; // at 0x0
+
+    operator T() const {
+        return tns::be_load<T>(bytes);
+    }
+};
+
 struct StringTreeNode {
-    u16 flags;    // at 0x0
-    u16 bit;      // at 0x2
-    u32 leftIdx;  // at 0x4
-    u32 rightIdx; // at 0x8
-    u32 strIdx;   // at 0xC
-    u32 id;       // at 0x10
+    UnalignedBe<u16> flags;    // at 0x0
+    UnalignedBe<u16> bit;      // at 0x2
+    UnalignedBe<u32> leftIdx;  // at 0x4
+    UnalignedBe<u32> rightIdx; // at 0x8
+    UnalignedBe<u32> strIdx;   // at 0xC
+    UnalignedBe<u32> id;       // at 0x10
 };
 
 struct StringTree {
-    u32 rootIdx;                           // at 0x0
-    Util::Table<StringTreeNode> nodeTable; // at 0x4
+    UnalignedBe<u32> rootIdx;   // at 0x0
+    UnalignedBe<u32> nodeCount; // at 0x4
+    StringTreeNode nodes[];     // at 0x8
 };
 
 struct StringTable {
-    Util::Table<u32> offsetTable; // at 0x0
+    Util::Table<be_u32> offsetTable; // at 0x0
 };
 
 struct StringChunk {
-    u32 tableOffset;      // at 0x0
-    u32 soundTreeOffset;  // at 0x4
-    u32 playerTreeOffset; // at 0x8
-    u32 groupTreeOffset;  // at 0xC
-    u32 bankTreeOffset;   // at 0x10
+    be_u32 tableOffset;   // at 0x0
+    be_u32 soundTreeOffset;  // at 0x4
+    be_u32 playerTreeOffset; // at 0x8
+    be_u32 groupTreeOffset;  // at 0xC
+    be_u32 bankTreeOffset;   // at 0x10
 };
 
 struct StringBlock {
@@ -61,22 +74,22 @@ struct SymbolBlock {
  *
  ******************************************************************************/
 struct SeqSoundInfo {
-    u32 dataOffset;        // at 0x0
-    u32 bankId;            // at 0x4
-    u32 allocTrack;        // at 0x8
+    be_u32 dataOffset;     // at 0x0
+    be_u32 bankId;         // at 0x4
+    be_u32 allocTrack;     // at 0x8
     u8 channelPriority;    // at 0xC
     u8 releasePriorityFix; // at 0xD
 };
 
 struct StrmSoundInfo {
-    u32 startPosition;     // at 0x0
-    u16 allocChannelCount; // at 0x4
-    u16 allocTrackFlag;    // at 0x6
+    be_u32 startPosition;  // at 0x0
+    be_u16 allocChannelCount; // at 0x4
+    be_u16 allocTrackFlag; // at 0x6
 };
 
 struct WaveSoundInfo {
-    s32 subNo;             // at 0x0
-    u32 allocTrack;        // at 0x4
+    be_s32 subNo;          // at 0x0
+    be_u32 allocTrack;     // at 0x4
     u8 channelPriority;    // at 0x8
     u8 releasePriorityFix; // at 0x9
 };
@@ -84,23 +97,23 @@ typedef Util::DataRef<void, SeqSoundInfo, StrmSoundInfo, WaveSoundInfo>
     SoundInfoOffset;
 
 struct Sound3DParam {
-    u32 flags;     // at 0x0
+    be_u32 flags;  // at 0x0
     u8 decayCurve; // at 0x4
     u8 decayRatio; // at 0x5
     u8 dopplerFactor; // at 0x6
 };
 
 struct SoundCommonInfo {
-    u32 stringId;                           // at 0x0
-    u32 fileId;                             // at 0x4
-    u32 playerId;                           // at 0x8
+    be_u32 stringId;                        // at 0x0
+    be_u32 fileId;                          // at 0x4
+    be_u32 playerId;                        // at 0x8
     Util::DataRef<Sound3DParam> param3dRef; // at 0xC
     u8 volume;                              // at 0x14
     u8 playerPriority;                      // at 0x15
     u8 soundType;                           // at 0x16
     u8 remoteFilter;                        // at 0x17
     SoundInfoOffset soundInfoRef;           // at 0x18
-    u32 userParam[2];                       // at 0x20
+    be_u32 userParam[2];                    // at 0x20
     u8 panMode;                             // at 0x28
     u8 panCurve;                            // at 0x29
     u8 actorPlayerId;                       // at 0x2A
@@ -108,58 +121,63 @@ struct SoundCommonInfo {
 typedef Util::Table<Util::DataRef<SoundCommonInfo> > SoundCommonTable;
 
 struct BankInfo {
-    u32 stringId; // at 0x0
-    u32 fileId;   // at 0x4
+    be_u32 stringId; // at 0x0
+    be_u32 fileId;   // at 0x4
 };
 typedef Util::Table<Util::DataRef<BankInfo> > BankTable;
 
 struct PlayerInfo {
-    u32 stringId;          // at 0x0
+    be_u32 stringId;       // at 0x0
     u8 playableSoundCount; // at 0x4
-    u32 heapSize;          // at 0x8
+    be_u32 heapSize;       // at 0x8
 };
 typedef Util::Table<Util::DataRef<PlayerInfo> > PlayerTable;
 
-typedef Util::Table<Util::DataRef<SoundArchive::FilePos> > FilePosTable;
+// In the file; SoundArchive::FilePos is what the game reads.
+struct FilePos {
+    be_u32 groupId; // at 0x0
+    be_u32 index;   // at 0x4
+};
+typedef Util::Table<Util::DataRef<FilePos> > FilePosTable;
 
 struct FileInfo {
-    u32 fileSize;                                // at 0x0
-    u32 waveDataSize;                            // at 0x4
-    s32 entryNum;                                // at 0x8
+    be_u32 fileSize;                             // at 0x0
+    be_u32 waveDataSize;                         // at 0x4
+    be_s32 entryNum;                             // at 0x8
     Util::DataRef<char> extFilePathRef;          // at 0xC
     Util::DataRef<FilePosTable> filePosTableRef; // at 0x14
 };
 typedef Util::Table<Util::DataRef<FileInfo> > FileTable;
 
 struct GroupItemInfo {
-    u32 fileId;         // at 0x0
-    u32 offset;         // at 0x4
-    u32 size;           // at 0x8
-    u32 waveDataOffset; // at 0xC
-    u32 waveDataSize;   // at 0x10
+    be_u32 fileId;      // at 0x0
+    be_u32 offset;      // at 0x4
+    be_u32 size;        // at 0x8
+    be_u32 waveDataOffset; // at 0xC
+    be_u32 waveDataSize;   // at 0x10
 };
 typedef Util::Table<Util::DataRef<GroupItemInfo> > GroupItemTable;
 
 struct GroupInfo {
-    u32 stringId;                               // at 0x0
-    s32 entryNum;                               // at 0x4
+    be_u32 stringId;                            // at 0x0
+    be_s32 entryNum;                            // at 0x4
     Util::DataRef<char> extFilePathRef;         // at 0x8
-    u32 offset;                                 // at 0x10
-    u32 size;                                   // at 0x14
-    u32 waveDataOffset;                         // at 0x18
-    u32 waveDataSize;                           // at 0x1C
+    be_u32 offset;                              // at 0x10
+    be_u32 size;                                // at 0x14
+    be_u32 waveDataOffset;                      // at 0x18
+    be_u32 waveDataSize;                        // at 0x1C
     Util::DataRef<GroupItemTable> itemTableRef; // at 0x20
 };
 typedef Util::Table<Util::DataRef<GroupInfo> > GroupTable;
 
 struct SoundArchivePlayerInfo {
-    u16 seqSoundCount;    // at 0x0
-    u16 seqTrackCount;    // at 0x2
-    u16 strmSoundCount;   // at 0x4
-    u16 strmTrackCount;   // at 0x6
-    u16 strmChannelCount; // at 0x8
-    u16 waveSoundCount;   // at 0xA
-    u16 waveTrackCount;   // at 0xC
+    be_u16 seqSoundCount; // at 0x0
+    be_u16 seqTrackCount; // at 0x2
+    be_u16 strmSoundCount;   // at 0x4
+    be_u16 strmTrackCount;   // at 0x6
+    be_u16 strmChannelCount; // at 0x8
+    be_u16 waveSoundCount;   // at 0xA
+    be_u16 waveTrackCount;   // at 0xC
 };
 
 struct Info {
@@ -183,13 +201,34 @@ struct InfoBlock {
  ******************************************************************************/
 struct Header {
     ut::BinaryFileHeader fileHeader; // at 0x0
-    u32 symbolDataOffset;            // at 0x10
-    u32 symbolDataSize;              // at 0x14
-    u32 infoOffset;                  // at 0x18
-    u32 infoSize;                    // at 0x1C
-    u32 fileImageOffset;             // at 0x20
-    u32 fileImageSize;               // at 0x24
+    be_u32 symbolDataOffset;         // at 0x10
+    be_u32 symbolDataSize;           // at 0x14
+    be_u32 infoOffset;               // at 0x18
+    be_u32 infoSize;                 // at 0x1C
+    be_u32 fileImageOffset;          // at 0x20
+    be_u32 fileImageSize;            // at 0x24
 };
+
+static_assert(sizeof(StringTreeNode) == 0x14);
+static_assert(sizeof(StringChunk) == 0x14);
+static_assert(offsetof(SymbolBlock, stringBlock) == 0x8);
+static_assert(offsetof(StringTree, nodes) == 0x8);
+static_assert(alignof(StringTree) == 1);
+static_assert(offsetof(SeqSoundInfo, releasePriorityFix) == 0xD);
+static_assert(sizeof(StrmSoundInfo) == 0x8);
+static_assert(offsetof(WaveSoundInfo, releasePriorityFix) == 0x9);
+static_assert(offsetof(Sound3DParam, decayRatio) == 0x5);
+static_assert(offsetof(SoundCommonInfo, soundInfoRef) == 0x18);
+static_assert(offsetof(SoundCommonInfo, actorPlayerId) == 0x2A);
+static_assert(sizeof(BankInfo) == 0x8);
+static_assert(sizeof(PlayerInfo) == 0xC);
+static_assert(sizeof(FilePos) == 0x8);
+static_assert(sizeof(FileInfo) == 0x1C);
+static_assert(sizeof(GroupItemInfo) == 0x14);
+static_assert(sizeof(GroupInfo) == 0x28);
+static_assert(sizeof(SoundArchivePlayerInfo) == 0xE);
+static_assert(sizeof(Info) == 0x30);
+static_assert(sizeof(Header) == 0x28);
 
 // TODO(kiwi) How is this calculated?
 static const int HEADER_AREA_SIZE = ROUND_UP(sizeof(Header), 32) + 40;

@@ -81,11 +81,7 @@ public:
 
 
         NW4R_ASSERT(IsValid());
-        if (IsValid()) {
-            return ptr()->mtxID;
-        }
-
-        return 0;
+        return IsValid() ? ptr()->mtxID.get() : 0;
     }
 
     const char* GetName() const {
@@ -120,11 +116,11 @@ public:
         return BILLBOARD_OFF;
     }
 
-    const math::_VEC3& GetTranslate() const {
+    math::VEC3 GetTranslate() const {
         return ref().translate;
     }
 
-    const math::_VEC3& GetRotate() const {
+    math::VEC3 GetRotate() const {
         return ref().rot;
     }
 

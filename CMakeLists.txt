@@ -216,6 +216,7 @@ set(TNS_PLATFORM_COMMON_SOURCES
     src/tns/mtx/mtx.cpp
     src/tns/mtx/vec_quat.cpp
     src/tns/fs/arc.cpp
+    src/tns/fs/disc_nod.cpp
     src/tns/fs/dvd.cpp
     src/tns/fs/nand.cpp
     src/tns/sys/cx.cpp
@@ -333,7 +334,42 @@ if (TNS_ENABLE_AURORA)
     endif ()
     target_compile_definitions(TheNextStory PRIVATE TNS_USE_AURORA_MAIN=1)
     target_link_libraries(TheNextStory PRIVATE tns_common tns_aurora_host Threads::Threads)
-    # SDL3, Dawn and what Dawn loads by itself, next to the executable
+
+    # nod reads disc images (src/tns/fs/disc_nod.cpp). Aurora finds the prebuilt package in its own
+    # directory scope, where the imported target stays: find it again for this one.
+    if (NOT TARGET nod::nod)
+        set(_tns_saved_bsl "${BUILD_SHARED_LIBS}")
+        if (AURORA_NOD_LINKAGE STREQUAL "static")
+            set(BUILD_SHARED_LIBS OFF)
+        else ()
+            set(BUILD_SHARED_LIBS ON)
+        endif ()
+        find_package(nod CONFIG QUIET)
+        set(BUILD_SHARED_LIBS "${_tns_saved_bsl}")
+        unset(_tns_saved_bsl)
+    endif ()
+    if (TARGET nod::nod)
+        foreach (_tns_target IN ITEMS TheNextStory TheNextStory_headless)
+            target_compile_definitions(${_tns_target} PRIVATE TNS_HAS_NOD=1)
+            target_link_libraries(${_tns_target} PRIVATE nod::nod)
+        endforeach ()
+        # nod.dll next to both executables. One target copies it, before either is linked, so that
+        # their builds do not write the file at the same time. The folder may not exist yet: with a
+        # generator for several configurations it is only made by the first link.
+        if (WIN32 AND TARGET nod::nod_shared AND NOT AURORA_NOD_LINKAGE STREQUAL "static")
+            add_custom_target(tns_nod_runtime
+                COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:TheNextStory>
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    $<TARGET_FILE:nod::nod_shared> $<TARGET_FILE_DIR:TheNextStory>
+                VERBATIM)
+            add_dependencies(TheNextStory tns_nod_runtime)
+            add_dependencies(TheNextStory_headless tns_nod_runtime)
+        endif ()
+    else ()
+        message(WARNING "nod not found: TheNextStory will not read disc images")
+    endif ()
+
+    # SDL3, Dawn, nod and what Dawn loads by itself, next to the executable
     include(extern/aurora/cmake/AuroraCopyRuntimeDLLs.cmake)
     aurora_copy_runtime_dlls(TheNextStory)
 endif ()

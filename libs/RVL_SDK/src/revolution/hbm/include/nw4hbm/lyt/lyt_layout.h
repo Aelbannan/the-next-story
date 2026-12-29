@@ -46,6 +46,8 @@ struct Layout {
     Size layoutSize;             // at 0xC
 };
 
+static_assert(sizeof(Layout) == 0x14);
+
 } // namespace res
 
 /******************************************************************************

@@ -9,20 +9,20 @@ namespace WaveArchiveFile {
 
 struct Header {
     ut::BinaryFileHeader fileHeader; // at 0x0
-    u32 tableBlockOffset;            // at 0x10
-    u32 tableBlockSize;              // at 0x14
-    u32 dataBlockOffset;             // at 0x18
-    u32 dataBlockSize;               // at 0x1C
+    be_u32 tableBlockOffset;         // at 0x10
+    be_u32 tableBlockSize;           // at 0x14
+    be_u32 dataBlockOffset;          // at 0x18
+    be_u32 dataBlockSize;            // at 0x1C
 };
 
 struct TableItem {
     Util::DataRef<const void> waveRef; // at 0x0
-    u32 waveSize;                      // at 0x8
+    be_u32 waveSize;                   // at 0x8
 };
 
 struct TableBlock {
     ut::BinaryBlockHeader blockHeader; // at 0x0
-    u32 count;                         // at 0x8
+    be_u32 count;                         // at 0x8
     TableItem items[1];                // at 0xC
 };
 
@@ -120,7 +120,7 @@ bool WaveFileReader::ReadWaveInfo(WaveInfo* pWaveInfo,
     pWaveInfo->loopEnd = AxVoice::GetSampleByDspAddress(
         NULL, mWaveInfo->loopEnd, sampleFormat) + 1;
 
-    const u32* pChannelInfoOffset = static_cast<const u32*>(
+    const be_u32* pChannelInfoOffset = static_cast<const be_u32*>(
         ut::AddOffsetToPtr(mWaveInfo, mWaveInfo->channelInfoTableOffset));
 
     for (int i = 0; i < mWaveInfo->numChannels; i++) {
@@ -139,8 +139,7 @@ bool WaveFileReader::ReadWaveInfo(WaveInfo* pWaveInfo,
                 static_cast<const WaveFile::AdpcmParamSet*>(
                     ut::AddOffsetToPtr(mWaveInfo, pChannelInfo->adpcmOffset));
 
-            rParam.adpcmParam = pParamSet->adpcmParam;
-            rParam.adpcmLoopParam = pParamSet->adpcmLoopParam;
+            pParamSet->Read(&rParam.adpcmParam, &rParam.adpcmLoopParam);
         }
 
         rParam.dataAddr = const_cast<void*>(
@@ -173,7 +172,7 @@ WaveFileReader::GetWaveDataAddress(const WaveFile::WaveChannelInfo* pInfo,
         break;
 
     case 1:
-        pWaveDataAddress = reinterpret_cast<const void*>(mWaveInfo->dataOffset);
+        pWaveDataAddress = ut::DecodeResPtr(mWaveInfo->dataOffset);
         break;
 
     default:

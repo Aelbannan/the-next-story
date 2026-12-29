@@ -3,6 +3,7 @@
 #include <nw4hbm/types_nw4hbm.h>
 
 #include <nw4hbm/lyt/lyt_types.h>
+#include <nw4hbm/ut/ut_ResEndian.h>
 
 namespace nw4hbm {
 namespace lyt {
@@ -19,11 +20,11 @@ namespace res {
  ******************************************************************************/
 struct BinaryFileHeader {
     char signature[4]; // at 0x0
-    u16 byteOrder;     // at 0x4
-    u16 version;       // at 0x6
-    u32 fileSize;      // at 0x8
-    u16 headerSize;    // at 0xC
-    u16 dataBlocks;    // at 0xE
+    be_u16 byteOrder;  // at 0x4
+    be_u16 version;    // at 0x6
+    be_u32 fileSize;   // at 0x8
+    be_u16 headerSize; // at 0xC
+    be_u16 dataBlocks; // at 0xE
 };
 
 /******************************************************************************
@@ -33,7 +34,7 @@ struct BinaryFileHeader {
  ******************************************************************************/
 struct DataBlockHeader {
     char kind[4]; // at 0x0
-    u32 size;     // at 0x4
+    be_u32 size;  // at 0x4
 };
 
 /******************************************************************************
@@ -42,7 +43,7 @@ struct DataBlockHeader {
  *
  ******************************************************************************/
 struct Texture {
-    u32 nameStrOffset;         // at 0x0
+    be_u32 nameStrOffset;      // at 0x0
     u8 type;                   // at 0x4
     u8 PADDING_0x5[0x8 - 0x5]; // at 0x5
 };
@@ -53,7 +54,7 @@ struct Texture {
  ******************************************************************************/
 struct TextureList {
     res::DataBlockHeader blockHeader; // at 0x0
-    u16 texNum;                       // at 0x8
+    be_u16 texNum;                    // at 0x8
     u8 PADDING_0xA[0xC - 0xA];        // at 0xA
 };
 
@@ -63,7 +64,7 @@ struct TextureList {
  *
  ******************************************************************************/
 struct Font {
-    u32 nameStrOffset;         // at 0x0
+    be_u32 nameStrOffset;      // at 0x0
     u8 type;                   // at 0x4
     u8 PADDING_0x5[0x8 - 0x5]; // at 0x5
 };
@@ -74,7 +75,7 @@ struct Font {
  ******************************************************************************/
 struct FontList {
     res::DataBlockHeader blockHeader; // at 0x0
-    u16 fontNum;                      // at 0x8
+    be_u16 fontNum;                   // at 0x8
     u8 PADDING_0xA[0xC - 0xA];        // at 0xA
 };
 
@@ -85,7 +86,7 @@ struct FontList {
  ******************************************************************************/
 struct MaterialList {
     res::DataBlockHeader blockHeader; // at 0x0
-    u16 materialNum;                  // at 0x8
+    be_u16 materialNum;               // at 0x8
     u8 PADDING_0xA[0xC - 0xA];        // at 0xA
 };
 
@@ -95,10 +96,54 @@ struct MaterialList {
  *
  ******************************************************************************/
 struct TexMap {
-    u16 texIdx; // at 0x0
+    be_u16 texIdx; // at 0x0
     u8 wrapS;   // at 0x2
     u8 wrapT;   // at 0x3
 };
+
+/******************************************************************************
+ *
+ * Size
+ *
+ ******************************************************************************/
+struct Size {
+    be_f32 width;  // at 0x0
+    be_f32 height; // at 0x4
+
+    operator lyt::Size() const {
+        return lyt::Size(width, height);
+    }
+};
+
+/******************************************************************************
+ *
+ * TexSRT
+ *
+ ******************************************************************************/
+struct TexSRT {
+    ut::ResVec2 translate; // at 0x0
+    be_f32 rotate;         // at 0x8
+    ut::ResVec2 scale;     // at 0xC
+
+    operator lyt::TexSRT() const {
+        lyt::TexSRT srt;
+        srt.translate = translate;
+        srt.rotate = rotate;
+        srt.scale = scale;
+        return srt;
+    }
+};
+
+static_assert(sizeof(BinaryFileHeader) == 0x10);
+static_assert(sizeof(DataBlockHeader) == 0x8);
+static_assert(sizeof(Texture) == 0x8);
+static_assert(sizeof(TextureList) == 0xC);
+static_assert(sizeof(Font) == 0x8);
+static_assert(sizeof(FontList) == 0xC);
+static_assert(sizeof(MaterialList) == 0xC);
+static_assert(sizeof(TexMap) == 0x4);
+static_assert(sizeof(Size) == 0x8);
+static_assert(sizeof(TexSRT) == 0x14);
 
 } // namespace res
 
@@ -120,42 +165,44 @@ struct ResBlockSet {
  *
  ******************************************************************************/
 struct MaterialResourceNum {
-    u32 bits;
+    be_u32 bits; // at 0x0
 
     u8 GetTexMapNum() const {
-        return detail::GetBits(bits, 0, 4);
+        return detail::GetBits(bits.get(), 0, 4);
     }
     u8 GetTexSRTNum() const {
-        return detail::GetBits(bits, 4, 4);
+        return detail::GetBits(bits.get(), 4, 4);
     }
     u8 GetTexCoordGenNum() const {
-        return detail::GetBits(bits, 8, 4);
+        return detail::GetBits(bits.get(), 8, 4);
     }
     bool HasTevSwapTable() const {
-        return detail::TestBit(bits, 12);
+        return detail::TestBit(bits.get(), 12);
     }
     u8 GetIndTexSRTNum() const {
-        return detail::GetBits(bits, 13, 2);
+        return detail::GetBits(bits.get(), 13, 2);
     }
     u8 GetIndTexStageNum() const {
-        return detail::GetBits(bits, 15, 3);
+        return detail::GetBits(bits.get(), 15, 3);
     }
     u8 GetTevStageNum() const {
-        return detail::GetBits(bits, 18, 5);
+        return detail::GetBits(bits.get(), 18, 5);
     }
     bool HasAlphaCompare() const {
-        return detail::TestBit(bits, 23);
+        return detail::TestBit(bits.get(), 23);
     }
     bool HasBlendMode() const {
-        return detail::TestBit(bits, 24);
+        return detail::TestBit(bits.get(), 24);
     }
     u8 GetChanCtrlNum() const {
-        return detail::GetBits(bits, 25, 1);
+        return detail::GetBits(bits.get(), 25, 1);
     }
     u8 GetMatColNum() const {
-        return detail::GetBits(bits, 27, 1);
+        return detail::GetBits(bits.get(), 27, 1);
     }
 };
+
+static_assert(sizeof(MaterialResourceNum) == 0x4);
 
 } // namespace lyt
 } // namespace nw4hbm

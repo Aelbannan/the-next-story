@@ -29,8 +29,10 @@ u16 CharStrmReader::ReadNextCharUTF8() {
 }
 
 u16 CharStrmReader::ReadNextCharUTF16() {
-    u16 ch = GetChar<u16>(0);
-    StepStrm<u16>(1);
+    // Strings in memory are wchar_t, which the host may have wider than the
+    // 16 bits of the console. Text of a file is converted when it is loaded.
+    u16 ch = static_cast<u16>(GetChar<wchar_t>(0));
+    StepStrm<wchar_t>(1);
     return ch;
 }
 

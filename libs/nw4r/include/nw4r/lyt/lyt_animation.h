@@ -27,12 +27,12 @@ namespace res {
  ******************************************************************************/
 struct AnimationBlock {
     DataBlockHeader blockHeader; // at 0x0
-    u16 frameSize;               // at 0x8
+    be_u16 frameSize;               // at 0x8
     u8 loop;                     // at 0xA
     u8 PADDING_0xB;              // at 0xB
-    u16 fileNum;                 // at 0xC
-    u16 animContNum;             // at 0xE
-    u32 animContOffsetsOffset;   // at 0x10
+    be_u16 fileNum;                 // at 0xC
+    be_u16 animContNum;             // at 0xE
+    be_u32 animContOffsetsOffset;   // at 0x10
 };
 
 /******************************************************************************
@@ -42,12 +42,12 @@ struct AnimationBlock {
  ******************************************************************************/
 struct AnimationTagBlock {
     DataBlockHeader blockHeader; // at 0x0
-    u16 tagOrder;                // at 0x8
-    u16 groupNum;                // at 0xA
-    u32 nameOffset;              // at 0xC
-    u32 groupsOffset;            // at 0x10
-    s16 startFrame;              // at 0x14
-    s16 endFrame;                // at 0x16
+    be_u16 tagOrder;                // at 0x8
+    be_u16 groupNum;                // at 0xA
+    be_u32 nameOffset;              // at 0xC
+    be_u32 groupsOffset;            // at 0x10
+    be_s16 startFrame;              // at 0x14
+    be_s16 endFrame;                // at 0x16
     u8 flag;                     // at 0x18
     u8 padding[3];               // at 0x19
 };
@@ -59,8 +59,8 @@ struct AnimationTagBlock {
  ******************************************************************************/
 struct AnimationShareBlock {
     DataBlockHeader blockHeader; // at 0x0
-    u32 animShareInfoOffset;     // at 0x8
-    u16 shareNum;                // at 0xC
+    be_u32 animShareInfoOffset;     // at 0x8
+    be_u16 shareNum;                // at 0xC
     u8 padding[2];               // at 0xE
 };
 
@@ -71,7 +71,7 @@ struct AnimationShareBlock {
  *
  ******************************************************************************/
 struct AnimationInfo {
-    u32 kind;                  // at 0x0
+    be_u32 kind;                  // at 0x0
     u8 num;                    // at 0x4
     u8 PADDING_0x5[0x8 - 0x5]; // at 0x5
 
@@ -120,9 +120,9 @@ struct AnimationTarget {
     u8 target;                 // at 0x1
     u8 curveType;              // at 0x2
     u8 PADDING_0x3;            // at 0x3
-    u16 keyNum;                // at 0x4
+    be_u16 keyNum;                // at 0x4
     u8 PADDING_0x6[0x8 - 0x6]; // at 0x6
-    u32 keysOffset;            // at 0x8
+    be_u32 keysOffset;            // at 0x8
 };
 
 /******************************************************************************
@@ -131,9 +131,9 @@ struct AnimationTarget {
  *
  ******************************************************************************/
 struct StepKey {
-    f32 frame;       // at 0x0
-    u16 value;       // at 0x4
-    u16 PADDING_0x6; // at 0x6
+    be_f32 frame;       // at 0x0
+    be_u16 value;       // at 0x4
+    be_u16 PADDING_0x6; // at 0x6
 };
 
 /******************************************************************************
@@ -142,10 +142,19 @@ struct StepKey {
  *
  ******************************************************************************/
 struct HermiteKey {
-    f32 frame; // at 0x0
-    f32 value; // at 0x4
-    f32 slope; // at 0x8
+    be_f32 frame; // at 0x0
+    be_f32 value; // at 0x4
+    be_f32 slope; // at 0x8
 };
+
+static_assert(sizeof(AnimationBlock) == 0x14);
+static_assert(sizeof(AnimationTagBlock) == 0x1C);
+static_assert(sizeof(AnimationShareBlock) == 0x10);
+static_assert(sizeof(AnimationInfo) == 0x8);
+static_assert(sizeof(AnimationContent) == 0x18);
+static_assert(sizeof(AnimationTarget) == 0xC);
+static_assert(sizeof(StepKey) == 0x8);
+static_assert(sizeof(HermiteKey) == 0xC);
 
 } // namespace res
 

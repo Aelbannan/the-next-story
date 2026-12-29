@@ -113,7 +113,7 @@ public:
     void Reserve(u8 num);
     void SetCoord(u32 idx, const math::VEC2* coord);
     void SetSize(u8 num);
-    void Copy(const void* pSrc, u8 num);
+    void Copy(const void* pResSrc, u8 num);
     void DrawLine(const math::VEC2 &pos, const Size &size, ut::Color &color);
 
     bool IsEmpty() const {
@@ -144,11 +144,12 @@ inline bool IsCITexelFormat(GXTexFmt format) {
 }
 
 inline s32 GetSignatureInt(const char* pSignature) {
-    return *reinterpret_cast<const s32*>(pSignature);
+    // Same order as in a multi-character constant ('RLYT')
+    return tns::be_load<s32>(pSignature);
 }
 
 inline const char* GetStrTableStr(const void* pTable, int index) {
-    const u32* pOffsetTbl = static_cast<const u32*>(pTable);
+    const be_u32* pOffsetTbl = static_cast<const be_u32*>(pTable);
     const char* pStringPool = static_cast<const char*>(pTable);
     return pStringPool + pOffsetTbl[index];
 }

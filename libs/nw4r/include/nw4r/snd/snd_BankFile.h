@@ -7,6 +7,8 @@
 
 #include <nw4r/ut.h>
 
+#include <cstddef>
+
 namespace nw4r {
 namespace snd {
 namespace detail {
@@ -24,9 +26,9 @@ namespace BankFile {
 
 struct InstParam {
     union {
-        s32 waveIndex;
-        const WaveInfo* waveInfoAddress;
-        WaveDataLocationCallback* waveDataLocationCallback;
+        be_s32 waveIndex;
+        ut::ResPtr<const WaveInfo> waveInfoAddress;
+        ut::ResPtr<WaveDataLocationCallback> waveDataLocationCallback;
     };                       // at 0x0
     u8 attack;               // at 0x4
     u8 decay;                // at 0x5
@@ -40,11 +42,11 @@ struct InstParam {
     u8 volume;               // at 0xD
     u8 pan;                  // at 0xE
     u8 padding2;             // at 0xF
-    f32 tune;                // at 0x10
+    be_f32 tune;             // at 0x10
     Util::DataRef<void> lfoTableRef;        // at 0x14
     Util::DataRef<void> graphEnvTablevRef;  // at 0x1C
     Util::DataRef<void> randomizerTableRef; // at 0x24
-    u32 reserved;                           // at 0x2C
+    be_u32 reserved;                        // at 0x2C
 };
 
 struct RangeTable {
@@ -55,7 +57,7 @@ struct RangeTable {
 struct IndexTable {
     u8 min;       // at 0x0
     u8 max;       // at 0x1
-    u16 reserved; // at 0x2
+    be_u16 reserved; // at 0x2
     u8 ref[];     // at 0x4
 };
 
@@ -64,10 +66,10 @@ typedef Util::DataRef<WaveFile::WaveInfo> WaveRegion;
 
 struct Header {
     ut::BinaryFileHeader fileHeader; // at 0x0
-    u32 dataBlockOffset;             // at 0x10
-    u32 dataBlockSize;               // at 0x14
-    u32 waveBlockOffset;             // at 0x18
-    u32 waveBlockSize;               // at 0x1C
+    be_u32 dataBlockOffset;          // at 0x10
+    be_u32 dataBlockSize;            // at 0x14
+    be_u32 waveBlockOffset;          // at 0x18
+    be_u32 waveBlockSize;            // at 0x1C
 };
 
 struct DataBlock {
@@ -79,6 +81,15 @@ struct WaveBlock {
     ut::BinaryBlockHeader blockHeader;     // at 0x0
     Util::Table<WaveRegion> waveInfoTable; // at 0x8
 };
+
+static_assert(offsetof(InstParam, attack) == 0x4);
+static_assert(offsetof(InstParam, tune) == 0x10);
+static_assert(sizeof(InstParam) == 0x30);
+static_assert(offsetof(IndexTable, ref) == 0x4);
+static_assert(sizeof(DataRegion) == 0x8);
+static_assert(sizeof(Header) == 0x20);
+static_assert(offsetof(DataBlock, instTable) == 0x8);
+static_assert(offsetof(WaveBlock, waveInfoTable) == 0x8);
 
 } // namespace BankFile
 

@@ -3,6 +3,7 @@
 #include <nw4hbm/types_nw4hbm.h>
 
 #include <nw4hbm/ut/ut_Font.h>
+#include <nw4hbm/ut/ut_ResEndian.h>
 
 namespace nw4hbm {
 namespace ut {
@@ -13,50 +14,58 @@ enum FontMapMethod {
     FONT_MAPMETHOD_SCAN
 };
 
+// The structures below are parts of the font file. The offsets are from the
+// start of the resource buffer (0 = none) and stay offsets: a pointer would not
+// fit the field.
 struct FontTextureGlyph {
     u8 cellWidth;    // at 0x0
     u8 cellHeight;   // at 0x1
     s8 baselinePos;  // at 0x2
     u8 maxCharWidth; // at 0x3
-    u32 sheetSize;   // at 0x4
-    u16 sheetNum;    // at 0x8
-    u16 sheetFormat; // at 0xA
-    u16 sheetRow;    // at 0xC
-    u16 sheetLine;   // at 0xE
-    u16 sheetWidth;  // at 0x10
-    u16 sheetHeight; // at 0x12
-    u8* sheetImage;  // at 0x14
+    be_u32 sheetSize;   // at 0x4
+    be_u16 sheetNum;    // at 0x8
+    be_u16 sheetFormat; // at 0xA
+    be_u16 sheetRow;    // at 0xC
+    be_u16 sheetLine;   // at 0xE
+    be_u16 sheetWidth;  // at 0x10
+    be_u16 sheetHeight; // at 0x12
+    be_u32 ofsImage;    // at 0x14: u8[], the sheets
 };
 
 struct FontWidth {
-    u16 indexBegin;          // at 0x0
-    u16 indexEnd;            // at 0x2
-    FontWidth* pNext;        // at 0x4
+    be_u16 indexBegin;       // at 0x0
+    be_u16 indexEnd;         // at 0x2
+    be_u32 ofsNext;          // at 0x4: FontWidth
     CharWidths widthTable[]; // at 0x8
 };
 
 struct FontCodeMap {
-    u16 ccodeBegin;     // at 0x0
-    u16 ccodeEnd;       // at 0x2
-    u16 mappingMethod;  // at 0x4
-    u16 reserved;       // at 0x6
-    FontCodeMap* pNext; // at 0x8
-    u16 mapInfo[];      // at 0xC
+    be_u16 ccodeBegin;    // at 0x0
+    be_u16 ccodeEnd;      // at 0x2
+    be_u16 mappingMethod; // at 0x4
+    be_u16 reserved;      // at 0x6
+    be_u32 ofsNext;       // at 0x8: FontCodeMap
+    be_u16 mapInfo[];     // at 0xC
 };
 
 struct FontInformation {
-    u8 fontType;              // at 0x0
-    s8 linefeed;              // at 0x1
-    u16 alterCharIndex;       // at 0x2
-    CharWidths defaultWidth;  // at 0x4
-    u8 encoding;              // at 0x7
-    FontTextureGlyph* pGlyph; // at 0x8
-    FontWidth* pWidth;        // at 0xC
-    FontCodeMap* pMap;        // at 0x10
-    u8 height;                // at 0x14
-    u8 width;                 // at 0x15
-    u8 ascent;                // at 0x16
+    u8 fontType;             // at 0x0
+    s8 linefeed;             // at 0x1
+    be_u16 alterCharIndex;   // at 0x2
+    CharWidths defaultWidth; // at 0x4
+    u8 encoding;             // at 0x7
+    be_u32 ofsGlyph;         // at 0x8: FontTextureGlyph
+    be_u32 ofsWidth;         // at 0xC: FontWidth
+    be_u32 ofsMap;           // at 0x10: FontCodeMap
+    u8 height;               // at 0x14
+    u8 width;                // at 0x15
+    u8 ascent;               // at 0x16
 };
+
+static_assert(sizeof(FontTextureGlyph) == 0x18);
+static_assert(sizeof(FontWidth) == 0x8);
+static_assert(sizeof(FontCodeMap) == 0xC);
+static_assert(sizeof(FontInformation) == 0x18);
 
 namespace detail {
 
@@ -106,6 +115,17 @@ protected:
 
     void SetResourceBuffer(void* pBuffer, FontInformation* pInfo);
 
+    // Part of the resource buffer (NULL for offset 0)
+    template <typename T> T* GetResourcePtr(u32 offset) const {
+        return offset != 0 ? reinterpret_cast<T*>(static_cast<u8*>(mResource) +
+                                                  offset)
+                           : NULL;
+    }
+
+    FontTextureGlyph* GetTextureGlyph() const {
+        return GetResourcePtr<FontTextureGlyph>(mFontInfo->ofsGlyph);
+    }
+
 private:
     // These helpers are NOT standalone functions in Xenoblade retail (the
     // retail linker GC'd the weak orphans); keep them inline so callers
@@ -119,12 +139,14 @@ private:
 
     u16 GetGlyphIndex(u16 ch) const {
         u16 index = FindGlyphIndex(ch);
-        return index != GLYPH_INDEX_NOT_FOUND ? index : mFontInfo->alterCharIndex;
+        return index != GLYPH_INDEX_NOT_FOUND ? index
+                                              : mFontInfo->alterCharIndex.get();
     }
 
     u16 FindGlyphIndex(u16 ch) const {
-        for (const FontCodeMap* pIt = mFontInfo->pMap; pIt != NULL;
-             pIt = pIt->pNext) {
+        for (const FontCodeMap* pIt =
+                 GetResourcePtr<FontCodeMap>(mFontInfo->ofsMap);
+             pIt != NULL; pIt = GetResourcePtr<FontCodeMap>(pIt->ofsNext)) {
 
             if (pIt->ccodeBegin <= ch && ch <= pIt->ccodeEnd) {
                 return FindGlyphIndex(pIt, ch);
@@ -135,8 +157,9 @@ private:
     }
 
     const CharWidths& GetCharWidthsFromIndex(u16 index) const {
-        for (const FontWidth* pIt = mFontInfo->pWidth; pIt != NULL;
-             pIt = pIt->pNext) {
+        for (const FontWidth* pIt =
+                 GetResourcePtr<FontWidth>(mFontInfo->ofsWidth);
+             pIt != NULL; pIt = GetResourcePtr<FontWidth>(pIt->ofsNext)) {
 
             if (pIt->indexBegin <= index && index <= pIt->indexEnd) {
                 return GetCharWidthsFromIndex(pIt, index);

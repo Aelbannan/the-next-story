@@ -14,6 +14,10 @@ namespace {
 using namespace nw4hbm;
 using namespace nw4hbm::lyt;
 
+// Character of a string in a resource file (UTF-16). One wchar_t in memory holds
+// one of these, also where wchar_t is wider.
+typedef be_u16 ResChar;
+
 inline u8 ClampColor(s16 value) {
     return value < 0 ? 0 : (value > 255 ? 255 : value);
 }
@@ -206,22 +210,36 @@ NW4R_UT_RTTI_DEF_DERIVED(TextBox, Pane);
  * TextBox
  *
  ******************************************************************************/
+inline u16 TextBox::GetStringBufferLength() const {
+    if (mTextBufBytes == 0) {
+        return 0;
+    }
+
+    return mTextBufBytes / sizeof(wchar_t) - 1;
+}
+
 TextBox::TextBox(const res::TextBox* pRes, const ResBlockSet& rBlockSet)
     : Pane(pRes) {
 
-    u16 len = pRes->textBufBytes / sizeof(wchar_t);
+    u16 len = pRes->textBufBytes / sizeof(ResChar);
     if (len > 0) {
         len--;
     }
 
     Init(len);
 
-    if (pRes->textStrBytes >= sizeof(wchar_t) && mTextBuf != NULL) {
-        const wchar_t* const pResStr =
-            detail::ConvertOffsToPtr<wchar_t>(pRes, pRes->textStrOffset);
+    if (pRes->textStrBytes >= sizeof(ResChar) && mTextBuf != NULL) {
+        const ResChar* const pResStr =
+            detail::ConvertOffsToPtr<ResChar>(pRes, pRes->textStrOffset);
 
-        u16 resLen = pRes->textStrBytes / sizeof(wchar_t) - 1;
-        SetString(pResStr, 0, resLen);
+        u16 resLen = pRes->textStrBytes / sizeof(ResChar) - 1;
+
+        // SetString, with the conversion of each character
+        mTextLen = ut::Min<u16>(resLen, GetStringBufferLength());
+        for (u16 i = 0; i < mTextLen; i++) {
+            mTextBuf[i] = pResStr[i];
+        }
+        mTextBuf[mTextLen] = L'\0';
     }
 
     for (int i = 0; i < TEXTCOLOR_MAX; i++) {
@@ -263,7 +281,7 @@ TextBox::TextBox(const res::TextBox* pRes, const ResBlockSet& rBlockSet)
     void* pMaterialBuf = Layout::AllocMemory(sizeof(Material));
 
     if (pMaterialBuf != NULL) {
-        const u32* const pMatOffsetTbl = detail::ConvertOffsToPtr<u32>(
+        const be_u32* const pMatOffsetTbl = detail::ConvertOffsToPtr<be_u32>(
             rBlockSet.pMaterialList, sizeof(res::MaterialList));
 
         const res::Material* const pResMaterial =
@@ -319,19 +337,11 @@ TextBox::~TextBox() {
 }
 
 ut::Color TextBox::GetVtxColor(u32 idx) const {
-    // Offset to color array (2 colors, each 4 bytes)
-    const u8* base = reinterpret_cast<const u8*>(this) + 0xd8;
-    return reinterpret_cast<const ut::Color*>(base)[idx >> 1];
+    return mTextColors[idx >> 1];
 }
 
 void TextBox::SetVtxColor(u32 idx, ut::Color color) {
-    u8* dst = reinterpret_cast<u8*>(&mTextColors[(idx & 0x7ffffffe) >> 1]);
-    u32 packed = *reinterpret_cast<const u32*>(&color);
-    const u8* src = reinterpret_cast<const u8*>(&packed);
-    dst[0] = src[0];
-    dst[1] = src[1];
-    dst[2] = src[2];
-    dst[3] = src[3];
+    mTextColors[(idx & 0x7ffffffe) >> 1] = color;
 }
 
 u8 TextBox::GetVtxColorElement(u32 idx) const {
@@ -417,28 +427,25 @@ void TextBox::DrawSelf(const DrawInfo& rInfo) {
     }
 }
 
-inline u16 TextBox::GetStringBufferLength() const {
-    if (mTextBufBytes == 0) {
-        return 0;
-    }
-
-    return mTextBufBytes / sizeof(wchar_t) - 1;
-}
-
 void TextBox::AllocStringBuffer(u16 len) {
     if (len == 0) {
         return;
     }
 
-    u16 chars = len + 1;
-    u16 bytes = chars * sizeof(wchar_t);
+    u32 chars = len + 1;
+    u32 bytes = chars * sizeof(wchar_t);
 
     if (bytes > mTextBufBytes) {
         FreeStringBuffer();
-        mTextBuf = static_cast<wchar_t*>(Layout::AllocMemory(bytes));
+        // One more than the terminator: CalcLineRectImpl counts the terminator
+        // into the last line, and then the text writer reads one character
+        // ahead of that (it does not use it).
+        mTextBuf = static_cast<wchar_t*>(
+            Layout::AllocMemory(bytes + sizeof(wchar_t)));
 
         if (mTextBuf != NULL) {
             mTextBufBytes = bytes;
+            mTextBuf[chars] = L'\0';
         }
     }
 }

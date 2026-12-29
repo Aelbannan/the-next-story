@@ -35,8 +35,8 @@ namespace res {
  *
  ******************************************************************************/
 struct WindowContent {
-    u32 vtxCols[VERTEXCOLOR_MAX]; // at 0x0
-    u16 materialIdx;              // at 0x10
+    be_u32 vtxCols[VERTEXCOLOR_MAX]; // at 0x0
+    be_u16 materialIdx;              // at 0x10
     u8 texCoordNum;               // at 0x12
     u8 PADDING_0x13[0x14 - 0x13]; // at 0x13
 };
@@ -47,7 +47,7 @@ struct WindowContent {
  *
  ******************************************************************************/
 struct WindowFrame {
-    u16 materialIdx; // at 0x0
+    be_u16 materialIdx; // at 0x0
     u8 textureFlip;  // at 0x2
     u8 PADDING_0x3;  // at 0x3
 };
@@ -60,14 +60,21 @@ struct WindowFrame {
 struct Window : public Pane {
     static const u32 SIGNATURE = FOURCC('w', 'n', 'd', '1');
 
-    InflationLRTB inflation;    // at 0x4C
+    be_f32 inflationL;          // at 0x4C
+    be_f32 inflationR;          // at 0x50
+    be_f32 inflationT;          // at 0x54
+    be_f32 inflationB;          // at 0x58
     u8 frameNum;                // at 0x5C
     u8 PADDING_0x5D;            // at 0x5D
     u8 PADDING_0x5E;            // at 0x5E
     u8 PADDING_0x5F;            // at 0x5F
-    u32 contentOffset;          // at 0x60
-    u32 frameOffsetTableOffset; // at 0x64
+    be_u32 contentOffset;          // at 0x60
+    be_u32 frameOffsetTableOffset; // at 0x64
 };
+
+static_assert(sizeof(WindowContent) == 0x14);
+static_assert(sizeof(WindowFrame) == 0x4);
+static_assert(sizeof(Window) == 0x68);
 
 } // namespace res
 

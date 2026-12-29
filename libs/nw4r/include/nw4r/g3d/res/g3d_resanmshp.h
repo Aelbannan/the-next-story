@@ -67,31 +67,32 @@ struct ResAnmShpAnmData {
         FLAG_ANM_VTXCLR = (1 << 3),
     };
 
-    u32 flags;                 // at 0x0
-    s32 name;                  // at 0x4
-    u16 baseShapeVtxIdx;       // at 0x8
-    u16 numKeyShape;           // at 0xA
-    u32 constFlags;            // at 0xC
-    s32 toAnmIdxToVtxIdxTable; // at 0x10
-    ResAnmData anms[1];        // at 0x14
+    be_u32 flags;                 // at 0x0
+    be_s32 name;                  // at 0x4
+    be_u16 baseShapeVtxIdx;       // at 0x8
+    be_u16 numKeyShape;           // at 0xA
+    be_u32 constFlags;            // at 0xC
+    be_s32 toAnmIdxToVtxIdxTable; // at 0x10
+    ResAnmData anms[1];           // at 0x14
 };
 
 struct ResAnmShpInfoData {
-    u16 numFrame;     // at 0x0
-    u16 numVtxName;   // at 0x2
-    AnmPolicy policy; // at 0x4
+    be_u16 numFrame;               // at 0x0
+    be_u16 numVtxName;             // at 0x2
+    ut::ResEnum<AnmPolicy> policy; // at 0x4
 };
 
 struct ResAnmShpData {
     ResBlockHeaderData header; // at 0x0
-    u32 revision;              // at 0x8
-    s32 toResFileData;         // at 0xC
-    s32 toShpDataDic;          // at 0x10
-    s32 toVtxNameArray;        // at 0x14
-    s32 name;                  // at 0x18
-    s32 original_path;         // at 0x1C
+    be_u32 revision;           // at 0x8
+    be_s32 toResFileData;      // at 0xC
+    be_s32 toShpDataDic;       // at 0x10
+    be_s32 toVtxNameArray;     // at 0x14
+    be_s32 name;               // at 0x18
+    be_s32 original_path;      // at 0x1C
     ResAnmShpInfoData info;    // at 0x20
 };
+static_assert(sizeof(ResAnmShpData) == 0x28);
 
 class ResAnmShp : public ResCommon<ResAnmShpData> {
 public:
@@ -125,8 +126,8 @@ public:
         return ofs_to_obj<ResDic>(ref().toShpDataDic).GetNumData();
     }
 
-    const s32* GetVtxNameArray() const {
-        return ofs_to_ptr<s32>(ref().toVtxNameArray);
+    const be_s32* GetVtxNameArray() const {
+        return ofs_to_ptr<be_s32>(ref().toVtxNameArray);
     }
 
     int GetNumFrame() const {

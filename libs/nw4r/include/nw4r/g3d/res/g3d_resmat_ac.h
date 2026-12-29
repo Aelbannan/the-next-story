@@ -221,7 +221,7 @@ public:
 
 
         NW4R_ASSERT(IsValid());
-        return IsValid() ? ptr()->cullMode : GX_CULL_ALL;
+        return IsValid() ? ptr()->cullMode.get() : GX_CULL_ALL;
     }
 
     void EndEdit() {}

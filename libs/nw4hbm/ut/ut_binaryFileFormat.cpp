@@ -1,9 +1,3 @@
-// All hosts of the port are little-endian. types_nw4hbm.h does not know that, and
-// this is the only file that uses its NW4R_BYTEORDER_NATIVE.
-#if defined(TARGET_PC) && !defined(NW4R_LITTLE_ENDIAN)
-#define NW4R_LITTLE_ENDIAN
-#endif
-
 #include <nw4hbm/ut.h>
 
 namespace nw4hbm {
@@ -15,7 +9,8 @@ bool IsValidBinaryFile(const BinaryFileHeader* pHeader, u32 signature,
         return false;
     }
 
-    if (pHeader->byteOrder != NW4R_BYTEORDER_NATIVE) {
+    // The fields convert from big endian, so this is the order of the file
+    if (pHeader->byteOrder != NW4R_BYTEORDER_BIG) {
         return false;
     }
 

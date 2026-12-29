@@ -1,8 +1,13 @@
-// DVD: the disc's files, read from a host directory: TNS_DATA_DIR, or ./orig/SLSEXJ/files if that
-// is not set.
+// DVD: the disc's files, read from a disc image or from a host directory. The first of these that
+// has files is used:
 //
-// The directory is scanned once, on first use, into a table that gives every file and folder its
-// entry number. As in the table of the disc, a folder comes right before what it contains.
+// 1. the disc image of --disc, or TNS_DISC_IMAGE if neither --disc nor --data-dir is given
+// 2. the directory of --data-dir, or TNS_DATA_DIR, or ./orig/SLSEXJ/files
+//
+// Builds without nod (TNS_HAS_NOD) only read directories.
+//
+// The source is scanned once, on first use, into a table that gives every file and folder its entry
+// number. As in the table of the disc, a folder comes right before what it contains.
 //
 // DVDReadPrio reads on the calling thread. DVDReadAsyncPrio leaves the read to one worker thread,
 // which takes them one after another, those with the highest priority first, as the drive does.
@@ -19,6 +24,7 @@
 #include <revolution/DVD.h>
 #include <revolution/OS.h>
 
+#include "disc_nod.hpp"
 #include "host_files.hpp"
 
 #include <tns/memory_writes.hpp>
@@ -49,7 +55,8 @@ private:
 struct Entry {
     HostString name;
     HostString key; // the name in lower case
-    HostString path;
+    HostString path; // on the host, or in the disc image
+    u32 node;        // disc image only: the index in the disc's own table
     u32 parent;
     u32 size; // files only
     u32 end;  // folders: the entry after the last one inside
@@ -119,26 +126,147 @@ void scanFolder(Table& entries, u32 folder, int depth) {
     entries[folder].end = static_cast<u32>(entries.size());
 }
 
+void reset(Table& entries, const HostString& rootPath) {
+    Entry root = {};
+    root.path = rootPath;
+    root.end = 1;
+    root.isFolder = true;
+    entries.clear();
+    entries.push_back(std::move(root));
+}
+
+// Fills the table from a directory. False if it has no files.
+bool useFolder(Table& entries, const HostString& path) {
+    reset(entries, path);
+    scanFolder(entries, 0, 0);
+    if (entries.size() == 1) {
+        return false;
+    }
+    OSReport("DVD: %u files and folders in '%s'\n", static_cast<unsigned>(entries.size() - 1),
+             path.c_str());
+    return true;
+}
+
+struct ImageScan {
+    // A folder whose content is being added, and the node after the last one inside.
+    struct OpenFolder {
+        u32 entrynum;
+        u32 endNode;
+    };
+
+    Table& entries;
+    HostVector<OpenFolder> open; // from the root to the current one
+
+    void closeLast() {
+        entries[open.back().entrynum].end = static_cast<u32>(entries.size());
+        open.pop_back();
+    }
+
+    void add(const disc::Node& node) {
+        while (open.size() > 1 && node.index >= open.back().endNode) {
+            closeLast();
+        }
+
+        const u32 entrynum = static_cast<u32>(entries.size());
+        const u32 parent = open.back().entrynum;
+        Entry entry = {};
+        entry.name = node.name;
+        entry.key = entry.name;
+        std::transform(entry.name.begin(), entry.name.end(), entry.key.begin(), toLower);
+        entry.path = entries[parent].path + "/" + entry.name;
+        if (!node.isFolder && node.size > MAX_FILE_SIZE) {
+            OSReport("DVD: cannot use '%s'\n", entry.path.c_str());
+            return;
+        }
+        entry.node = node.index;
+        entry.parent = parent;
+        entry.size = node.isFolder ? 0 : node.size;
+        entry.end = entrynum + 1;
+        entry.isFolder = node.isFolder;
+        entries.push_back(std::move(entry));
+        if (node.isFolder) {
+            open.push_back({entrynum, node.size});
+        }
+    }
+};
+
+// Fills the table from a disc image. False if it cannot be read or has no files.
+bool useDiscImage(Table& entries, const HostString& path) {
+    if (!disc::mount(path.c_str())) {
+        return false;
+    }
+
+    reset(entries, "");
+    ImageScan scan = {entries, {}};
+    scan.open.push_back({0, 0xFFFFFFFF});
+    disc::forEachNode(
+        [](const disc::Node& node, void* userData) {
+            static_cast<ImageScan*>(userData)->add(node);
+        },
+        &scan);
+    while (!scan.open.empty()) {
+        scan.closeLast();
+    }
+
+    if (entries.size() == 1) {
+        OSReport("DVD: no files in '%s'\n", path.c_str());
+        return false;
+    }
+    OSReport("DVD: %u files and folders in the disc image\n",
+             static_cast<unsigned>(entries.size() - 1));
+    return true;
+}
+
+// The paths of the command line, empty if not given.
+HostString& imageOption() {
+    static NeverDestroyed<HostString> sPath;
+    return sPath.get();
+}
+
+HostString& folderOption() {
+    static NeverDestroyed<HostString> sPath;
+    return sPath.get();
+}
+
+// Whether the entries are files of the mounted disc image. Set by the scan.
+bool sIsDiscImage = false;
+
+void scanSource(Table& entries) {
+    HostString image = imageOption();
+    HostString folder = folderOption();
+    if (image.empty() && folder.empty()) {
+        image = getRootDir("TNS_DISC_IMAGE", "");
+    }
+    if (folder.empty()) {
+        folder = getRootDir("TNS_DATA_DIR", "./orig/SLSEXJ/files");
+    }
+
+    if (!image.empty()) {
+        if (useDiscImage(entries, image)) {
+            sIsDiscImage = true;
+            return;
+        }
+        OSReport("DVD: ERROR: the disc image '%s' cannot be used. Trying the directory '%s'\n",
+                 image.c_str(), folder.c_str());
+    }
+    if (useFolder(entries, folder)) {
+        return;
+    }
+    if (!image.empty()) {
+        OSReport("DVD: no game files: neither the disc image '%s' nor the directory '%s' has any\n",
+                 image.c_str(), folder.c_str());
+    } else {
+        OSReport("DVD: no game files in '%s'. Set TNS_DISC_IMAGE to a disc image or TNS_DATA_DIR "
+                 "to the disc's files.\n",
+                 folder.c_str());
+    }
+}
+
 // Entry 0 is the root. Never changes after the scan.
 const Table& getEntries() {
     static NeverDestroyed<Table> sEntries;
     static std::once_flag sScanOnce;
-    std::call_once(sScanOnce, [] {
-        Table& entries = sEntries.get();
-        Entry root = {};
-        root.path = getRootDir("TNS_DATA_DIR", "./orig/SLSEXJ/files");
-        root.isFolder = true;
-        entries.push_back(std::move(root));
-        scanFolder(entries, 0, 0);
-
-        if (entries.size() == 1) {
-            OSReport("DVD: no game files in '%s'. Set TNS_DATA_DIR to the disc's files.\n",
-                     entries[0].path.c_str());
-        } else {
-            OSReport("DVD: %u files and folders in '%s'\n",
-                     static_cast<unsigned>(entries.size() - 1), entries[0].path.c_str());
-        }
-    });
+    std::call_once(sScanOnce, [] { scanSource(sEntries.get()); });
     return sEntries.get();
 }
 
@@ -167,6 +295,7 @@ enum class ReadResult { Done, Failed, Canceled };
 template <typename IsCanceled>
 ReadResult readFile(u32 entrynum, u32 fileSize, u8* dst, s32 size, s32 offset,
                     IsCanceled&& isCanceled) {
+    // Another thread that reads from the disc image waits for no more than this.
     const size_t CHUNK_SIZE = 512 * 1024;
 
     const Table& entries = getEntries();
@@ -175,20 +304,28 @@ ReadResult readFile(u32 entrynum, u32 fileSize, u8* dst, s32 size, s32 offset,
     }
 
     const size_t wanted = std::min<size_t>(static_cast<size_t>(size), fileSize - offset);
-    const FilePtr file = openHostFile(entries[entrynum].path, "rb");
-    bool isGood = file != nullptr && std::fseek(file.get(), offset, SEEK_SET) == 0;
+    const Entry& entry = entries[entrynum];
+    FilePtr file;
+    bool isGood = true;
+    if (!sIsDiscImage) {
+        file = openHostFile(entry.path, "rb");
+        isGood = file != nullptr && std::fseek(file.get(), offset, SEEK_SET) == 0;
+    }
 
     for (size_t done = 0; isGood && done < wanted;) {
         if (isCanceled()) {
             return ReadResult::Canceled;
         }
         const size_t chunk = std::min(CHUNK_SIZE, wanted - done);
-        isGood = std::fread(dst + done, 1, chunk, file.get()) == chunk;
+        isGood = sIsDiscImage
+                     ? disc::read(entry.node, dst + done, chunk,
+                                  static_cast<u32>(offset) + static_cast<u32>(done))
+                     : std::fread(dst + done, 1, chunk, file.get()) == chunk;
         done += chunk;
     }
     if (!isGood) {
         OSReport("DVD: cannot read %d bytes at %d of '%s'\n", size, offset,
-                 entries[entrynum].path.c_str());
+                 entry.path.c_str());
         return ReadResult::Failed;
     }
     memset(dst + wanted, 0, static_cast<size_t>(size) - wanted);
@@ -331,6 +468,10 @@ bool cancelWaiting(DVDFileInfo* info) {
 BOOL sAutoFatalMessaging = FALSE;
 
 } // namespace
+
+void tns::disc::setImagePath(const char* path) { imageOption() = path; }
+
+void tns::disc::setDataFolder(const char* path) { folderOption() = path; }
 
 extern "C" {
 

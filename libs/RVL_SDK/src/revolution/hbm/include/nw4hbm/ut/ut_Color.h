@@ -32,11 +32,18 @@ public:
     }
 
     Color& operator=(u32 color) {
-        ToU32ref() = color;
+        // The most significant byte is red, whatever the byte order of the host
+        r = static_cast<u8>(color >> 24);
+        g = static_cast<u8>(color >> 16);
+        b = static_cast<u8>(color >> 8);
+        a = static_cast<u8>(color);
         return *this;
     }
     Color& operator=(const GXColor& rColor) {
-        *this = *reinterpret_cast<const u32*>(&rColor);
+        r = rColor.r;
+        g = rColor.g;
+        b = rColor.b;
+        a = rColor.a;
         return *this;
     }
 
@@ -47,19 +54,13 @@ public:
         return Color(ToU32() & color);
     }
 
-    u32& ToU32ref() {
-        return *reinterpret_cast<u32*>(this);
-    }
-    const u32& ToU32ref() const {
-        return *reinterpret_cast<const u32*>(this);
-    }
-
     u32 ToU32() const {
-        return ToU32ref();
+        return static_cast<u32>(r) << 24 | static_cast<u32>(g) << 16 |
+               static_cast<u32>(b) << 8 | static_cast<u32>(a);
     }
 
     operator u32() const {
-        return ToU32ref();
+        return ToU32();
     }
 
     // clang-format off

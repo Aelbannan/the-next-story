@@ -88,11 +88,12 @@ void TexCoordAry::SetSize(u8 num) {
 
 void TexCoordAry::Copy(const void* pSrc, u8 num) {
     mNum = ut::Max<u8>(mNum, num);
-    const TexCoord* pSrcCoords = static_cast<const TexCoord*>(pSrc);
+    // From a resource file
+    const ut::ResVec2* pSrcCoords = static_cast<const ut::ResVec2*>(pSrc);
 
     for (int j = 0; j < num; j++) {
         for (int i = 0; i < VERTEXCOLOR_MAX; i++) {
-            mpData[j][i] = pSrcCoords[j][i];
+            mpData[j][i] = pSrcCoords[j * VERTEXCOLOR_MAX + i];
         }
     }
 }
@@ -261,13 +262,8 @@ void DrawLine(const math::VEC2& pos, const Size& size, ut::Color color) {
  *
  ******************************************************************************/
 void InitGXTexObjFromTPL(GXTexObj* pTexObj, TPLPalette* pTpl, u32 idx) {
-    // Resolve TPL file addresses if not already linked. The array stands behind
-    // the palette, so until then it is a small offset, below the palette's address.
-    if (reinterpret_cast<uintptr_t>(pTpl->descriptorArray) <
-        reinterpret_cast<uintptr_t>(pTpl)) {
-        TPLBind(pTpl);
-    }
-
+    // Retail binds the palette here first. TPLGet of the port reads the file as
+    // it is, and the fields of TPLPalette do not match those of the file.
     TPLDescriptor* pDesc = TPLGet(pTpl, idx);
     TPLHeader* pHeader = pDesc->textureHeader;
 

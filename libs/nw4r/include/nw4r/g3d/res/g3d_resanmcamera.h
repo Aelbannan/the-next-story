@@ -89,30 +89,31 @@ struct ResAnmCameraData : ResAnmCameraDataTypedef {
         FLAG_ROT_Z_CONST = (1 << 31)
     };
 
-    u32 size;                  // at 0x0
-    s32 toResAnmScnData;       // at 0x4
-    s32 name;                  // at 0x8
-    u32 id;                    // at 0xC
-    u32 refNumber;             // at 0x10
-    GXProjectionType projType; // at 0x14
-    u32 flags;                 // at 0x18
-    s32 toResUserData;         // at 0x1C
-    ResAnmData posX;           // at 0x20
-    ResAnmData posY;           // at 0x24
-    ResAnmData posZ;           // at 0x28
-    ResAnmData aspect;         // at 0x2C
-    ResAnmData near;           // at 0x30
-    ResAnmData far;            // at 0x34
-    ResAnmData rotX;           // at 0x38
-    ResAnmData rotY;           // at 0x3C
-    ResAnmData rotZ;           // at 0x40
-    ResAnmData aimX;           // at 0x44
-    ResAnmData aimY;           // at 0x48
-    ResAnmData aimZ;           // at 0x4C
-    ResAnmData twist;          // at 0x50
-    ResAnmData perspFovy;      // at 0x54
-    ResAnmData orthoHeight;    // at 0x58
+    be_u32 size;                            // at 0x0
+    be_s32 toResAnmScnData;                 // at 0x4
+    be_s32 name;                            // at 0x8
+    be_u32 id;                              // at 0xC
+    be_u32 refNumber;                       // at 0x10
+    ut::ResEnum<GXProjectionType> projType; // at 0x14
+    be_u32 flags;                           // at 0x18
+    be_s32 toResUserData;                   // at 0x1C
+    ResAnmData posX;                        // at 0x20
+    ResAnmData posY;                        // at 0x24
+    ResAnmData posZ;                        // at 0x28
+    ResAnmData aspect;                      // at 0x2C
+    ResAnmData near;                        // at 0x30
+    ResAnmData far;                         // at 0x34
+    ResAnmData rotX;                        // at 0x38
+    ResAnmData rotY;                        // at 0x3C
+    ResAnmData rotZ;                        // at 0x40
+    ResAnmData aimX;                        // at 0x44
+    ResAnmData aimY;                        // at 0x48
+    ResAnmData aimZ;                        // at 0x4C
+    ResAnmData twist;                       // at 0x50
+    ResAnmData perspFovy;                   // at 0x54
+    ResAnmData orthoHeight;                 // at 0x58
 };
+static_assert(sizeof(ResAnmCameraData) == 0x5C);
 
 class ResAnmCamera : public ResCommon<ResAnmCameraData>,
                      public ResAnmCameraDataTypedef {

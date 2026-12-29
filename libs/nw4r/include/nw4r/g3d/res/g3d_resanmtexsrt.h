@@ -89,7 +89,7 @@ struct ResAnmTexSrtTexData {
         FLAG_TRANS_V_CONST = (1 << 9),
     };
 
-    u32 flags;          // at 0x0
+    be_u32 flags;       // at 0x0
     ResAnmData anms[1]; // at 0x4
 };
 
@@ -100,29 +100,30 @@ struct ResAnmTexSrtMatData : ResAnmTexSrtDataTypedef {
         NUM_OF_FLAGS = 1
     };
 
-    s32 name;                     // at 0x0
-    u32 flags;                    // at 0x4
-    u32 indFlags;                 // at 0x8
-    s32 toResAnmTexSrtTexData[1]; // at 0xC
+    be_s32 name;                     // at 0x0
+    be_u32 flags;                    // at 0x4
+    be_u32 indFlags;                 // at 0x8
+    be_s32 toResAnmTexSrtTexData[1]; // at 0xC
 };
 
 struct ResAnmTexSrtInfoData : TexSrtTypedef {
-    u16 numFrame;             // at 0x0
-    u16 numMaterial;          // at 0x2
-    TexMatrixMode texMtxMode; // at 0x4
-    AnmPolicy policy;         // at 0x8
+    be_u16 numFrame;                       // at 0x0
+    be_u16 numMaterial;                    // at 0x2
+    ut::ResEnum<TexMatrixMode> texMtxMode; // at 0x4
+    ut::ResEnum<AnmPolicy> policy;         // at 0x8
 };
 
 struct ResAnmTexSrtData {
     ResBlockHeaderData header; // at 0x0
-    u32 revision;              // at 0x8
-    s32 toResFileData;         // at 0xC
-    s32 toTexSrtDataDic;       // at 0x10
-    s32 toResUserData;         // at 0x14
-    s32 name;                  // at 0x18
-    s32 original_path;         // at 0x1C
+    be_u32 revision;           // at 0x8
+    be_s32 toResFileData;      // at 0xC
+    be_s32 toTexSrtDataDic;    // at 0x10
+    be_s32 toResUserData;      // at 0x14
+    be_s32 name;               // at 0x18
+    be_s32 original_path;      // at 0x1C
     ResAnmTexSrtInfoData info; // at 0x20
 };
+static_assert(sizeof(ResAnmTexSrtData) == 0x2C);
 
 class ResAnmTexSrt : public ResCommon<ResAnmTexSrtData> {
 public:

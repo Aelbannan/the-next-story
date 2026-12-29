@@ -163,14 +163,14 @@ private:
         const void* waveDataAddress; // at 0x4
     };
 
-    typedef detail::Util::Table<GroupAddress> GroupTable;
+    typedef detail::Util::RuntimeTable<GroupAddress> GroupTable;
 
     struct FileAddress {
         const void* address;         // at 0x0
         const void* waveDataAddress; // at 0x4
     };
 
-    typedef detail::Util::Table<FileAddress> FileTable;
+    typedef detail::Util::RuntimeTable<FileAddress> FileTable;
 
     /******************************************************************************
      * SeqNoteOnCallback

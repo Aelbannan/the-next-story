@@ -3,6 +3,7 @@
 #include <nw4r/types_nw4r.h>
 
 #include <nw4r/snd/snd_Types.h>
+#include <nw4r/ut/ut_ResEndian.h>
 
 namespace nw4r {
 namespace snd {
@@ -61,10 +62,10 @@ public:
     template <typename T0, typename T1 = void, typename T2 = void,
               typename T3 = void>
     struct DataRef {
-        u8 refType;   // at 0x0
-        u8 dataType;  // at 0x1
-        u16 reserved; // at 0x2
-        u32 value;    // at 0x4
+        u8 refType;      // at 0x0
+        u8 dataType;     // at 0x1
+        be_u16 reserved; // at 0x2
+        be_u32 value;    // at 0x4
     };
 
     template <typename T0, typename T1, typename T2, typename T3>
@@ -100,9 +101,16 @@ public:
      * Table
      *
      ******************************************************************************/
+    // Table in a file (big endian).
     template <typename T> struct Table {
-        u32 count; // at 0x0
-        T item[1]; // at 0x4
+        be_u32 count; // at 0x0
+        T item[1];    // at 0x4
+    };
+
+    // Table that only exists in memory (native endian).
+    template <typename T> struct RuntimeTable {
+        u32 count;
+        T item[1];
     };
 
     /******************************************************************************
@@ -110,16 +118,8 @@ public:
      * Read big endian value
      *
      ******************************************************************************/
-#if defined(NW4R_LITTLE_ENDIAN)
-    static inline u16 ReadBigEndian(u16 x) {
-        return x >> 8 | x << 8;
-    }
-
-    static inline u32 ReadBigEndian(u32 x) {
-        return (x >> 24) & 0x000000FF | (x >> 8) & 0x0000FF00 |
-               (x << 8) & 0x00FF0000 | (x << 24) & 0xFF000000;
-    }
-#else
+    // The fields of the files have big endian types (ut_ResEndian.h) and convert
+    // when they are read, so nothing is left to swap here on any host.
     static inline u16 ReadBigEndian(u16 x) {
         return x;
     }
@@ -127,7 +127,6 @@ public:
     static inline u32 ReadBigEndian(u32 x) {
         return x;
     }
-#endif
 
     /******************************************************************************
      *

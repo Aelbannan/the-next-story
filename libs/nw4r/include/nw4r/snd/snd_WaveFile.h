@@ -23,22 +23,22 @@ enum Format { FORMAT_PCM8, FORMAT_PCM16, FORMAT_ADPCM };
 
 struct FileHeader {
     ut::BinaryFileHeader fileHeader; // at 0x0
-    u32 infoBlockOffset;              // at 0x10
-    u32 infoBlockSize;                // at 0x14
-    u32 dataBlockOffset;              // at 0x18
-    u32 dataBlockSize;                // at 0x1C
+    be_u32 infoBlockOffset;           // at 0x10
+    be_u32 infoBlockSize;             // at 0x14
+    be_u32 dataBlockOffset;           // at 0x18
+    be_u32 dataBlockSize;             // at 0x1C
 };
 
 // Retail nests WaveChannelInfo inside WaveFile (mangled
 // Q54nw4r3snd6detail8WaveFile15WaveChannelInfo).
 struct WaveChannelInfo {
-    u32 channelDataOffset; // at 0x0
-    u32 adpcmOffset;       // at 0x4
-    u32 volumeFrontLeft;   // at 0x8
-    u32 volumeFrontRight;  // at 0xC
-    u32 volumeRearLeft;    // at 0x10
-    u32 volumeRearRight;   // at 0x14
-    u32 reserved;          // at 0x18
+    be_u32 channelDataOffset; // at 0x0
+    be_u32 adpcmOffset;    // at 0x4
+    be_u32 volumeFrontLeft;   // at 0x8
+    be_u32 volumeFrontRight;  // at 0xC
+    be_u32 volumeRearLeft; // at 0x10
+    be_u32 volumeRearRight;   // at 0x14
+    be_u32 reserved;       // at 0x18
 };
 
 // On-disk RWAV wave-info header.
@@ -47,14 +47,14 @@ struct WaveInfo {
     u8 loopFlag;                // at 0x1
     u8 numChannels;             // at 0x2
     u8 sampleRate24;            // at 0x3
-    u16 sampleRate;             // at 0x4
+    be_u16 sampleRate;          // at 0x4
     u8 dataType;                // at 0x6
     u8 PADDING_0x7;             // at 0x7
-    u32 loopStart;              // at 0x8
-    u32 loopEnd;                // at 0xC
-    u32 channelInfoTableOffset; // at 0x10
-    u32 dataOffset;             // at 0x14
-    u32 reserved;               // at 0x18
+    be_u32 loopStart;           // at 0x8
+    be_u32 loopEnd;             // at 0xC
+    be_u32 channelInfoTableOffset; // at 0x10
+    be_u32 dataOffset;          // at 0x14
+    be_u32 reserved;            // at 0x18
 };
 
 struct InfoBlock {
@@ -62,10 +62,11 @@ struct InfoBlock {
     WaveInfo waveInfo;                 // at 0x8
 };
 
-struct AdpcmParamSet {
-    AdpcmParam adpcmParam;         // at 0x0
-    AdpcmLoopParam adpcmLoopParam; // at 0x28
-};
+typedef ResAdpcmParamSet AdpcmParamSet;
+
+static_assert(sizeof(FileHeader) == 0x20);
+static_assert(sizeof(WaveChannelInfo) == 0x1C);
+static_assert(sizeof(WaveInfo) == 0x1C);
 
 }; // namespace WaveFile
 

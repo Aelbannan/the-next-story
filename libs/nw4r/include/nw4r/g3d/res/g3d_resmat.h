@@ -25,12 +25,13 @@ class ResMdl;
  *
  ******************************************************************************/
 struct ResGenModeData {
-    u8 nTexGens;         // at 0x0
-    u8 nChans;           // at 0x1
-    u8 nTevs;            // at 0x2
-    u8 nInds;            // at 0x3
-    GXCullMode cullMode; // at 0x4
+    u8 nTexGens;                      // at 0x0
+    u8 nChans;                        // at 0x1
+    u8 nTevs;                         // at 0x2
+    u8 nInds;                         // at 0x3
+    ut::ResEnum<GXCullMode> cullMode; // at 0x4
 };
+static_assert(sizeof(ResGenModeData) == 0x8);
 
 /******************************************************************************
  *
@@ -60,6 +61,7 @@ struct ResMatMiscData {
     u8 indirect_method[GX_ITM_2 + 1];      // at 0x4
     s8 normal_map_ref_light[GX_ITM_2 + 1]; // at 0x8
 };
+static_assert(sizeof(ResMatMiscData) == 0xC);
 
 /******************************************************************************
  *
@@ -103,9 +105,10 @@ public:
  *
  ******************************************************************************/
 struct ResTexObjData {
-    u32 flagUsedTexMapID;           // at 0x0
+    be_u32 flagUsedTexMapID;        // at 0x0
     GXTexObj texObj[GX_MAX_TEXMAP]; // at 0x4
 };
+static_assert(sizeof(ResTexObjData) == 0x104);
 
 class ResTexObj : public ResCommon<ResTexObjData> {
 public:
@@ -130,9 +133,10 @@ public:
  *
  ******************************************************************************/
 struct ResTlutObjData {
-    u32 flagUsedTlutID;                     // at 0x0
+    be_u32 flagUsedTlutID;                  // at 0x0
     GXTlutObj tlutObj[GX_TLUT8 - GX_TLUT0]; // at 0x4
 };
+static_assert(sizeof(ResTlutObjData) == 0x64);
 
 class ResTlutObj : public ResCommon<ResTlutObjData> {
 public:
@@ -165,17 +169,46 @@ struct TexMtxEffect : TexSrtTypedef {
     s8 ref_light;           // at 0x1
     u8 map_mode;            // at 0x2
     u8 misc_flag;           // at 0x3
-    math::_MTX34 effectMtx; // at 0x4
+    ut::ResMtx34 effectMtx; // at 0x4
+};
+static_assert(sizeof(TexMtxEffect) == 0x34);
+
+// TexSrt as it is in the file
+struct ResTexSrtValue {
+    be_f32 Su; // at 0x0
+    be_f32 Sv; // at 0x4
+    be_f32 R;  // at 0x8
+    be_f32 Tu; // at 0xC
+    be_f32 Tv; // at 0x10
+
+    ResTexSrtValue& operator=(const TexSrt& rSrt) {
+        Su = rSrt.Su;
+        Sv = rSrt.Sv;
+        R = rSrt.R;
+        Tu = rSrt.Tu;
+        Tv = rSrt.Tv;
+        return *this;
+    }
+    operator TexSrt() const {
+        TexSrt srt;
+        srt.Su = Su;
+        srt.Sv = Sv;
+        srt.R = R;
+        srt.Tu = Tu;
+        srt.Tv = Tv;
+        return srt;
+    }
 };
 
 struct ResTexSrtData : TexSrtTypedef {
     static const int NUM_OF_TEXTURE = 8;
 
-    u32 flag;                            // at 0x0
-    TexMatrixMode texMtxMode;            // at 0x4
-    TexSrt texSrt[NUM_OF_TEXTURE];       // at 0x8
-    TexMtxEffect effect[NUM_OF_TEXTURE]; // at 0xA8
+    be_u32 flag;                           // at 0x0
+    ut::ResEnum<TexMatrixMode> texMtxMode; // at 0x4
+    ResTexSrtValue texSrt[NUM_OF_TEXTURE]; // at 0x8
+    TexMtxEffect effect[NUM_OF_TEXTURE];   // at 0xA8
 };
+static_assert(sizeof(ResTexSrtData) == 0x248);
 
 class ResTexSrt : public ResCommon<ResTexSrtData> {
 public:
@@ -234,16 +267,17 @@ struct Chan {
         FLAG_CTRL_ALPHA_ENABLE = (1 << 5),
     };
 
-    u32 flag;           // at 0x0
-    GXColor matColor;   // at 0x4
-    GXColor ambColor;   // at 0x8
-    u32 paramChanCtrlC; // at 0xC
-    u32 paramChanCtrlA; // at 0x10
+    be_u32 flag;           // at 0x0
+    GXColor matColor;      // at 0x4
+    GXColor ambColor;      // at 0x8
+    be_u32 paramChanCtrlC; // at 0xC
+    be_u32 paramChanCtrlA; // at 0x10
 };
 
 struct ResChanData {
     Chan chan[2]; // at 0x0
 };
+static_assert(sizeof(ResChanData) == 0x28);
 
 class ResMatChan : public ResCommon<ResChanData> {
 public:
@@ -402,23 +436,24 @@ public:
  *
  ******************************************************************************/
 struct ResTexPlttInfoData {
-    s32 nameTex;            // at 0x0
-    s32 namePltt;           // at 0x4
-    ResTexData* pTexData;   // at 0x8
-    ResPlttData* pPlttData; // at 0xC
-    GXTexMapID mapID;       // at 0x10
-    GXTlut tlutID;          // at 0x14
-    GXTexWrapMode wrap_s;   // at 0x18
-    GXTexWrapMode wrap_t;   // at 0x1C
-    GXTexFilter min_filt;   // at 0x20
-    GXTexFilter mag_filt;   // at 0x24
-    f32 lod_bias;           // at 0x28
-    GXAnisotropy max_aniso; // at 0x2C
-    bool bias_clamp;        // at 0x30
-    bool do_edge_lod;       // at 0x31
-    u8 PADDING_0x32;        // at 0x32
-    u8 PADDING_0x33;        // at 0x33
+    be_s32 nameTex;                      // at 0x0
+    be_s32 namePltt;                     // at 0x4
+    ut::ResPtr<ResTexData> pTexData;     // at 0x8
+    ut::ResPtr<ResPlttData> pPlttData;   // at 0xC
+    ut::ResEnum<GXTexMapID> mapID;       // at 0x10
+    ut::ResEnum<GXTlut> tlutID;          // at 0x14
+    ut::ResEnum<GXTexWrapMode> wrap_s;   // at 0x18
+    ut::ResEnum<GXTexWrapMode> wrap_t;   // at 0x1C
+    ut::ResEnum<GXTexFilter> min_filt;   // at 0x20
+    ut::ResEnum<GXTexFilter> mag_filt;   // at 0x24
+    be_f32 lod_bias;                     // at 0x28
+    ut::ResEnum<GXAnisotropy> max_aniso; // at 0x2C
+    bool bias_clamp;                     // at 0x30
+    bool do_edge_lod;                    // at 0x31
+    u8 PADDING_0x32;                     // at 0x32
+    u8 PADDING_0x33;                     // at 0x33
 };
+static_assert(sizeof(ResTexPlttInfoData) == 0x34);
 
 class ResTexPlttInfo : public ResCommon<ResTexPlttInfoData> {
 public:
@@ -469,26 +504,28 @@ struct ResMatDLData {
     ResIndMtxAndScaleDL dlIndMtxAndScale; // at 0xA0
     ResTexCoordGenDL dlTexCoordGen;       // at 0xE0
 };
+static_assert(sizeof(ResMatDLData) == 0x180);
 
 struct ResMatData {
-    u32 size;                   // at 0x0
-    s32 toResMdlData;           // at 0x4
-    s32 name;                   // at 0x8
-    u32 id;                     // at 0xC
-    u32 flag;                   // at 0x10
+    be_u32 size;                // at 0x0
+    be_s32 toResMdlData;        // at 0x4
+    be_s32 name;                // at 0x8
+    be_u32 id;                  // at 0xC
+    be_u32 flag;                // at 0x10
     ResGenModeData genMode;     // at 0x14
     ResMatMiscData misc;        // at 0x1C
-    s32 toResTevData;           // at 0x28
-    u32 numResTexPlttInfo;      // at 0x2C
-    s32 toResTexPlttInfo;       // at 0x30
-    s32 toResMatFurData;        // at 0x34
-    s32 toResUserData;          // at 0x38
-    s32 toResMatDLData;         // at 0x3C
-    ResTexObjData texObjData;   // at 0x140
-    ResTlutObjData tlutObjData; // at 0x1A4
-    ResTexSrtData texSrtData;   // at 0x3EC
+    be_s32 toResTevData;        // at 0x28
+    be_u32 numResTexPlttInfo;   // at 0x2C
+    be_s32 toResTexPlttInfo;    // at 0x30
+    be_s32 toResMatFurData;     // at 0x34
+    be_s32 toResUserData;       // at 0x38
+    be_s32 toResMatDLData;      // at 0x3C
+    ResTexObjData texObjData;   // at 0x40
+    ResTlutObjData tlutObjData; // at 0x144
+    ResTexSrtData texSrtData;   // at 0x1A8
     ResChanData chan;           // at 0x3F0
 };
+static_assert(sizeof(ResMatData) == 0x418);
 
 struct ResMatFurData {
     enum LayerInterval {
@@ -496,12 +533,13 @@ struct ResMatFurData {
         TIP = 1,
     };
 
-    f32 length;                // at 0x0
-    u32 lyrSize;               // at 0x4
-    LayerInterval lyrInterval; // at 0x8
-    f32 alphaCurve;            // at 0xC
-    f32 specCurve;             // at 0x10
+    be_f32 length;                          // at 0x0
+    be_u32 lyrSize;                         // at 0x4
+    ut::ResEnum<LayerInterval> lyrInterval; // at 0x8
+    be_f32 alphaCurve;                      // at 0xC
+    be_f32 specCurve;                       // at 0x10
 };
+static_assert(sizeof(ResMatFurData) == 0x14);
 
 class ResMatFur : public ResCommon<ResMatFurData> {
 public:

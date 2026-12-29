@@ -13,6 +13,11 @@ class ChannelManager {
     friend class Channel; // Alloc/Free intended through Channel only
 
 public:
+    // Work memory of one channel: 256 bytes on the console, more where the
+    // pointers of a Channel are wider.
+    static const u32 CHANNEL_WORK_SIZE =
+        sizeof(Channel) > 256 ? ROUND_UP(sizeof(Channel), 8) : 256;
+
     static const int VOICE_MARGIN = 1;
     static const int VOICE_MAX = AX_VOICE_MAX + VOICE_MARGIN;
     static const int WORK_SIZE_MAX = VOICE_MAX * sizeof(Channel);
