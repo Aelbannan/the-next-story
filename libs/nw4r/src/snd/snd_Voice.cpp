@@ -1,0 +1,1239 @@
+#include <nw4r/snd.h>
+#include <nw4r/ut.h>
+
+namespace nw4r {
+namespace snd {
+namespace detail {
+
+// Local mirror of the shared CalcMixVolume that adds the explicit `volume <= 0`
+// early-return retail emits before every output conversion. The shared header
+// variant (snd_AxVoice.h) omits that clamp and therefore cannot reproduce the
+// retail up-front zero check; kept local to this TU for that reason.
+static inline u16 mixVolume(f32 volume) {
+    if (volume <= 0.0f) {
+        return 0;
+    }
+    return ut::Min<u32>(USHRT_MAX, 32768.0f * volume);
+}
+
+Voice::Voice() {
+    mCallback = NULL;
+    mIsActive = false;
+    mIsStarting = false;
+    mIsStarted = false;
+    mIsPause = false;
+    mSyncFlag = 0;
+
+    // The list node is zeroed at the END of the body in retail (the implicit
+    // LinkListNode member ctor zeroes it early; the late stores keep the retail
+    // tail order and the extra early stores are the only node residue).
+    node.Init();
+
+    for (int i = 0; i < CHANNEL_MAX; i++) {
+        for (int j = 0; j < VOICES_MAX; j++) {
+            mAxVoice[i][j] = NULL;
+        }
+    }
+}
+
+Voice::~Voice() {
+    for (int i = 0; i < CHANNEL_MAX; i++) {
+        for (int j = 0; j < VOICES_MAX; j++) {
+            AxVoice* pVoice = mAxVoice[i][j];
+
+            if (pVoice != NULL) {
+                AxVoiceManager::GetInstance().FreeAxVoice(pVoice);
+            }
+        }
+    }
+}
+
+void Voice::InitParam(int channels, int voices, VoiceCallback pCallback,
+                      void* pCallbackArg) {
+
+    mChannelCount = channels;
+    mVoiceOutCount = voices;
+    mCallback = pCallback;
+    mCallbackArg = pCallbackArg;
+
+    mSyncFlag = 0;
+    mIsPause = false;
+    mIsPausing = false;
+    mIsStarted = false;
+    mVoiceOutParamPitchDisableFlag = false;
+
+    mVolume = 1.0f;
+    mVeInitVolume = 0.0f;
+    mVeTargetVolume = 1.0f;
+    mLpfFreq = 1.0f;
+    mBiquadType = 0;
+    mBiquadFreq = 0.0f;
+    mPan = 0.0f;
+    mSurroundPan = 0.0f;
+    mOutputLineFlag = OUTPUT_LINE_MAIN;
+    mMainOutVolume = 1.0f;
+    mMainSend = 1.0f;
+
+    for (int i = 0; i < AUX_BUS_NUM; i++) {
+        mFxSend[i] = 0.0f;
+    }
+
+    for (int i = 0; i < WPAD_MAX_CONTROLLERS; i++) {
+        mRemoteOutVolume[i] = 1.0f;
+    }
+
+    mPitch = 1.0f;
+    mRemoteFilter = 0;
+    mPanMode = PAN_MODE_DUAL;
+    mPanCurve = PAN_CURVE_SQRT;
+}
+
+void Voice::StopFinished() {
+
+    if (mIsActive && mIsStarted && IsPlayFinished()) {
+        if (mCallback != NULL) {
+            (mCallback)(this, CALLBACK_STATUS_FINISH_WAVE,
+                                        mCallbackArg);
+        }
+
+        mIsStarted = false;
+        mIsStarting = false;
+    }
+}
+
+void Voice::Calc() {
+    if (!mIsStarting) {
+        return;
+    }
+
+    if (mSyncFlag & SYNC_AX_SRC) {
+        CalcAxSrc(false);
+        mSyncFlag = mSyncFlag & ~SYNC_AX_SRC;
+    }
+
+    if (mSyncFlag & SYNC_AX_VE) {
+        CalcAxVe();
+        mSyncFlag = mSyncFlag & ~SYNC_AX_VE;
+    }
+
+    if (mSyncFlag & SYNC_AX_MIX) {
+        bool nextUpdateFlag = CalcAxMix();
+
+        if (!nextUpdateFlag) {
+            mSyncFlag = mSyncFlag & ~SYNC_AX_MIX;
+        }
+    }
+
+    if (mSyncFlag & SYNC_AX_LPF) {
+        CalcAxLpf();
+        mSyncFlag = mSyncFlag & ~SYNC_AX_LPF;
+    }
+
+    if (mSyncFlag & SYNC_AX_BIQUAD) {
+        CalcAxBiquadFilter();
+        mSyncFlag = mSyncFlag & ~SYNC_AX_BIQUAD;
+    }
+
+    if (mSyncFlag & SYNC_AX_REMOTE) {
+        CalcAxRemoteFilter();
+        mSyncFlag = mSyncFlag & ~SYNC_AX_REMOTE;
+    }
+}
+
+void Voice::Update() {
+    ut::AutoInterruptLock lock;
+
+    if (!mIsActive) {
+        return;
+    }
+
+    enum {
+        NONE,
+
+        RUN,
+        STOP
+    } runFlag = NONE;
+
+    if ((mSyncFlag & SYNC_AX_SRC_INITIAL) && mIsStarting && !mIsStarted) {
+        CalcAxSrc(true);
+
+        runFlag = RUN;
+
+        mIsStarted = true;
+
+        mSyncFlag = mSyncFlag & ~SYNC_AX_SRC_INITIAL;
+        mSyncFlag = mSyncFlag & ~SYNC_AX_SRC;
+    }
+
+    if (mIsStarted) {
+        if ((mSyncFlag & SYNC_AX_VOICE) && mIsStarting) {
+            if (mIsPause) {
+                mIsPausing = true;
+                runFlag = STOP;
+            } else {
+                mIsPausing = false;
+                runFlag = RUN;
+            }
+
+            mSyncFlag = mSyncFlag & ~SYNC_AX_VOICE;
+        }
+
+        SyncAxVoice();
+    }
+
+    switch (runFlag) {
+    case NONE:
+        break;
+
+    case RUN:
+        RunAllAxVoice();
+        break;
+
+    case STOP:
+        StopAllAxVoice();
+        break;
+    }
+}
+
+bool Voice::Acquire(int channels, int voices, int priority,
+                    VoiceCallback pCallback, void* pCallbackArg) {
+    channels = ut::Clamp(channels, CHANNEL_MIN, CHANNEL_MAX);
+    voices = ut::Clamp(voices, VOICES_MIN, VOICES_MAX);
+
+
+    ut::AutoInterruptLock lock;
+
+    u32 axPrio;
+    if (priority == PRIORITY_MAX) {
+        axPrio = AX_PRIORITY_MAX;
+    } else {
+        axPrio = (AX_PRIORITY_MAX / 2) + 1;
+    }
+
+    int required = channels * voices;
+    AxVoice* voiceTable[CHANNEL_MAX * VOICES_MAX];
+
+    for (int i = 0; required > i; i++) {
+        AxVoice* pAxVoice = AxVoiceManager::GetInstance().AcquireAxVoice(
+            axPrio, AxVoiceCallbackFunc, this);
+
+        if (pAxVoice == NULL) {
+            int rest = required - i;
+
+            const VoiceList& rVoiceList =
+                VoiceManager::GetInstance().GetVoiceList();
+
+            for (VoiceList::ConstIterator it = rVoiceList.GetBeginIter();
+                 it != rVoiceList.GetEndIter(); ++it) {
+
+                const Voice& rVoice = *it;
+
+                if (priority < rVoice.mPriority) {
+                    break;
+                }
+
+                rest -= rVoice.mChannelCount * rVoice.mVoiceOutCount;
+                if (rest <= 0) {
+                    break;
+                }
+            }
+
+            if (rest > 0) {
+                for (int j = 0; j < i; j++) {
+                    AxVoiceManager::GetInstance().FreeAxVoice(voiceTable[j]);
+                }
+
+                return false;
+            }
+
+            u32 allocPrio;
+            if (axPrio == AX_PRIORITY_MAX) {
+                allocPrio = AX_PRIORITY_MAX;
+            } else {
+                allocPrio = (AX_PRIORITY_MAX / 2) + 2;
+            }
+
+            pAxVoice = AxVoiceManager::GetInstance().AcquireAxVoice(
+                allocPrio, AxVoiceCallbackFunc, this);
+        }
+
+        if (pAxVoice == NULL) {
+            for (int j = 0; j < i; j++) {
+                AxVoiceManager::GetInstance().FreeAxVoice(voiceTable[j]);
+            }
+
+            return false;
+        }
+
+        voiceTable[i] = pAxVoice;
+    }
+
+    int idx = 0;
+    for (int i = 0; i < channels; i++) {
+        for (int j = 0; j < voices; j++) {
+            voiceTable[idx]->SetPriority(axPrio);
+            mAxVoice[i][j] = voiceTable[idx];
+            idx++;
+        }
+    }
+
+    InitParam(channels, voices, pCallback, pCallbackArg);
+    mIsActive = true;
+    return true;
+}
+
+void Voice::Free() {
+    ut::AutoInterruptLock lock;
+
+
+    if (!mIsActive) {
+        return;
+    }
+
+    for (int i = 0; i < mChannelCount; i++) {
+        for (int j = 0; j < mVoiceOutCount; j++) {
+            AxVoice* pAxVoice = mAxVoice[i][j];
+
+            if (pAxVoice != NULL) {
+                AxVoiceManager::GetInstance().FreeAxVoice(pAxVoice);
+                mAxVoice[i][j] = NULL;
+            }
+        }
+    }
+
+    mChannelCount = 0;
+    VoiceManager::GetInstance().FreeVoice(this);
+    mIsActive = false;
+}
+
+void Voice::Setup(const WaveInfo& rInfo, u32 offset) {
+    int sampleRate = rInfo.sampleRate;
+
+    for (int i = 0; i < mChannelCount; i++) {
+        if (mAxVoice[i][0] == NULL) {
+            continue;
+        }
+
+        const void* pData = rInfo.channelParam[i].dataAddr;
+
+        AdpcmParam param;
+        if (rInfo.sampleFormat == SAMPLE_FORMAT_DSP_ADPCM) {
+            param = rInfo.channelParam[i].adpcmParam;
+            AxVoice::CalcOffsetAdpcmParam(&param.pred_scale, &param.yn1,
+                                          &param.yn2, offset, pData, param);
+        }
+
+        for (int j = 0; j < mVoiceOutCount; j++) {
+            AxVoice* pAxVoice = mAxVoice[i][j];
+            if (pAxVoice == NULL) {
+                continue;
+            }
+
+            pAxVoice->Setup(rInfo.channelParam[i].dataAddr, rInfo.sampleFormat, sampleRate);
+            pAxVoice->SetAddr(rInfo.loopFlag, pData, offset, rInfo.loopStart,
+                              rInfo.loopEnd);
+
+            if (rInfo.sampleFormat == SAMPLE_FORMAT_DSP_ADPCM) {
+                pAxVoice->SetAdpcm(&param);
+                pAxVoice->SetAdpcmLoop(
+                    &rInfo.channelParam[i].adpcmLoopParam);
+            }
+
+            pAxVoice->SetSrcType(AxVoice::SRC_4TAP_AUTO, mPitch);
+            pAxVoice->SetVoiceType(AxVoice::VOICE_TYPE_NORMAL);
+        }
+    }
+
+    for (int i = 0; i < mVoiceOutCount; i++) {
+        mVoiceOutParam[i].volume = 1.0f;
+        mVoiceOutParam[i].pitch = 1.0f;
+        mVoiceOutParam[i].pan = 0.0f;
+        mVoiceOutParam[i].surroundPan = 0.0f;
+        mVoiceOutParam[i].fxSend = 0.0f;
+        mVoiceOutParam[i].lpfFreq = 0.0f;
+    }
+
+    mIsPause = false;
+    mIsPausing = false;
+
+    mIsStarting = false;
+    mIsStarted = false;
+
+    mSyncFlag |= (SYNC_AX_LPF | SYNC_AX_MIX | SYNC_AX_VE);
+}
+
+void Voice::Start() {
+    mIsStarting = true;
+    mIsPause = false;
+    mSyncFlag |= SYNC_AX_SRC_INITIAL;
+}
+
+void Voice::Stop() {
+
+    if (mIsStarted) {
+        StopAllAxVoice();
+        mIsStarted = false;
+    }
+
+    mIsPausing = false;
+    mIsPause = false;
+    mIsStarting = false;
+}
+
+void Voice::Pause(bool flag) {
+    if (mIsPause == flag) {
+        return;
+    }
+
+    mIsPause = flag;
+    mSyncFlag |= SYNC_AX_VOICE;
+}
+
+SampleFormat Voice::GetFormat() const {
+    if (IsActive()) {
+        return mAxVoice[0][0]->GetFormat();
+    }
+
+    return SAMPLE_FORMAT_PCM_S16;
+}
+
+void Voice::SetVolume(f32 volume) {
+    if (volume < 0.0f) {
+        volume = 0.0f;
+    }
+
+    if (volume != mVolume) {
+        mVolume = volume;
+        mSyncFlag |= SYNC_AX_VE;
+    }
+}
+
+void Voice::SetVeVolume(f32 target, f32 init) {
+    if (target < 0.0f) {
+        target = 0.0f;
+    }
+    if (init < 0.0f) {
+        init = 0.0f;
+    }
+
+    if (init < 0.0f) {
+        if (target == mVeTargetVolume) {
+            return;
+        }
+
+        mVeTargetVolume = target;
+        mSyncFlag |= SYNC_AX_VE;
+        return;
+    }
+
+    if (init != mVeInitVolume || target != mVeTargetVolume) {
+        mVeInitVolume = init;
+        mVeTargetVolume = target;
+        mSyncFlag |= SYNC_AX_VE;
+    }
+}
+
+void Voice::SetPitch(f32 pitch) {
+    if (pitch == mPitch) {
+        return;
+    }
+
+    mPitch = pitch;
+    mSyncFlag |= SYNC_AX_SRC;
+}
+
+void Voice::SetPanMode(PanMode mode) {
+    if (mode == mPanMode) {
+        return;
+    }
+
+    mPanMode = mode;
+    mSyncFlag |= SYNC_AX_MIX;
+}
+
+void Voice::SetPanCurve(PanCurve curve) {
+    if (curve == mPanCurve) {
+        return;
+    }
+
+    mPanCurve = curve;
+    mSyncFlag |= SYNC_AX_MIX;
+}
+
+void Voice::SetPan(f32 pan) {
+    if (pan == mPan) {
+        return;
+    }
+
+    mPan = pan;
+    mSyncFlag |= SYNC_AX_MIX;
+}
+
+void Voice::SetSurroundPan(f32 pan) {
+    if (pan == mSurroundPan) {
+        return;
+    }
+
+    mSurroundPan = pan;
+    mSyncFlag |= SYNC_AX_MIX;
+}
+
+void Voice::SetLpfFreq(f32 freq) {
+    if (freq != (*this).mLpfFreq) {
+        (*this).mLpfFreq = freq;
+        (*this).mSyncFlag |= SYNC_AX_LPF;
+    }
+}
+
+void Voice::SetBiquadFilter(int type, f32 frequency) {
+    frequency = ut::Clamp(frequency, 0.0f, 1.0f);
+
+    bool changed = false;
+
+    if (type != mBiquadType) {
+        mBiquadType = type;
+        changed = true;
+    }
+    if (frequency != mBiquadFreq) {
+        mBiquadFreq = frequency;
+        changed = true;
+    }
+    if (changed) {
+        mSyncFlag |= SYNC_AX_BIQUAD;
+    }
+}
+
+void Voice::SetRemoteFilter(int filter) {
+    filter = ut::Clamp(filter, 0, REMOTE_FILTER_MAX);
+
+    if (filter == mRemoteFilter) {
+        return;
+    }
+
+    mRemoteFilter = filter;
+    mSyncFlag |= SYNC_AX_REMOTE;
+}
+
+void Voice::SetOutputLine(int flag) {
+    if (flag == mOutputLineFlag) {
+        return;
+    }
+
+    mOutputLineFlag = flag;
+    mSyncFlag |= SYNC_AX_MIX;
+}
+
+void Voice::SetMainOutVolume(f32 volume) {
+    if (volume < 0.0f) {
+        volume = 0.0f;
+    }
+
+    if (volume != mMainOutVolume) {
+        mMainOutVolume = volume;
+
+        mSyncFlag |= SYNC_AX_MIX;
+    }
+}
+
+void Voice::SetMainSend(f32 send) {
+    send += 1.0f;
+    if (send < 0.0f) {
+        send = 0.0f;
+    }
+
+    if (send != mMainSend) {
+        mMainSend = send;
+
+        mSyncFlag |= SYNC_AX_MIX;
+    }
+}
+
+void Voice::SetFxSend(AuxBus bus, f32 send) {
+    if (send < 0.0f) {
+        send = 0.0f;
+    }
+
+    if (send != mFxSend[bus]) {
+        mFxSend[bus] = send;
+
+        mSyncFlag |= SYNC_AX_MIX;
+    }
+}
+
+void Voice::SetRemoteOutVolume(int remote, f32 volume) {
+    if (volume < 0.0f) {
+        volume = 0.0f;
+    }
+
+    if (mRemoteOutVolume[remote] == volume) {
+        return;
+    }
+
+    mRemoteOutVolume[remote] = volume;
+    mSyncFlag |= SYNC_AX_MIX;
+}
+
+void Voice::SetVoiceOutParam(int voice, const VoiceOutParam& rParam) {
+    VoiceOutParam& rDst = mVoiceOutParam[voice];
+
+    rDst.volume = rParam.volume;
+    rDst.pitch = rParam.pitch;
+    rDst.pan = rParam.pan;
+    rDst.surroundPan = rParam.surroundPan;
+    rDst.fxSend = rParam.fxSend;
+    rDst.lpfFreq = rParam.lpfFreq;
+
+    mSyncFlag |= SYNC_AX_SRC | SYNC_AX_VE | SYNC_AX_MIX | SYNC_AX_LPF;
+}
+
+void Voice::SetPriority(int priority) {
+
+    mPriority = priority;
+    VoiceManager::GetInstance().ChangeVoicePriority(this);
+
+    if (mPriority != 1) {
+        return;
+    }
+
+    for (int i = 0; i < mChannelCount; i++) {
+        for (int j = 0; j < mVoiceOutCount; j++) {
+            AxVoice* pAxVoice = mAxVoice[i][j];
+
+            if (pAxVoice != NULL) {
+                pAxVoice->SetPriority(AX_PRIORITY_MAX / 2);
+            }
+        }
+    }
+}
+
+void Voice::UpdateVoicesPriority() {
+    if ((*this).mPriority == 1) {
+        return;
+    }
+
+    for (int i = 0; i < (*this).mChannelCount; i++) {
+        for (int j = 0; j < (*this).mVoiceOutCount; j++) {
+            AxVoice* pAxVoice = (*this).mAxVoice[i][j];
+
+            if (pAxVoice != NULL) {
+                pAxVoice->SetPriority((AX_PRIORITY_MAX / 2) + 1);
+            }
+        }
+    }
+}
+
+void Voice::SetAdpcmLoop(int channel, const AdpcmLoopParam* pParam) {
+
+    for (int i = 0; i < mVoiceOutCount; i++) {
+        AxVoice* pAxVoice = mAxVoice[channel][i];
+
+        if (pAxVoice != NULL) {
+            pAxVoice->SetAdpcmLoop(pParam);
+        }
+    }
+}
+
+u32 Voice::GetCurrentPlayingSample() const {
+    if (IsActive()) {
+        return mAxVoice[0][0]->GetCurrentPlayingSample();
+    }
+
+    return 0;
+}
+
+void Voice::SetLoopStart(int channel, const void* pBase, u32 samples) {
+    for (int i = 0; i < mVoiceOutCount; i++) {
+        AxVoice* pAxVoice = mAxVoice[channel][i];
+
+        if (pAxVoice != NULL) {
+            pAxVoice->SetLoopStart(pBase, samples);
+        }
+    }
+}
+
+void Voice::SetLoopEnd(int channel, const void* pBase, u32 samples) {
+    for (int i = 0; i < mVoiceOutCount; i++) {
+        AxVoice* pAxVoice = mAxVoice[channel][i];
+
+        if (pAxVoice != NULL) {
+            pAxVoice->SetLoopEnd(pBase, samples);
+        }
+    }
+}
+
+void Voice::SetLoopFlag(bool loop) {
+    for (int i = 0; i < (*this).mChannelCount; i++) {
+        for (int j = 0; j < (*this).mVoiceOutCount; j++) {
+            AxVoice* pAxVoice = (*this).mAxVoice[i][j];
+
+            if (pAxVoice != NULL) {
+                pAxVoice->SetLoopFlag(loop);
+            }
+        }
+    }
+}
+
+void Voice::StopAtPoint(int channel, const void* pBase, u32 samples) {
+
+    for (int i = 0; i < mVoiceOutCount; i++) {
+        AxVoice* pAxVoice = mAxVoice[channel][i];
+
+        if (pAxVoice != NULL) {
+            pAxVoice->StopAtPoint(pBase, samples);
+        }
+    }
+}
+
+void Voice::SetVoiceType(AxVoice::VoiceType type) {
+    for (int i = 0; i < (*this).mChannelCount; i++) {
+        for (int j = 0; j < (*this).mVoiceOutCount; j++) {
+            AxVoice* pAxVoice = (*this).mAxVoice[i][j];
+
+            if (pAxVoice != NULL) {
+                pAxVoice->SetVoiceType(type);
+            }
+        }
+    }
+}
+
+void Voice::CalcAxSrc(bool initialUpdate) {
+    for (int i = 0; i < mVoiceOutCount; i++) {
+        f32 ratio = mPitch;
+
+        if (!mVoiceOutParamPitchDisableFlag) {
+            ratio *= mVoiceOutParam[i].pitch;
+        }
+
+        for (int j = 0; j < mChannelCount; j++) {
+            if (AxVoice* pAxVoice = mAxVoice[j][i]) {
+                pAxVoice->SetSrc(ratio, initialUpdate);
+            }
+        }
+    }
+}
+
+void Voice::CalcAxVe() {
+    f32 baseVolume = 1.0f;
+    baseVolume *= mVolume;
+    baseVolume *= AxManager::GetInstance().GetOutputVolume();
+
+    for (int i = 0; i < mVoiceOutCount; i++) {
+        f32 volume = baseVolume * mVoiceOutParam[i].volume;
+        f32 target = volume * mVeTargetVolume;
+        f32 init = volume * mVeInitVolume;
+
+        for (int j = 0; j < mChannelCount; j++) {
+            AxVoice* pAxVoice = mAxVoice[j][i];
+
+            if (pAxVoice != NULL) {
+                pAxVoice->SetVe(target, init);
+            }
+        }
+    }
+}
+
+bool Voice::CalcAxMix() {
+
+    AxVoice::MixParam param;
+    AxVoice::RemoteMixParam rmtParam;
+
+    bool nextUpdate = false;
+
+    for (int i = 0; i < mChannelCount; i++) {
+        for (int j = 0; j < mVoiceOutCount; j++) {
+            AxVoice* pAxVoice = mAxVoice[i][j];
+            if (pAxVoice == NULL) {
+                continue;
+            }
+
+            CalcMixParam(i, j, &param, &rmtParam);
+            nextUpdate |= pAxVoice->SetMix(param);
+
+            if (mOutputLineFlag == 0 ||
+                mOutputLineFlag == OUTPUT_LINE_MAIN) {
+                pAxVoice->EnableRemote(false);
+            } else {
+                pAxVoice->EnableRemote(true);
+                pAxVoice->SetRmtMix(rmtParam);
+            }
+        }
+    }
+
+    return nextUpdate;
+}
+
+void Voice::CalcAxLpf() {
+    for (int i = 0; i < mVoiceOutCount; i++) {
+        u16 freq = Util::CalcLpfFreq(mLpfFreq + mVoiceOutParam[i].lpfFreq);
+
+        for (int j = 0; j < mChannelCount; j++) {
+            if (AxVoice* pAxVoice = mAxVoice[j][i]) {
+                pAxVoice->SetLpf(freq);
+            }
+        }
+    }
+}
+
+void Voice::CalcAxBiquadFilter() {
+    for (int i = 0; i < mVoiceOutCount; i++) {
+        for (int j = 0; j < mChannelCount; j++) {
+            if (AxVoice* pAxVoice = mAxVoice[j][i]) {
+                pAxVoice->SetBiquad(mBiquadType, mBiquadFreq);
+            }
+        }
+    }
+}
+
+void Voice::CalcAxRemoteFilter() {
+    for (int i = 0; i < mVoiceOutCount; i++) {
+        for (int j = 0; j < mChannelCount; j++) {
+            if (AxVoice* pAxVoice = mAxVoice[j][i]) {
+                pAxVoice->SetRemoteFilter(mRemoteFilter);
+            }
+        }
+    }
+}
+
+void Voice::SyncAxVoice() {
+    for (int i = 0; i < mChannelCount; i++) {
+        for (int j = 0; j < mVoiceOutCount; j++) {
+            if (mAxVoice[i][j] != NULL) {
+                mAxVoice[i][j]->Sync();
+            }
+        }
+    }
+}
+
+void Voice::ResetDelta() {
+
+    for (int i = 0; i < mVoiceOutCount; i++) {
+        for (int j = 0; j < mChannelCount; j++) {
+            AxVoice* pAxVoice = mAxVoice[j][i];
+
+            if (pAxVoice != NULL) {
+                pAxVoice->ResetDelta();
+            }
+        }
+    }
+}
+
+void Voice::AxVoiceCallbackFunc(AxVoice* pDropVoice,
+                                AxVoice::AxVoiceCallbackStatus status,
+                                void* pCallbackArg) {
+    Voice* p = static_cast<Voice*>(pCallbackArg);
+
+    VoiceCallbackStatus voiceStatus;
+    bool freeDropVoice = false;
+
+    switch (status) {
+    case AxVoice::CALLBACK_STATUS_CANCEL: {
+        voiceStatus = CALLBACK_STATUS_CANCEL;
+        break;
+    }
+
+    case AxVoice::CALLBACK_STATUS_DROP_DSP: {
+        voiceStatus = CALLBACK_STATUS_DROP_DSP;
+        freeDropVoice = true;
+        break;
+    }
+    }
+
+    for (int i = 0; i < p->mChannelCount; i++) {
+        for (int j = 0; j < p->mVoiceOutCount; j++) {
+            AxVoice* pAxVoice = p->mAxVoice[i][j];
+
+            if (pAxVoice != NULL) {
+                if (pAxVoice == pDropVoice) {
+                    if (!freeDropVoice) {
+                        AxVoiceManager::GetInstance().FreeAxVoice(pAxVoice);
+                    }
+                } else {
+                    pAxVoice->Stop();
+                    AxVoiceManager::GetInstance().FreeAxVoice(pAxVoice);
+                }
+
+                p->mAxVoice[i][j] = NULL;
+            }
+        }
+    }
+
+    p->mIsPause = false;
+    p->mIsStarting = false;
+    p->mChannelCount = 0;
+
+    if (freeDropVoice) {
+        p->Free();
+    }
+
+    if (p->mCallback != NULL) {
+        ((VoiceCallback)p->mCallback)(p, voiceStatus, p->mCallbackArg);
+    }
+}
+
+void Voice::TransformDpl2Pan(f32* pPan, f32* pSurroundPan, f32 pan,
+                             f32 surroundPan) {
+    surroundPan -= 1.0f;
+
+    if (ut::Abs(pan) <= ut::Abs(surroundPan)) {
+        if (surroundPan <= 0.0f) {
+            *pPan = pan;
+            *pSurroundPan = -0.12f + 0.88f * surroundPan;
+        } else {
+            *pPan = 0.5f * pan;
+            *pSurroundPan = -0.12f + 1.12f * surroundPan;
+        }
+    } else if (pan >= 0.0f) {
+        if (surroundPan <= 0.0f) {
+            *pPan =
+                (0.85f + (1.0f - 0.85f) * (-surroundPan / pan)) * ut::Abs(pan);
+            *pSurroundPan = -0.12f + (2.0f * surroundPan + 0.88f * pan);
+        } else {
+            *pPan =
+                (0.85f + (1.0f - 0.65f) * (-surroundPan / pan)) * ut::Abs(pan);
+            *pSurroundPan = -0.12f + 1.12f * pan;
+        }
+    } else if (surroundPan <= 0.0f) {
+        *pPan = ((1.0f - 0.85f) * (-surroundPan / pan) - 0.85f) * ut::Abs(pan);
+        *pSurroundPan = -0.12f + (2.0f * surroundPan - 1.12f * pan);
+    } else {
+        *pPan = ((1.0f - 0.65f) * (-surroundPan / pan) - 0.85f) * ut::Abs(pan);
+        *pSurroundPan = -0.12f + 1.12f * -pan;
+    }
+
+    *pSurroundPan += 1.0f;
+}
+
+void Voice::CalcMixParam(int channel, int voice, AxVoice::MixParam* pMix,
+                         AxVoice::RemoteMixParam* pRmtMix) {
+
+    f32 mainVolume = 0.0f;
+    f32 mainSend = 0.0f;
+
+    f32 fxSendA = 0.0f;
+    f32 fxSendB = 0.0f;
+    f32 fxSendC = 0.0f;
+
+    if (mOutputLineFlag & OUTPUT_LINE_MAIN) {
+        mainVolume = mMainOutVolume;
+        mainSend = mMainSend;
+
+        fxSendA = mFxSend[AUX_A] + mVoiceOutParam[voice].fxSend;
+        if (fxSendA < 0.0f) {
+            fxSendA = 0.0f;
+        }
+        fxSendB = mFxSend[AUX_B];
+        fxSendC = mFxSend[AUX_C];
+    }
+
+    f32 main = mainVolume * ut::Clamp(mainSend, 0.0f, 1.0f);
+    f32 fx_a = mainVolume * ut::Clamp(fxSendA, 0.0f, 1.0f);
+    f32 fx_b = mainVolume * ut::Clamp(fxSendB, 0.0f, 1.0f);
+    f32 fx_c = mainVolume * ut::Clamp(fxSendC, 0.0f, 1.0f);
+
+    f32 remoteOutVolumeOrig[4];
+    for (int i = 0; i < 4; i++) {
+        if (mOutputLineFlag & (2 << i)) {
+            remoteOutVolumeOrig[i] = mRemoteOutVolume[i];
+        } else {
+            remoteOutVolumeOrig[i] = 0.0f;
+        }
+    }
+
+    f32 left, right, surround, lrMixed;
+    f32 front, rear;
+
+    Util::PanInfo panInfo;
+    panInfo.curve = Util::PAN_CURVE_SQRT;
+    panInfo.centerZero = false;
+    panInfo.zeroClamp = false;
+
+    switch (mPanCurve) {
+    case PAN_CURVE_SQRT: {
+        panInfo.curve = Util::PAN_CURVE_SQRT;
+        break;
+    }
+    case PAN_CURVE_SQRT_0DB: {
+        panInfo.curve = Util::PAN_CURVE_SQRT;
+        panInfo.centerZero = true;
+        break;
+    }
+    case PAN_CURVE_SQRT_0DB_CLAMP: {
+        panInfo.curve = Util::PAN_CURVE_SQRT;
+        panInfo.centerZero = true;
+        panInfo.zeroClamp = true;
+        break;
+    }
+
+    case PAN_CURVE_SINCOS: {
+        panInfo.curve = Util::PAN_CURVE_SINCOS;
+        break;
+    }
+    case PAN_CURVE_SINCOS_0DB: {
+        panInfo.curve = Util::PAN_CURVE_SINCOS;
+        panInfo.centerZero = true;
+        break;
+    }
+    case PAN_CURVE_SINCOS_0DB_CLAMP: {
+        panInfo.curve = Util::PAN_CURVE_SINCOS;
+        panInfo.centerZero = true;
+        panInfo.zeroClamp = true;
+        break;
+    }
+
+    case PAN_CURVE_LINEAR: {
+        panInfo.curve = Util::PAN_CURVE_LINEAR;
+        break;
+    }
+    case PAN_CURVE_LINEAR_0DB: {
+        panInfo.curve = Util::PAN_CURVE_LINEAR;
+        panInfo.centerZero = true;
+        break;
+    }
+    case PAN_CURVE_LINEAR_0DB_CLAMP: {
+        panInfo.curve = Util::PAN_CURVE_LINEAR;
+        panInfo.centerZero = true;
+        panInfo.zeroClamp = true;
+        break;
+    }
+
+    default: {
+        panInfo.curve = Util::PAN_CURVE_SQRT;
+    }
+    }
+
+    if (mChannelCount > 1 && mPanMode == PAN_MODE_BALANCE) {
+        f32 pan = mPan + mVoiceOutParam[voice].pan;
+        f32 surroundPan = mSurroundPan + mVoiceOutParam[voice].surroundPan;
+
+        if (channel == 0) {
+            left = Util::CalcPanRatio(pan, panInfo);
+            right = 0.0f;
+        } else if (channel == 1) {
+            left = 0.0f;
+            right = Util::CalcPanRatio(-pan, panInfo);
+        }
+
+        front = Util::CalcSurroundPanRatio(surroundPan, panInfo);
+        rear = Util::CalcSurroundPanRatio(2.0f - surroundPan, panInfo);
+    } else {
+        f32 voicePan = 0.0f;
+        f32 pan, surroundPan;
+
+        if (mChannelCount == 2) {
+            if (channel == 0) {
+                voicePan = (-1.0f);
+            }
+            if (channel == 1) {
+                voicePan = 1.0f;
+            }
+        }
+
+        switch (AxManager::GetInstance().GetOutputMode()) {
+        case OUTPUT_MODE_DPL2: {
+            TransformDpl2Pan(
+                &pan, &surroundPan,
+                mPan + voicePan + mVoiceOutParam[voice].pan,
+                mSurroundPan + mVoiceOutParam[voice].surroundPan);
+            break;
+        }
+
+        case OUTPUT_MODE_STEREO:
+        case OUTPUT_MODE_SURROUND:
+        case OUTPUT_MODE_MONO:
+        default: {
+            pan = mPan + voicePan + mVoiceOutParam[voice].pan;
+            surroundPan = mSurroundPan + mVoiceOutParam[voice].surroundPan;
+            break;
+        }
+        }
+
+        left = Util::CalcPanRatio(pan, panInfo);
+        right = Util::CalcPanRatio(-pan, panInfo);
+        front = Util::CalcSurroundPanRatio(surroundPan, panInfo);
+        rear = Util::CalcSurroundPanRatio(2.0f - surroundPan, panInfo);
+    }
+
+    surround = Util::CalcVolumeRatio((-3.0f));
+    lrMixed = 0.5f * (left + right);
+
+    f32 m_l, m_r, m_s;
+    f32 a_l, a_r, a_s;
+    f32 b_l, b_r, b_s;
+    f32 c_l, c_r, c_s;
+
+    f32& m_sl = m_s;
+    f32& m_sr = c_l;
+
+    f32& a_sl = a_s;
+    f32& a_sr = c_r;
+
+    f32& b_sl = b_s;
+    f32& b_sr = c_s;
+
+    switch (AxManager::GetInstance().GetOutputMode()) {
+    case OUTPUT_MODE_STEREO: {
+        m_l = main * left;
+        m_r = main * right;
+        m_s = 0.0f;
+
+        a_l = fx_a * left;
+        a_r = fx_a * right;
+        a_s = 0.0f;
+
+        b_l = fx_b * left;
+        b_r = fx_b * right;
+        b_s = 0.0f;
+
+        c_l = fx_c * left;
+        c_r = fx_c * right;
+        c_s = 0.0f;
+        break;
+    }
+
+    case OUTPUT_MODE_MONO: {
+        m_l = main * lrMixed;
+        m_r = main * lrMixed;
+        m_s = 0.0f;
+
+        a_l = fx_a * lrMixed;
+        a_r = fx_a * lrMixed;
+        a_s = 0.0f;
+
+        b_l = fx_b * lrMixed;
+        b_r = fx_b * lrMixed;
+        b_s = 0.0f;
+
+        c_l = fx_c * lrMixed;
+        c_r = fx_c * lrMixed;
+        c_s = 0.0f;
+        break;
+    }
+
+    case OUTPUT_MODE_SURROUND: {
+        f32 fl = left * front;
+        f32 fr = right * front;
+        f32 rs = surround * rear;
+
+        m_l = main * fl;
+        m_r = main * fr;
+        m_s = main * rs;
+
+        a_l = fx_a * fl;
+        a_r = fx_a * fr;
+        a_s = fx_a * rs;
+
+        b_l = fx_b * fl;
+        b_r = fx_b * fr;
+        b_s = fx_b * rs;
+
+        c_l = fx_c * fl;
+        c_r = fx_c * fr;
+        c_s = fx_c * rs;
+        break;
+    }
+
+    case OUTPUT_MODE_DPL2: {
+        f32 fl = left * front;
+        f32 fr = right * front;
+        f32 rl = left * rear;
+        f32 rr = right * rear;
+
+        m_l = main * fl;
+        m_r = main * fr;
+        m_sl = main * rl;
+        m_sr = main * rr;
+
+        a_l = fx_a * fl;
+        a_r = fx_a * fr;
+        a_sl = fx_a * rl;
+        a_sr = fx_a * rr;
+
+        b_l = fx_b * fl;
+        b_r = fx_b * fr;
+        b_sl = fx_b * rl;
+        b_sr = fx_b * rr;
+        break;
+    }
+    }
+
+    f32 remoteOutVolume[4];
+    for (int i = 0; i < 4; i++) {
+        remoteOutVolume[i] = lrMixed * remoteOutVolumeOrig[i];
+    }
+
+    pMix->vL = mixVolume(m_l);
+    pMix->vR = mixVolume(m_r);
+    pMix->vS = mixVolume(m_s);
+
+    pMix->vAuxAL = mixVolume(a_l);
+    pMix->vAuxAR = mixVolume(a_r);
+    pMix->vAuxAS = mixVolume(a_s);
+
+    pMix->vAuxBL = mixVolume(b_l);
+    pMix->vAuxBR = mixVolume(b_r);
+    pMix->vAuxBS = mixVolume(b_s);
+
+    pMix->vAuxCL = mixVolume(c_l);
+    pMix->vAuxCR = mixVolume(c_r);
+    pMix->vAuxCS = mixVolume(c_s);
+
+    pRmtMix->vMain0 = mixVolume(remoteOutVolume[0]);
+    pRmtMix->vAux0 = 0;
+
+    pRmtMix->vMain1 = mixVolume(remoteOutVolume[1]);
+    pRmtMix->vAux1 = 0;
+
+    pRmtMix->vMain2 = mixVolume(remoteOutVolume[2]);
+    pRmtMix->vAux2 = 0;
+
+    pRmtMix->vMain3 = mixVolume(remoteOutVolume[3]);
+    pRmtMix->vAux3 = 0;
+}
+
+void Voice::RunAllAxVoice() {
+    for (int i = 0; i < mChannelCount; i++) {
+        for (int j = 0; j < mVoiceOutCount; j++) {
+            if (AxVoice* pAxVoice = mAxVoice[i][j]) {
+                pAxVoice->Run();
+            }
+        }
+    }
+}
+
+void Voice::StopAllAxVoice() {
+    for (int i = 0; i < mChannelCount; i++) {
+        for (int j = 0; j < mVoiceOutCount; j++) {
+            if (AxVoice* pAxVoice = mAxVoice[i][j]) {
+                pAxVoice->Stop();
+            }
+        }
+    }
+}
+
+void Voice::InvalidateWaveData(const void* pStart, const void* pEnd) {
+    bool dispose = false;
+
+    for (int i = 0; i < mChannelCount; i++) {
+        AxVoice* pAxVoice = mAxVoice[i][0];
+
+        if (pAxVoice != NULL && pAxVoice->IsDataAddressCoverd(pStart, pEnd)) {
+            dispose = true;
+            break;
+        }
+    }
+
+    if (dispose) {
+        Stop();
+
+        if (mCallback != NULL) {
+            (mCallback)(this, CALLBACK_STATUS_CANCEL,
+                                        mCallbackArg);
+        }
+    }
+}
+
+void Voice::InvalidateData(const void* /* pStart */, const void* /* pEnd */) {}
+
+} // namespace detail
+} // namespace snd
+} // namespace nw4r

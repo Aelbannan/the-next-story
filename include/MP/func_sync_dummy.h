@@ -1,0 +1,17 @@
+#ifndef MP_FUNC_SYNC_DUMMY_H
+#define MP_FUNC_SYNC_DUMMY_H
+
+#include "atn/net/FuncMessage.h"
+
+namespace MP {
+
+class func_sync_dummy : public atn::net::FuncMessage {
+public:
+    virtual bool IsReplacing() const { return false; }
+    virtual int GetMessageIndex() const { return 55; }
+    virtual int GetPayloadSize() const { return 1; }
+};
+
+}  // namespace MP
+
+#endif  // MP_FUNC_SYNC_DUMMY_H

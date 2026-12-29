@@ -1,0 +1,17 @@
+#ifndef MP_FUNC_RULE_TIME_LIMIT_H
+#define MP_FUNC_RULE_TIME_LIMIT_H
+
+#include "atn/net/FuncMessage.h"
+
+namespace MP {
+
+class func_rule_time_limit : public atn::net::FuncMessage {
+public:
+    virtual bool IsReplacing() const { return true; }
+    virtual int GetMessageIndex() const { return 13; }
+    virtual int GetPayloadSize() const { return 4; }
+};
+
+}  // namespace MP
+
+#endif  // MP_FUNC_RULE_TIME_LIMIT_H

@@ -1,0 +1,103 @@
+# See config.example.yml for documentation.
+object_base: orig/SLSEXJ
+object: sys/main.dol
+hash: ed4f97b86dcca0634e9b6ff33e8648f2a779f1c5
+symbols: config/SLSEXJ/symbols.txt
+splits: config/SLSEXJ/splits.txt
+# The original linker script sets __ArenaLo to _db_stack_addr without rounding it
+# up to 32 bytes; the script that dtk makes itself rounds and lands 0x10 bytes
+# off. See ldscript.tpl for details.
+ldscript_template: config/SLSEXJ/ldscript.tpl
+# Change this to match the linker version.
+# See config.example.yml for a list.
+mw_comment_version: 11
+
+# 0x80808081 is the magic constant for unsigned /255, not a data reference.
+block_relocations:
+- target: .bss:0x80808081
+# Constants of the string and AES code and byte tables; all of these are inside gki_cb.
+- target: .bss:0x807F8084
+- target: .bss:0x80808080
+- target: .bss:0x80809B1B
+- target: .bss:0x80818283
+# Three words of a table of random numbers (tb of WPADEncrypt.c) that only look like addresses.
+- source: .data:0x807B972C
+- source: .data:0x807B9974
+- source: .data:0x807B9D20
+# Words of the AES and random number tables; all three point into the work buffer of SoundSystem::InitSoundSystem.
+- target: .bss:0x80868085
+- target: .bss:0x80868309
+- target: .bss:0x80877B48
+# The number 0x80004000 in OSInit (start of the free memory), not the function that stands at this address.
+- source: .text:0x805EB77C
+- source: .text:0x805EB7E4
+# The number 0x8000A000 in the gamma table (vi3in1.c), not an address in Event/ActionType.cpp.
+- source: .data:0x807AC0D8
+# Bytes of the patch for the Bluetooth chip (patch_binary in WUD.c), not an address in Event/ActionType.cpp.
+- source: .data:0x807BA9FC
+# Bytes of the table of characters in pf_cp932.c (sUnicodeTable); it holds no addresses.
+- source: .rodata:0x807687AC
+- source: .rodata:0x807692B8
+- source: .rodata:0x8076A3E4
+- source: .rodata:0x8076A3E8
+- source: .rodata:0x8076A3EC
+- source: .rodata:0x8076A3F8
+- source: .rodata:0x8076A400
+- source: .rodata:0x8076A404
+add_relocations:
+# The compiler keeps the address of two vtables on the stack here, so that the pairs of lis and addi are far apart.
+- source: .text:0x8009A618
+  type: ha
+  target: __vt__Q23std13runtime_error
+- source: .text:0x8009A640
+  type: l
+  target: __vt__Q23std13runtime_error
+- source: .text:0x8009A620
+  type: ha
+  target: __vt__Q43std3tr16detail57shared_ptr_deleter<c,Q33std6detail20default_delete<A0_c>>
+- source: .text:0x8009A658
+  type: l
+  target: __vt__Q43std3tr16detail57shared_ptr_deleter<c,Q33std6detail20default_delete<A0_c>>
+- source: .text:0x8009ADF0
+  type: ha
+  target: __vt__Q23std13runtime_error
+- source: .text:0x8009AE18
+  type: l
+  target: __vt__Q23std13runtime_error
+- source: .text:0x8009ADF8
+  type: ha
+  target: __vt__Q43std3tr16detail57shared_ptr_deleter<c,Q33std6detail20default_delete<A0_c>>
+- source: .text:0x8009AE30
+  type: l
+  target: __vt__Q43std3tr16detail57shared_ptr_deleter<c,Q33std6detail20default_delete<A0_c>>
+# The same in atn::Model::UpdateNodeMotions, with two pointers to members of the callback.
+- source: .text:0x80099254
+  type: ha
+  target: lbl_80778870
+- source: .text:0x80099280
+  type: l
+  target: lbl_80778870
+- source: .text:0x8009925C
+  type: ha
+  target: __ptmf_null
+- source: .text:0x800992A0
+  type: l
+  target: __ptmf_null
+- source: .text:0x8009926C
+  type: ha
+  target: __vt__Q23std13runtime_error
+- source: .text:0x800992BC
+  type: l
+  target: __vt__Q23std13runtime_error
+- source: .text:0x8009927C
+  type: ha
+  target: __vt__Q43std3tr16detail57shared_ptr_deleter<c,Q33std6detail20default_delete<A0_c>>
+- source: .text:0x800992D4
+  type: l
+  target: __vt__Q43std3tr16detail57shared_ptr_deleter<c,Q33std6detail20default_delete<A0_c>>
+# Nothing in the game refers to these, but the original link kept them.
+force_active:
+- __init_cpp_exceptions_reference
+- __destroy_global_chain_reference
+- __fini_cpp_exceptions_reference
+- NETGetRexPPCVersionPrintable

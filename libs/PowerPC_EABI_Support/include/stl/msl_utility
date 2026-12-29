@@ -1,0 +1,212 @@
+#ifndef MSL_CPP_MSL_UTILITY_H
+#define MSL_CPP_MSL_UTILITY_H
+
+#include <stddef.h>
+
+// Helpers of the runtime's C++ library. The class names and template arguments are in LastWorld_tools.rso.
+namespace Metrowerks {
+
+template <class T, T N>
+struct number {
+    operator T() const { return N; }
+};
+
+namespace details {
+
+// Selector 0: both members are stored. Selector 1: the first type is an empty class. Selector 2: the second one is.
+template <class T1, class T2, int Selector>
+class compressed_pair_imp {
+public:
+    compressed_pair_imp() {}
+    compressed_pair_imp(T1 first, T2 second) : mFirst(first), mSecond(second) {}
+
+    T1& first() { return mFirst; }
+    const T1& first() const { return mFirst; }
+    T2& second() { return mSecond; }
+    const T2& second() const { return mSecond; }
+
+private:
+    T1 mFirst;   // +0x00
+    T2 mSecond;  // +0x04
+};
+
+// The first member is a reference, as the allocator of an alloc_ptr.
+template <class T1, class T2>
+class compressed_pair_imp<T1&, T2, 0> {
+public:
+    compressed_pair_imp(T1& first, T2 second) : mFirst(first), mSecond(second) {}
+
+    T1& first() { return mFirst; }
+    T2& second() { return mSecond; }
+
+private:
+    T1& mFirst;  // +0x00
+    T2 mSecond;  // +0x04
+};
+
+template <class T1, class T2>
+class compressed_pair_imp<T1, T2, 1> : private T1 {
+public:
+    compressed_pair_imp() {}
+    explicit compressed_pair_imp(T2 second) : mSecond(second) {}
+
+    T1& first() { return *this; }
+    const T1& first() const { return *this; }
+    T2& second() { return mSecond; }
+    const T2& second() const { return mSecond; }
+
+private:
+    T2 mSecond;  // +0x00
+};
+
+template <class T1, class T2>
+class compressed_pair_imp<T1, T2, 2> : private T2 {
+public:
+    compressed_pair_imp() : mFirst() {}
+    explicit compressed_pair_imp(T1 first) : mFirst(first) {}
+    compressed_pair_imp(T1 first, T2 second) : T2(second), mFirst(first) {}
+
+    T1& first() { return mFirst; }
+    const T1& first() const { return mFirst; }
+    T2& second() { return *this; }
+    const T2& second() const { return *this; }
+
+private:
+    T1 mFirst;  // +0x00
+};
+
+// The second member is a reference, as in the buffer of a growing vector.
+template <class T1, class T2>
+class compressed_pair_imp<T1, T2&, 0> {
+public:
+    explicit compressed_pair_imp(T2& second) : mFirst(), mSecond(second) {}
+    compressed_pair_imp(T1 first, T2& second) : mFirst(first), mSecond(second) {}
+
+    T1& first() { return mFirst; }
+    const T1& first() const { return mFirst; }
+    T2& second() { return mSecond; }
+
+private:
+    T1 mFirst;    // +0x00
+    T2& mSecond;  // +0x04
+};
+
+// Whether a type is a class without members, which needs no storage as a base class. The names are descriptive.
+template <class T>
+struct is_class {
+private:
+    typedef char yes;
+    struct no {
+        char size[2];
+    };
+    template <class U>
+    static yes test(int U::*);
+    template <class U>
+    static no test(...);
+
+public:
+    enum { value = sizeof(test<T>(0)) == sizeof(yes) };
+};
+template <class T, bool IsClass = is_class<T>::value>
+struct is_empty {
+    enum { value = 0 };
+};
+template <class T>
+struct is_empty<T, true> {
+    struct probe : T {
+        int mValue;
+    };
+    enum { value = sizeof(probe) == sizeof(int) };
+};
+
+// Which member needs no storage.
+template <class T1, class T2>
+struct compressed_pair_selector {
+    enum { value = is_empty<T1>::value ? 1 : is_empty<T2>::value ? 2 : 0 };
+};
+template <class T1, class T2>
+struct compressed_pair_selector<T1&, T2> {
+    enum { value = 0 };
+};
+template <class T1, class T2>
+struct compressed_pair_selector<T1, T2&> {
+    enum { value = 0 };
+};
+
+}  // namespace details
+
+template <class T1, class T2>
+class compressed_pair
+    : private details::compressed_pair_imp<T1, T2, details::compressed_pair_selector<T1, T2>::value> {
+    typedef details::compressed_pair_imp<T1, T2, details::compressed_pair_selector<T1, T2>::value> base;
+
+public:
+    compressed_pair() {}
+    template <class U>
+    explicit compressed_pair(U& value) : base(value) {}
+    compressed_pair(T1 first, T2 second) : base(first, second) {}
+
+    T1& first() { return base::first(); }
+    const T1& first() const { return base::first(); }
+    T2& second() { return base::second(); }
+    const T2& second() const { return base::second(); }
+};
+
+// Restricts a function template to the arguments that make the condition true. The names from here to nat are descriptive.
+template <class From, class To>
+struct is_convertible {
+private:
+    typedef char yes;
+    struct no {
+        char size[2];
+    };
+    static yes test(To);
+    static no test(...);
+    static From make();
+
+public:
+    enum { value = sizeof(test(make())) == sizeof(yes) };
+};
+
+template <bool Condition, class Type>
+struct restrict_to {};
+template <class Type>
+struct restrict_to<true, Type> {
+    typedef Type type;
+};
+
+// Type of the default argument that carries restrict_to. locale::classic() stores its value, a word that nothing reads
+// (+0x10 in 0x806926D4).
+struct nat {
+    int for_bool;
+};
+
+// Owns memory of an allocator for Size objects.
+template <class T, class Allocator, class Size>
+class alloc_ptr {
+    typedef details::compressed_pair_imp<Size, T*, 1> SizeAndPointer;
+
+public:
+    alloc_ptr(Allocator allocator, T* pointer) : mData(allocator, SizeAndPointer(pointer)) {}
+    ~alloc_ptr() {
+        if (get() != 0) {
+            mData.first().deallocate(get(), mData.second().first());
+        }
+    }
+
+    T* get() { return mData.second().second(); }
+    T& operator*() { return *get(); }
+    T* operator->() { return get(); }
+    T* release() {
+        T* pointer = get();
+        mData.second().second() = 0;
+        return pointer;
+    }
+
+private:
+    details::compressed_pair_imp<Allocator, SizeAndPointer, 0> mData;  // +0x00
+};
+
+}  // namespace Metrowerks
+
+#endif  // MSL_CPP_MSL_UTILITY_H

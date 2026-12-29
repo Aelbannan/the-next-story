@@ -1,0 +1,104 @@
+#ifndef MSL_CPP_MEMORY_H
+#define MSL_CPP_MEMORY_H
+
+#include <exception>
+#include <new>
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+// noreturn: the checks of the containers in the game show it (for example 0x8011EF14, 0x802E8B88, 0x804E9C68).
+extern "C" __declspec(noreturn) void abort();
+
+namespace std {
+
+// The address of an object, also of one whose class has its own operator&: std::addressof of the later standard, the same
+// function as boost::addressof. vector::insert uses it (0x8031AD68).
+template <class T>
+inline T* addressof(T& x) {
+    return (T*)&(char&)x;
+}
+
+template <class T>
+class allocator;
+
+template <>
+class allocator<void> {
+public:
+    typedef void* pointer;
+    typedef const void* const_pointer;
+    typedef void value_type;
+
+    template <class U>
+    struct rebind {
+        typedef allocator<U> other;
+    };
+};
+
+template <class T>
+class allocator {
+public:
+    typedef size_t size_type;
+    typedef ptrdiff_t difference_type;
+    typedef T* pointer;
+    typedef const T* const_pointer;
+    typedef T& reference;
+    typedef const T& const_reference;
+    typedef T value_type;
+
+    template <class U>
+    struct rebind {
+        typedef allocator<U> other;
+    };
+
+    allocator() {}
+
+    pointer allocate(size_type n) {
+#ifndef _MSL_NO_EXCEPTIONS
+        // The library itself was built with exceptions: operator new throws (0x806920C0, 0x80694790).
+        return (pointer)::operator new(n * sizeof(T));
+#else
+        pointer p = (pointer)::operator new(n * sizeof(T));
+        if (p == 0) {
+            fprintf(stderr, "Memory allocation failure");
+            abort();
+        }
+        return p;
+#endif
+    }
+
+    void deallocate(pointer p, size_type) { ::operator delete(p); }
+
+    void construct(pointer p, const T& val) { new ((void*)p) T(val); }
+
+    void destroy(pointer p) { p->~T(); }
+};
+
+// Owns an object. Inlined in the constructor of tr1::shared_ptr; its destructor is weak at 0x80695138.
+template <class T>
+class auto_ptr {
+public:
+    explicit auto_ptr(T* p = 0) : mPtr(p) {}
+    ~auto_ptr();
+
+    T* get() const { return mPtr; }
+    T* release() {
+        T* p = mPtr;
+        mPtr = 0;
+        return p;
+    }
+
+private:
+    T* mPtr;  // +0x0
+};
+
+template <class T>
+auto_ptr<T>::~auto_ptr() {
+    if (mPtr != 0) {
+        delete mPtr;
+    }
+}
+
+}  // namespace std
+
+#endif  // MSL_CPP_MEMORY_H

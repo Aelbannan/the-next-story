@@ -1,0 +1,35 @@
+#ifndef MSL_CPP_TYPEINFO_H
+#define MSL_CPP_TYPEINFO_H
+
+#include <exception>
+#include <string.h>
+
+namespace std{
+    // MetroWerks RTTI locators are {const char* name, base-list} pairs in
+    // .sdata; name() reads word 0 directly.
+    class type_info {
+    public:
+        const char* name() const { return mName; }
+        bool operator==(const type_info& rhs) const { return strcmp(mName, rhs.mName) == 0; }
+    private:
+        const char* mName;
+    };
+
+    class bad_cast : public exception {
+    public:
+        virtual ~bad_cast(){}
+        virtual const char* what() const{
+            return "bad_cast";
+        }
+    };
+
+    class bad_typeid : public exception {
+    public:
+        virtual ~bad_typeid(){}
+        virtual const char* what() const{
+            return "bad_typeid";
+        }
+    };
+}
+
+#endif

@@ -1,0 +1,109 @@
+#pragma once
+#ifndef ATN_OCCLUDERCHUNK_H
+#define ATN_OCCLUDERCHUNK_H
+
+#include "atn/AABB.h"
+#include "atn/ChunkHeader.h"
+
+namespace atn {
+
+// Vertices of a model file and the parts that LayerOcclusionCPU reads. The names of the types with Stream are in
+// LastWorld_tools.rso, assigned by the four letters of the sections ('strm' and 'sdsc') and by elimination; the other
+// names are descriptive. Only the members used so far are listed.
+
+// What a list of vertex data is.
+enum StreamType {
+    STREAM_TYPE_POSITION,
+    STREAM_TYPE_NORMAL,
+    STREAM_TYPE_TEXCOORD,
+    STREAM_TYPE_COLOR,
+    STREAM_TYPE_MATRIX_INDEX,          // of the positions and normals
+    STREAM_TYPE_TEXCOORD_MATRIX_INDEX
+};
+
+// Type of the numbers; the size and the GXCompType of each one are in LH_Model.cpp.
+enum StreamFormat {
+    STREAM_FORMAT_S8,
+    STREAM_FORMAT_S16,
+    STREAM_FORMAT_U8,
+    STREAM_FORMAT_U16,
+    STREAM_FORMAT_F32,
+    STREAM_FORMAT_RGB8,
+    STREAM_FORMAT_RGBA8,
+    STREAM_FORMAT_RGB565,
+    STREAM_FORMAT_RGBA4,
+    STREAM_FORMAT_RGBA6,
+    STREAM_FORMAT_RGBX8
+};
+
+// How one attribute is stored, sizeof 0x1C.
+struct StreamAttribute {
+    unsigned char mUnk00[4];  // +0x00, never used
+    StreamType mType;         // +0x04
+    int mIndex;               // +0x08: number of the color or of the texture coordinates
+    StreamFormat mFormat;     // +0x0C: of the data, or of the numbers in a display list
+    unsigned char mUnk10[4];    // +0x10, never used
+    int mFraction;              // +0x14: bits behind the point
+    unsigned char mUnk18[4];          // +0x18, never used
+};
+
+// The attributes of the vertices of a mesh (MeshChunk) or of one list of vertex data (StreamChunk).
+struct StreamDescriptorChunk {
+    ChunkHeader mHeader;           // +0x00
+    unsigned char mUnk10[8];       // +0x10, never used
+    int mAttributeNum;             // +0x18
+    StreamAttribute* mAttributes;  // +0x1C
+};
+
+// One list of vertex data, element of ModelChunk::mStreams.
+class StreamChunk {
+public:
+    ChunkHeader mHeader;                   // +0x00
+    const char* mName;                     // +0x10
+    const StreamDescriptorChunk* mDescriptor;  // +0x14
+    unsigned char mUnk18[4];               // +0x18, never used
+    const unsigned char* mPositions;       // +0x1C
+};
+
+// Triangles that hide what is behind them, LoadModel +0x60 (0x800B4694).
+class OccluderChunk {
+public:
+    struct Part {
+        ChunkHeader mHeader;             // +0x00
+        const char* mName;               // +0x10
+        int mNodeNo;                     // +0x14: node that moves it, -1 for none
+        int mMeshNo;                     // +0x18: mesh with the vertices
+        int mIndexCount;                 // +0x1C
+        const unsigned short* mIndices;  // +0x20
+    };
+
+    ChunkHeader mHeader;         // +0x00
+    int mPartCount;              // +0x10
+    Part** mParts;               // +0x14
+};
+
+// The same as a tree of boxes in the world, for maps, LoadModel +0x64 (0x800B448C).
+class OccluderTree {
+public:
+    struct Node {
+        AABB mBox;                   // +0x00
+        short mChildren[4];          // +0x18: numbers of the nodes, -1 for none
+        unsigned short mStart;       // +0x20: triangles of the node and all below it
+        unsigned short mCount;       // +0x22
+        unsigned short mOwnStart;    // +0x24: triangles that belong to none of the children
+        unsigned short mOwnCount;    // +0x26
+    };
+
+    ChunkHeader mHeader;              // +0x00
+    unsigned char mUnk10[4];          // +0x10, never used
+    Node* mNodes;                     // +0x14
+    unsigned char mUnk18[4];          // +0x18, never used
+    const unsigned short* mIndices;   // +0x1C: three for each triangle
+    unsigned char mUnk20[4];          // +0x20, never used
+    int mFraction;                    // +0x24: bits behind the point of the vertices, -1 for floats
+    const unsigned char* mPositions;  // +0x28
+};
+
+}  // namespace atn
+
+#endif  // ATN_OCCLUDERCHUNK_H

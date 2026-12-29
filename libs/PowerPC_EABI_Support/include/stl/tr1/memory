@@ -1,0 +1,131 @@
+#ifndef MSL_CPP_TR1_MEMORY_H
+#define MSL_CPP_TR1_MEMORY_H
+
+// shared_ptr. The names in tr1::detail and default_delete are from the RTTI, the others are descriptive.
+// The constructor with a deleter and ~array_holder stand outside of their classes and shared_ptr_deleter has no destructor of
+// its own: the tables of shared_ptr_deleter<char> come behind those of std::exception (0x80775B98), its functions behind
+// ~bad_function_call and its destructor last (0x8001A34C to 0x8001A444); array_holder stands in front of
+// shared_ptr_deleter because its destructor comes behind __dispose (0x8001A3A4).
+
+#include <memory>
+#include <msl_utility>
+#include <typeinfo>
+
+namespace std {
+
+namespace detail {
+
+template <typename T>
+struct default_delete {
+    void operator()(T* p) const { delete p; }
+};
+template <typename T>
+struct default_delete<T[]> {
+    void operator()(T* p) const { delete[] p; }
+};
+
+}  // namespace detail
+
+namespace tr1 {
+namespace detail {
+
+// The counters of a shared_ptr.
+class shared_ptr_deleter_common {
+public:
+    shared_ptr_deleter_common() : mUseCount(1), mWeakCount(1) {}
+    virtual ~shared_ptr_deleter_common() {}
+    virtual void* __get_deleter(const std::type_info& type) = 0;
+    virtual void __dispose() = 0;
+
+    void add_ref() { ++mUseCount; }  // descriptive name, always inlined
+    void release();                  // 0x806952C4
+
+private:
+    int mUseCount;   // +0x04
+    int mWeakCount;  // +0x08
+};
+
+// Owns an array until release() (0x8001A3A4). How the pair and the deleter are passed decides whether the compiler
+// still inlines the callers of an empty boost::function (atn::SoftKeyboardBase::Execute).
+template <typename T, typename D>
+class array_holder {
+public:
+    array_holder(T* p, D& d) : mData(p, d) {}
+    ~array_holder();
+    T* get() { return mData.first(); }
+    T* release() {
+        T* p = get();
+        mData.first() = 0;
+        return p;
+    }
+
+private:
+    Metrowerks::compressed_pair<T*, D&> mData;
+};
+
+template <typename T, typename D>
+array_holder<T, D>::~array_holder() {
+    if (get() != 0) {
+        mData.second()(get());
+    }
+}
+
+template <typename T, typename D>
+class shared_ptr_deleter : public shared_ptr_deleter_common {
+public:
+    explicit shared_ptr_deleter(T* p) : mPair(p) {}
+    shared_ptr_deleter(T* p, D d) : mPair(p, d) {}
+    virtual void* __get_deleter(const std::type_info& type) { return type == typeid(D) ? &mPair.second() : 0; }
+    virtual void __dispose() { mPair.second()(mPair.first()); }
+
+private:
+    Metrowerks::compressed_pair<T*, D> mPair;  // +0x0C
+};
+
+}  // namespace detail
+
+template <typename T>
+class shared_ptr {
+public:
+    // Inferred: the published libc++ (7.0.1, <memory>) restricts this constructor by the same kind of default argument.
+    template <typename Y>
+    explicit shared_ptr(Y* p, typename Metrowerks::restrict_to<Metrowerks::is_convertible<Y*, T*>::value,
+                                                               Metrowerks::nat>::type = Metrowerks::nat())
+        : mPtr(p) {
+        auto_ptr<Y> hold(p);
+        mCount = new detail::shared_ptr_deleter<Y, std::detail::default_delete<Y> >(p);
+        hold.release();
+    }
+    template <typename D>
+    shared_ptr(T* p, D d);
+    shared_ptr(const shared_ptr& other) throw() : mPtr(other.mPtr), mCount(other.mCount) {
+        if (mCount != 0) {
+            mCount->add_ref();
+        }
+    }
+    ~shared_ptr() throw() {
+        if (mCount != 0) {
+            mCount->release();
+        }
+    }
+    T* get() const { return mPtr; }
+    T* operator->() const { return mPtr; }
+
+private:
+    T* mPtr;                                    // +0x00
+    detail::shared_ptr_deleter_common* mCount;  // +0x04
+};
+
+template <typename T>
+template <typename D>
+shared_ptr<T>::shared_ptr(T* p, D d) : mPtr(p) {
+    detail::array_holder<T, D> hold(p, d);
+    mCount = new detail::shared_ptr_deleter<T, D>(p, d);
+    hold.release();
+}
+
+}  // namespace tr1
+
+}  // namespace std
+
+#endif  // MSL_CPP_TR1_MEMORY_H

@@ -1,0 +1,63 @@
+#ifndef MSL_CPP_STDEXCEPT_H
+#define MSL_CPP_STDEXCEPT_H
+
+// The parts of <stdexcept> that the game and the library use. shared_message is a descriptive name.
+
+#include <exception>
+#include <string.h>
+#include <tr1/memory>
+
+namespace std {
+
+namespace detail {
+
+// A text that is shared by all copies of an exception.
+class shared_message {
+public:
+    explicit shared_message(const char* text) : mText(new char[strlen(text) + 1], default_delete<char[]>()) {
+        strcpy(mText.get(), text);
+    }
+    ~shared_message() {}
+    const char* c_str() const { return mText.get(); }
+
+private:
+    tr1::shared_ptr<char> mText;  // +0x00
+};
+
+}  // namespace detail
+
+class logic_error : public exception {
+public:
+    explicit logic_error(const char* message) : mMessage(message) {}
+    virtual ~logic_error() {}                                     // 0x80694328
+    virtual const char* what() const { return mMessage.c_str(); }  // 0x80694320
+
+private:
+    detail::shared_message mMessage;  // +0x04
+};
+
+class length_error : public logic_error {
+public:
+    explicit length_error(const char* message) : logic_error(message) {}
+    // The implicit destructor is at 0x8069519C.
+};
+
+class out_of_range : public logic_error {
+public:
+    explicit out_of_range(const char* message) : logic_error(message) {}
+    virtual ~out_of_range() {}
+};
+
+class runtime_error : public exception {
+public:
+    explicit runtime_error(const char* message) : mMessage(message) {}
+    virtual ~runtime_error() {}                                 // 0x8001A270
+    virtual const char* what() const { return mMessage.c_str(); }  // 0x8001A268
+
+private:
+    detail::shared_message mMessage;  // +0x04
+};
+
+}  // namespace std
+
+#endif  // MSL_CPP_STDEXCEPT_H

@@ -1,0 +1,182 @@
+#include <nw4r/snd.h>
+
+namespace nw4r {
+namespace snd {
+namespace detail {
+
+NW4R_UT_RTTI_DEF_DERIVED(SeqSound, BasicSound);
+
+SeqSound::SeqSound(SoundInstanceManager<SeqSound>* pManager, int priority,
+                   int ambientPriority)
+    : BasicSound(priority, ambientPriority),
+      mTempSpecialHandle(NULL),
+      mManager(pManager),
+      mStartOffset(0),
+      mLoadingFlag(false),
+      mPreparedFlag(false),
+      mFileStream(NULL) {}
+
+void SeqSound::InitParam() {
+    BasicSound::InitParam();
+    mStartOffset = 0;
+}
+
+SeqPlayer::SetupResult SeqSound::Setup(SeqTrackAllocator* pAllocator,
+                                       u32 allocTrackFlags,
+                                       NoteOnCallback* pCallback) {
+    InitParam();
+    return mSeqPlayer.Setup(pAllocator, allocTrackFlags, GetVoiceOutCount(),
+                            pCallback);
+}
+
+void SeqSound::Prepare(const void* pBase, s32 seqOffset,
+                       SeqPlayer::OffsetType startType, int startOffset) {
+    mSeqPlayer.SetSeqData(pBase, seqOffset);
+
+    if (startOffset > 0) {
+        mSeqPlayer.Skip(startType, startOffset);
+    }
+
+    mPreparedFlag = true;
+}
+
+void SeqSound::Prepare(ut::FileStream* pStream, s32 seqOffset,
+                       SeqPlayer::OffsetType startType, int startOffset) {
+    mFileStream = pStream;
+    mSeqOffset = seqOffset;
+    mStartOffsetType = startType;
+    mStartOffset = startOffset;
+
+    if (!LoadData(NotifyLoadAsyncEndSeqData, this)) {
+        Shutdown();
+    }
+}
+
+bool SeqSound::LoadData(SeqLoadCallback pCallback, void* pCallbackArg) {
+    mLoadingFlag = true;
+
+    PlayerHeap* pHeap = GetPlayerHeap();
+    if (pHeap == NULL) {
+        return false;
+    }
+
+    u32 size = mFileStream->GetSize();
+    void* pBuffer = pHeap->Alloc(size);
+    if (pBuffer == NULL) {
+        return false;
+    }
+
+    mSeqLoadTask.fileStream = mFileStream;
+    mSeqLoadTask.buffer = pBuffer;
+    mSeqLoadTask.bufferSize = size;
+    mSeqLoadTask.callback = pCallback;
+    mSeqLoadTask.callbackData = pCallbackArg;
+
+    TaskManager::GetInstance().AppendTask(&mSeqLoadTask);
+
+    return true;
+}
+
+void SeqSound::NotifyLoadAsyncEndSeqData(bool success, const void* pBase,
+                                         void* pCallbackArg) {
+    SeqSound* pSound = static_cast<SeqSound*>(pCallbackArg);
+
+    pSound->mLoadingFlag = false;
+
+    if (!success) {
+        pSound->Stop(0);
+        return;
+    }
+
+    pSound->mSeqPlayer.SetSeqData(pBase, pSound->mSeqOffset);
+
+    if (pSound->mStartOffset > 0) {
+        pSound->mSeqPlayer.Skip(pSound->mStartOffsetType,
+                                pSound->mStartOffset);
+    }
+
+    pSound->mPreparedFlag = true;
+}
+
+void SeqSound::Shutdown() {
+    if (mLoadingFlag) {
+        TaskManager::GetInstance().CancelTask(&mSeqLoadTask);
+    }
+
+    if (mFileStream != NULL) {
+        mFileStream->Close();
+        mFileStream = NULL;
+    }
+
+    BasicSound::Shutdown();
+    mManager->Free(this);
+}
+
+void SeqSound::SetChannelPriority(int priority) {
+    mSeqPlayer.SetChannelPriority(priority);
+}
+
+void SeqSound::SetReleasePriorityFix(bool flag) {
+    mSeqPlayer.SetReleasePriorityFix(flag);
+}
+
+void SeqSound::SetSeqUserprocCallback(SeqUserprocCallback callback,
+                                      void* arg) {
+    mSeqPlayer.SetSeqUserprocCallback(callback, arg);
+}
+
+void SeqSound::OnUpdatePlayerPriority() {
+    mManager->UpdatePriority(this, CalcCurrentPlayerPriority());
+}
+
+bool SeqSound::IsAttachedTempSpecialHandle() {
+    return mTempSpecialHandle != NULL;
+}
+
+void SeqSound::DetachTempSpecialHandle() {
+    mTempSpecialHandle->DetachSound();
+}
+
+SeqSound::SeqLoadTask::SeqLoadTask()
+    : fileStream(NULL), buffer(NULL), callback(NULL), callbackData(NULL) {}
+
+void SeqSound::SeqLoadTask::Execute() {
+    fileStream->Seek(0, ut::FileStream::SEEK_ORIGIN_BEG);
+    s32 bytesRead = fileStream->Read(buffer, bufferSize);
+    fileStream = NULL;
+
+    if (bytesRead == DVD_RESULT_CANCELED) {
+        if (callback != NULL) {
+            callback(false, NULL, callbackData);
+        }
+    } else if (bytesRead != bufferSize) {
+        if (callback != NULL) {
+            callback(false, NULL, callbackData);
+        }
+    } else {
+        SeqFileReader reader(buffer);
+        const void* pBase = reader.GetBaseAddress();
+
+        if (callback != NULL) {
+            callback(true, pBase, callbackData);
+        }
+    }
+}
+
+void SeqSound::SeqLoadTask::Cancel() {
+    if (callback != NULL) {
+        callback(false, NULL, callbackData);
+    }
+}
+
+void SeqSound::SeqLoadTask::OnCancel() {
+    callback = NULL;
+
+    if (fileStream != NULL) {
+        fileStream->Cancel();
+    }
+}
+
+} // namespace detail
+} // namespace snd
+} // namespace nw4r

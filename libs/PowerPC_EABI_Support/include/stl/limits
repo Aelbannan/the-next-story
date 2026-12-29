@@ -1,0 +1,44 @@
+#ifndef MSL_CPP_LIMITS_H
+#define MSL_CPP_LIMITS_H
+
+#include <limits.h>
+#include <wchar.h>
+
+namespace std {
+
+// Only what the library's own sources and boost::lexical_cast use.
+template <class T>
+class numeric_limits {
+public:
+    static const bool is_specialized = false;
+    static const int digits10 = 0;
+};
+
+template <>
+class numeric_limits<int> {
+public:
+    static const bool is_specialized = true;
+    static const int digits10 = 9;
+};
+
+// LastWorld_tools.rso has max() as a function.
+template <>
+class numeric_limits<unsigned long> {
+public:
+    static const bool is_specialized = true;
+    static const int digits10 = 9;
+    static unsigned long min() throw() { return 0; }
+    static unsigned long max() throw() { return ULONG_MAX; }
+};
+
+template <>
+class numeric_limits<wchar_t> {
+public:
+    static const bool is_specialized = true;
+    static wchar_t min() throw() { return WCHAR_MIN; }
+    static wchar_t max() throw() { return WCHAR_MAX; }
+};
+
+}  // namespace std
+
+#endif  // MSL_CPP_LIMITS_H
