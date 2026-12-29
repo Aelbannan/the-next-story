@@ -1157,8 +1157,8 @@ int ActionActorSetting::Notify(Action* action, int mode) {
             actor->SetCollision(action->GetParamInt(1));
             break;
         case TYPE_EQUIP: {
-            int category = action->GetParam(1)->mValue.mShort[1];
-            actor->Equip(category, action->GetParam(1)->mValue.mShort[0]);
+            int category = action->GetParam(1)->GetEquipmentCategory();
+            actor->Equip(category, action->GetParam(1)->GetEquipmentNo());
             break;
         }
         case TYPE_EYES_BLINK: {

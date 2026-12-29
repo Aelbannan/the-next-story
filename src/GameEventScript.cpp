@@ -5,6 +5,8 @@
 #include "GameEventScript.h"
 
 #include <macros.h>
+#include <revolution/OS.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -75,6 +77,7 @@
 #include "db/Skill.h"
 #include "db/TreasureTable.h"
 #include "gmk/ScriptParam.h"
+#include "tns/endian.hpp"
 
 namespace {
 
@@ -1401,6 +1404,117 @@ GameEventScript::~GameEventScript() {
     SetRecordLog(0);
 }
 
+// Where the text of a command is, from the start of the command; {0, 0} for the ones that have only numbers.
+struct CommandText {
+    unsigned int mStart;
+    unsigned int mEnd;
+};
+
+static CommandText GetCommandText(unsigned int id) {
+    CommandText text = {0, 0};
+    switch (id) {
+        case gs::Command::COMMAND_COMMENT:
+            text.mStart = sizeof(gs::Command);
+            text.mEnd = sCommandSizes[id];
+            break;
+        case gs::Command::COMMAND_LABEL:
+            text.mStart = sizeof(Com009);
+            text.mEnd = sCommandSizes[id];
+            break;
+        case gs::Command::COMMAND_SET_MOTION:
+            text.mStart = offsetof(Com039, mMotionName);
+            text.mEnd = text.mStart + sizeof(Com039::mMotionName);
+            break;
+        case gs::Command::COMMAND_OPTION_PARTS:
+            text.mStart = offsetof(Com054, mName);
+            text.mEnd = text.mStart + sizeof(Com054::mName);
+            break;
+        case gs::Command::COMMAND_PLAY_STOP_SE:
+            text.mStart = offsetof(Com055, mName);
+            text.mEnd = text.mStart + sizeof(Com055::mName);
+            break;
+        case gs::Command::COMMAND_SET_MAP_PARTS:
+            text.mStart = offsetof(Com076, mName);
+            text.mEnd = text.mStart + sizeof(Com076::mName);
+            break;
+        case gs::Command::COMMAND_CONSTRAIN_MODEL:
+            text.mStart = offsetof(Com098, mNodeName);
+            text.mEnd = text.mStart + sizeof(Com098::mNodeName);
+            break;
+    }
+    return text;
+}
+
+// Checks a script in the byte order of the disc without changing it: all pages and commands lie in the file, one page
+// behind the other.
+static bool IsValidScript(const char* data, unsigned int size) {
+    const unsigned int kHeaderSize = 12;
+    unsigned int count = tns::be_load<unsigned int>(data + 4);
+    if (count > (size - kHeaderSize) / 8) {
+        return false;
+    }
+    unsigned int end = kHeaderSize + count * 8;
+    for (unsigned int i = 0; i < count; i++) {
+        unsigned int position = tns::be_load<unsigned int>(data + kHeaderSize + i * 8 + 4);
+        if (position < end || position % 4 != 0 || position > size || size - position < sizeof(gs::EventScript)) {
+            return false;
+        }
+        unsigned int commandCount =
+            tns::be_load<unsigned int>(data + position + offsetof(gs::EventScript, mCommandCount));
+        position += sizeof(gs::EventScript);
+        for (unsigned int j = 0; j < commandCount; j++) {
+            if (size - position < sizeof(gs::Command)) {
+                return false;
+            }
+            unsigned int id = tns::be_load<unsigned int>(data + position);
+            if (id >= sizeof(sCommandSizes) / sizeof(sCommandSizes[0]) ||
+                size - position < (unsigned int)sCommandSizes[id]) {
+                return false;
+            }
+            position += sCommandSizes[id];
+        }
+        end = position;
+    }
+    return true;
+}
+
+// Turns a file from the byte order of the disc into that of the host, once. Everything in it is a word of 32 bits,
+// apart from the texts of some commands. Returns false and leaves the file as it is if it is not a valid script.
+static bool ConvertScript(char* data, unsigned int size) {
+    const unsigned int kVersion = 6;  // the first word of every script on the disc
+    const unsigned int kHeaderSize = 12;
+    if (size < kHeaderSize) {
+        return false;
+    }
+    if (tns::load_unaligned<unsigned int>(data) == kVersion) {
+        return true;  // already done
+    }
+    if (tns::be_load<unsigned int>(data) != kVersion || !IsValidScript(data, size)) {
+        return false;
+    }
+    // Nothing can fail from here on.
+    unsigned int count = tns::be_load<unsigned int>(data + 4);
+    tns::be_swap_in_place<unsigned int>(data, 3 + count * 2);
+    const unsigned int* addresses = (const unsigned int*)(data + kHeaderSize);
+    for (unsigned int i = 0; i < count; i++) {
+        unsigned int position = addresses[i * 2 + 1];
+        gs::EventScript* page = (gs::EventScript*)(data + position);
+        tns::be_swap_in_place<unsigned int>(page, sizeof(gs::EventScript) / 4);
+        position += sizeof(gs::EventScript);
+        for (unsigned int j = 0; j < page->mCommandCount; j++) {
+            unsigned int id = tns::be_load<unsigned int>(data + position);
+            CommandText text = GetCommandText(id);
+            for (unsigned int k = 0; k < (unsigned int)sCommandSizes[id]; k += 4) {
+                if (k < text.mStart || k >= text.mEnd) {
+                    tns::be_swap_in_place<unsigned int>(data + position + k);
+                }
+            }
+            position += sCommandSizes[id];
+        }
+    }
+    return true;
+}
+
 // 0x80394BA4
 bool GameEventScript::Query() {
     for (int i = 0; i < 3; i++) {
@@ -1411,6 +1525,10 @@ bool GameEventScript::Query() {
     for (int i = 0; i < 3; i++) {
         if (mFiles[i].GetBuffer() != 0) {
             unsigned int size = mFiles[i].GetSize();
+            if (!ConvertScript((char*)mFiles[i].GetBuffer(), size)) {
+                OSReport("GameEventScript: file %d is not a valid script\n", i);
+                continue;
+            }
             AddAddresses(i, (const ScriptFile*)mFiles[i].GetBuffer(), size);
         }
     }

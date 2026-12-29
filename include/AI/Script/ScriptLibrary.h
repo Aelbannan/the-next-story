@@ -14,7 +14,8 @@ class CharaTask;
 // The type name is descriptive.
 class ScriptArg {
 public:
-    ScriptArg(int value) : mInt(value) {}
+    // Clears the whole union first: 0 is also given for a missing character or text, and pointers can be longer than int.
+    ScriptArg(int value) : mText(0) { mInt = value; }
     ScriptArg(CharaTask* chara) : mChara(chara) {}
     ScriptArg(const char* text) : mText(text) {}
 

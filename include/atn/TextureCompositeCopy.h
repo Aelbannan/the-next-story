@@ -12,7 +12,7 @@ namespace atn {
 class TextureCompositeCopy : public TextureCompositeCommand {
 public:
     TextureCompositeCopy(const Texture* texture, Color color) : mTexture(texture), mColor(color) {}  // 0x800D8B80
-    virtual void Execute();  // 0x800D7D00
+    virtual void Apply(TextureCompositeImage& image, TextureCompositeSources& sources) const;  // 0x800D7D00
 
 private:
     const Texture* mTexture;  // +0x04

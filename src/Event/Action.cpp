@@ -25,7 +25,7 @@ void Action::Clear() {
     mEndFrame = 0;
     mParams.clear();
     mForcePoints.clear();
-    mWork.mInt = 0;
+    mWork.mSound = 0;  // the longest member, so that all of them are 0
 }
 
 void Action::Init(int type, int variant) {

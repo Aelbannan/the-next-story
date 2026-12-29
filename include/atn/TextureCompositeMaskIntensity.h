@@ -16,7 +16,7 @@ public:
     TextureCompositeMaskIntensity(const Texture* texture, const Texture* intensity, const Texture* mask, Color red,
                                   Color green, Color blue)
         : mTexture(texture), mMask(mask), mIntensity(intensity), mRedColor(red), mGreenColor(green), mBlueColor(blue) {}
-    virtual void Execute();
+    virtual void Apply(TextureCompositeImage& image, TextureCompositeSources& sources) const;
 
 private:
     const Texture* mTexture;

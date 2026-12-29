@@ -7,10 +7,10 @@
 #include "Event/Sequence.h"
 #include "MemoryTag.h"
 #include "MotionId.h"
-#include "atn/Endian.h"
 #include "atn/Crc.h"
 #include "atn/Vector2.h"
 #include "db/MapTable.h"
+#include "tns/endian.hpp"
 
 #include <string.h>
 
@@ -66,8 +66,8 @@ struct ChunkEntry {
 };
 
 struct ChunkHeader {
-    unsigned int mId;
-    int mSize;
+    tns::BE<unsigned int> mId;
+    tns::BE<int> mSize;
 };
 
 static int ReadGroup(unsigned int id, unsigned int size, const char* data, SequenceReader* reader);
@@ -248,8 +248,7 @@ static void ConvertOldActions(Event::Sequence* sequence) {
 
 // CAT: the kind of the file. The text for another kind is not used.
 static int ReadCategory(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
-    unsigned int category;
-    memcpy(&category, data, sizeof(category));
+    unsigned int category = tns::be_load<unsigned int>(data);
     if (category != 'EVEN') {
         char text[5];
         memcpy(text, data, 4);
@@ -262,14 +261,14 @@ static int ReadCategory(unsigned int id, unsigned int size, const char* data, Se
 // is in sChunkEntries, so the older form is never read.
 static int ReadSequence(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     struct SequenceChunk {
-        unsigned int mFlags;     // +0x00
-        unsigned short mMapId;   // +0x04
+        tns::BE<unsigned int> mFlags;     // +0x00
+        tns::BE<unsigned short> mMapId;   // +0x04
         unsigned char mMapType;  // +0x06
         unsigned char mMapSub;   // +0x07
-        short mStartCut;         // +0x08
-        float mOrigin[3];        // +0x0C
-        float mPos[3];           // +0x18
-        float mOrientation;      // +0x24
+        tns::BE<short> mStartCut;         // +0x08
+        tns::BE<float> mOrigin[3];        // +0x0C
+        tns::BE<float> mPos[3];           // +0x18
+        tns::BE<float> mOrientation;      // +0x24
     };
 
     Event::Sequence* sequence = s_Reader->mSequence;
@@ -330,7 +329,7 @@ static int ReadMessageFile(unsigned int id, unsigned int size, const char* data,
 static int ReadTownBlock(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     Event::Sequence* sequence = s_Reader->mSequence;
     struct NumberChunk {
-        int mNumber;  // +0x00
+        tns::BE<int> mNumber;  // +0x00
     };
 
     NumberChunk chunk;
@@ -343,8 +342,7 @@ static int ReadTownBlock(unsigned int id, unsigned int size, const char* data, S
 // MOID: number of a motion.
 static int ReadMotionId(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     Event::Sequence* sequence = s_Reader->mSequence;
-    int number;
-    memcpy(&number, data, sizeof(number));
+    int number = tns::be_load<int>(data);
     number += MOTION_ID::CH_EV01;
     s_Reader->mMotion = sequence->mMotions.Add("", number);
     return sizeof(number);
@@ -359,8 +357,7 @@ static int ReadMotionName(unsigned int id, unsigned int size, const char* data, 
 // ANID: number of a 2D animation.
 static int ReadAnimationId(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     Event::Sequence* sequence = s_Reader->mSequence;
-    int number;
-    memcpy(&number, data, sizeof(number));
+    int number = tns::be_load<int>(data);
     s_Reader->mAnimation = sequence->mAnimations.Add("", number);
     return sizeof(number);
 }
@@ -374,8 +371,7 @@ static int ReadAnimationName(unsigned int id, unsigned int size, const char* dat
 // EFID: number of an effect.
 static int ReadEffectId(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     Event::Sequence* sequence = s_Reader->mSequence;
-    int number;
-    memcpy(&number, data, sizeof(number));
+    int number = tns::be_load<int>(data);
     s_Reader->mEffect = sequence->mEffects.Add("", number);
     return sizeof(number);
 }
@@ -389,8 +385,7 @@ static int ReadEffectName(unsigned int id, unsigned int size, const char* data, 
 // MDID: number of a model.
 static int ReadModelId(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     Event::Sequence* sequence = s_Reader->mSequence;
-    int number;
-    memcpy(&number, data, sizeof(number));
+    int number = tns::be_load<int>(data);
     s_Reader->mModel = sequence->mModels.Add("", number);
     return sizeof(number);
 }
@@ -410,8 +405,7 @@ static int fn_80578E1C(unsigned int id, unsigned int size, const char* data, Seq
 // DUID: number of a dummy.
 static int ReadDummyId(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     Event::Sequence* sequence = s_Reader->mSequence;
-    int number;
-    memcpy(&number, data, sizeof(number));
+    int number = tns::be_load<int>(data);
     s_Reader->mDummy = sequence->mDummies.Add("", number);
     return sizeof(number);
 }
@@ -425,8 +419,7 @@ static int ReadDummyName(unsigned int id, unsigned int size, const char* data, S
 // CAID: number of a camera.
 static int ReadCameraId(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     Event::Sequence* sequence = s_Reader->mSequence;
-    int number;
-    memcpy(&number, data, sizeof(number));
+    int number = tns::be_load<int>(data);
     s_Reader->mCamera = sequence->mCameras.Add("", number);
     return sizeof(number);
 }
@@ -440,8 +433,7 @@ static int ReadCameraName(unsigned int id, unsigned int size, const char* data, 
 // POID: number of a pose.
 static int ReadPoseId(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     Event::Sequence* sequence = s_Reader->mSequence;
-    int number;
-    memcpy(&number, data, sizeof(number));
+    int number = tns::be_load<int>(data);
     s_Reader->mPose = sequence->mPoses.Add("", number);
     return sizeof(number);
 }
@@ -455,8 +447,7 @@ static int ReadPoseName(unsigned int id, unsigned int size, const char* data, Se
 // MVID: number of a movie.
 static int ReadMovieId(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     Event::Sequence* sequence = s_Reader->mSequence;
-    int number;
-    memcpy(&number, data, sizeof(number));
+    int number = tns::be_load<int>(data);
     s_Reader->mMovie = sequence->mMovies.Add("", number);
     return sizeof(number);
 }
@@ -470,8 +461,8 @@ static int ReadMovieName(unsigned int id, unsigned int size, const char* data, S
 // PATH: a path.
 static int ReadPath(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     struct PathChunk {
-        int mId;        // +0x00
-        short mUnk04;   // +0x04
+        tns::BE<int> mId;        // +0x00
+        tns::BE<short> mUnk04;   // +0x04
     };
 
     PathChunk chunk;
@@ -491,8 +482,8 @@ static int ReadPathName(unsigned int id, unsigned int size, const char* data, Se
 // POIN: a point of the path.
 static int ReadPathPoint(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     struct PointChunk {
-        float mPosition[3];  // +0x00
-        float mRotY;         // +0x0C
+        tns::BE<float> mPosition[3];  // +0x00
+        tns::BE<float> mRotY;         // +0x0C
     };
 
     PointChunk chunk;
@@ -509,8 +500,7 @@ static int ReadPathPoint(unsigned int id, unsigned int size, const char* data, S
 // ACID: number of an actor.
 static int ReadActorId(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     Event::Sequence* sequence = s_Reader->mSequence;
-    int number;
-    memcpy(&number, data, sizeof(number));
+    int number = tns::be_load<int>(data);
     if (sequence->GetActors().Find(number) == 0) {
         s_Reader->mActor = sequence->GetActors().Add("", number);
     } else {
@@ -530,8 +520,7 @@ static int ReadActorName(unsigned int id, unsigned int size, const char* data, S
 // STID: number of a string, the name of a sound or of a locator.
 static int ReadStringId(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     Event::Sequence* sequence = s_Reader->mSequence;
-    int number;
-    memcpy(&number, data, sizeof(number));
+    int number = tns::be_load<int>(data);
     if (sequence->mStrings.Find(number) == 0) {
         s_Reader->mString = sequence->mStrings.Add("", number);
     } else {
@@ -550,8 +539,7 @@ static int ReadStringName(unsigned int id, unsigned int size, const char* data, 
 
 // CURV: number of a curve.
 static int ReadCurve(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
-    int number;
-    memcpy(&number, data, sizeof(number));
+    int number = tns::be_load<int>(data);
     Event::Sequence* sequence = s_Reader->mSequence;
     atn::BezierCubicCurve curve;
     sequence->AddCurve(number, curve);
@@ -562,8 +550,8 @@ static int ReadCurve(unsigned int id, unsigned int size, const char* data, Seque
 // CVPT: a point of the curve.
 static int ReadCurvePoint(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     struct CurvePointChunk {
-        float mX;  // +0x00
-        float mY;  // +0x04
+        tns::BE<float> mX;  // +0x00
+        tns::BE<float> mY;  // +0x04
     };
 
     CurvePointChunk chunk;
@@ -579,11 +567,11 @@ static int ReadCurvePoint(unsigned int id, unsigned int size, const char* data, 
 // CUT: a cut.
 static int ReadCut(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     struct CutChunk {
-        int mId;               // +0x00
-        unsigned int mFlags;   // +0x04
-        int mNextCut;          // +0x08
-        int mUnk0C;            // +0x0C
-        int mLength;           // +0x10
+        tns::BE<int> mId;               // +0x00
+        tns::BE<unsigned int> mFlags;   // +0x04
+        tns::BE<int> mNextCut;          // +0x08
+        tns::BE<int> mUnk0C;            // +0x0C
+        tns::BE<int> mLength;           // +0x10
     };
 
     Event::Cut* cut = s_Reader->mSequence->AddCut();
@@ -606,10 +594,10 @@ static int ReadCut(unsigned int id, unsigned int size, const char* data, Sequenc
 // CUFA: fades of the cut.
 static int ReadCutFades(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     struct CutFadeChunk {
-        short mInEffect;     // +0x00
-        short mInDuration;   // +0x02
-        short mOutEffect;    // +0x04
-        short mOutDuration;  // +0x06
+        tns::BE<short> mInEffect;     // +0x00
+        tns::BE<short> mInDuration;   // +0x02
+        tns::BE<short> mOutEffect;    // +0x04
+        tns::BE<short> mOutDuration;  // +0x06
     };
 
     Event::Cut* cut = s_Reader->mCut;
@@ -631,8 +619,8 @@ static int ReadCutName(unsigned int id, unsigned int size, const char* data, Seq
 // LABE: a label.
 static int ReadLabel(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     struct LabelChunk {
-        int mId;     // +0x00
-        int mFrame;  // +0x04
+        tns::BE<int> mId;     // +0x00
+        tns::BE<int> mFrame;  // +0x04
     };
 
     LabelChunk chunk;
@@ -655,8 +643,8 @@ static int ReadLabelName(unsigned int id, unsigned int size, const char* data, S
 // SECT: a section.
 static int ReadSection(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     struct SectionChunk {
-        int mId;      // +0x00
-        short mType;  // +0x04
+        tns::BE<int> mId;      // +0x00
+        tns::BE<short> mType;  // +0x04
     };
 
     SectionChunk chunk;
@@ -680,8 +668,8 @@ static int ReadSectionName(unsigned int id, unsigned int size, const char* data,
 // CHAN: a channel.
 static int ReadChannel(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     struct ChannelChunk {
-        short mType;   // +0x00
-        short mUnk02;  // +0x02
+        tns::BE<short> mType;   // +0x00
+        tns::BE<short> mUnk02;  // +0x02
     };
 
     Event::Channel* channel = s_Reader->mSection->AddChannel();
@@ -703,17 +691,17 @@ static int ReadChannelName(unsigned int id, unsigned int size, const char* data,
 // ACTI, ACT2: an action.
 static int ReadAction(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     struct ActionChunk {
-        short mStartFrame;  // +0x00
-        short mFadeIn;      // +0x02
-        short mFadeOut;     // +0x04
-        short mEndFrame;    // +0x06
+        tns::BE<short> mStartFrame;  // +0x00
+        tns::BE<short> mFadeIn;      // +0x02
+        tns::BE<short> mFadeOut;     // +0x04
+        tns::BE<short> mEndFrame;    // +0x06
     };
     struct Action2Chunk {
-        short mStartFrame;  // +0x00
-        short mFadeIn;      // +0x02
-        short mFadeOut;     // +0x04
-        short mEndFrame;    // +0x06
-        int mUnk08;         // +0x08
+        tns::BE<short> mStartFrame;  // +0x00
+        tns::BE<short> mFadeIn;      // +0x02
+        tns::BE<short> mFadeOut;     // +0x04
+        tns::BE<short> mEndFrame;    // +0x06
+        tns::BE<int> mUnk08;         // +0x08
     };
 
     Event::Action* action = s_Reader->mChannel->AddAction(-1);
@@ -747,8 +735,8 @@ static int ReadActionName(unsigned int id, unsigned int size, const char* data, 
 // PARA: a parameter of the action.
 static int ReadParam(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     struct ParamChunk {
-        unsigned int mId;  // +0x00
-        int mValue;        // +0x04
+        tns::BE<unsigned int> mId;  // +0x00
+        tns::BE<int> mValue;        // +0x04
     };
 
     Event::Action* action = s_Reader->mAction;
@@ -772,8 +760,7 @@ static int ReadParam(unsigned int id, unsigned int size, const char* data, Seque
 // PAST: a parameter that names a motion.
 static int ReadMotionParam(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     Event::Action* action = s_Reader->mAction;
-    unsigned int paramId;
-    memcpy(&paramId, data, sizeof(paramId));
+    unsigned int paramId = tns::be_load<unsigned int>(data);
     int motion = db::GetMotionIdFromMotionName(data + sizeof(paramId));
     Event::Param* param = action->FindParam(paramId);
     if (param != 0) {
@@ -786,8 +773,8 @@ static int ReadMotionParam(unsigned int id, unsigned int size, const char* data,
 // FORC: a key of the curve of the action.
 static int ReadForcePoint(unsigned int id, unsigned int size, const char* data, SequenceReader* reader) {
     struct ForceChunk {
-        float mRate;   // +0x00
-        float mForce;  // +0x04
+        tns::BE<float> mRate;   // +0x00
+        tns::BE<float> mForce;  // +0x04
     };
 
     Event::Action* action = s_Reader->mAction;
@@ -819,7 +806,6 @@ static void ReadChunks(const char* data, int size, SequenceReader* reader) {
     while (p - data < size) {
         ChunkHeader header = {0, 0};
         memcpy(&header, p, sizeof(header));
-        IsLittleEndian();
         p += sizeof(header);
         int used = ReadChunk(header, p, reader);
         if (used == -1) {

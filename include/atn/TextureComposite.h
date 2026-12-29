@@ -30,6 +30,9 @@ public:
     int IsFinished() const { return mIsFinished; }  // inlined in CompositeIntensityTintMulti::IsComposited
 
 private:
+    // Not in the game: the drawing and the conversion of Render.
+    void Compose();
+
     int mIsFinished;                                   // +0x04
     int mFormat;                                       // +0x08
     Texture* mTexture;                                 // +0x0C

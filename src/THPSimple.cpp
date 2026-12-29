@@ -2,11 +2,13 @@
 #include "THPSimple.h"
 
 #include "THPDraw.h"
+#include "tns/endian.hpp"
 
 #include <revolution/AI.h>
 #include <revolution/DVD.h>
 #include <revolution/OS.h>
 #include <macros.h>
+#include <stddef.h>
 #include <string.h>
 
 #define READ_BUFFER_NUM 10
@@ -156,6 +158,9 @@ BOOL THPSimpleOpen(const char* fileName) {
     }
 
     memcpy(&SimpleControl.thpHeader, WorkBuffer, sizeof(THPHeader));
+    // Every number of the file is big-endian; the magic is the only text.
+    tns::be_swap_in_place<u32>(&SimpleControl.thpHeader.version,
+                               (sizeof(THPHeader) - offsetof(THPHeader, version)) / sizeof(u32));
 
     if (strcmp(SimpleControl.thpHeader.magic, "THP") != 0) {
         DVDClose(&SimpleControl.fileInfo);
@@ -174,6 +179,7 @@ BOOL THPSimpleOpen(const char* fileName) {
     }
 
     memcpy(&SimpleControl.compInfo, WorkBuffer, sizeof(THPFrameCompInfo));
+    tns::be_swap_in_place<u32>(&SimpleControl.compInfo.numComponents);
     offset += sizeof(THPFrameCompInfo);
 
     SimpleControl.audioExist = FALSE;
@@ -186,6 +192,7 @@ BOOL THPSimpleOpen(const char* fileName) {
                 return FALSE;
             }
             memcpy(&SimpleControl.videoInfo, WorkBuffer, sizeof(THPVideoInfo));
+            tns::be_swap_in_place<u32>(&SimpleControl.videoInfo, sizeof(THPVideoInfo) / sizeof(u32));
             offset += sizeof(THPVideoInfo);
             break;
         case THP_COMP_AUDIO:
@@ -194,6 +201,7 @@ BOOL THPSimpleOpen(const char* fileName) {
                 return FALSE;
             }
             memcpy(&SimpleControl.audioInfo, WorkBuffer, sizeof(THPAudioInfo));
+            tns::be_swap_in_place<u32>(&SimpleControl.audioInfo, sizeof(THPAudioInfo) / sizeof(u32));
             SimpleControl.audioExist = TRUE;
             offset += sizeof(THPAudioInfo);
             break;
@@ -313,7 +321,7 @@ static void __THPSimpleDVDCallback(s32 result, DVDFileInfo* fileInfo) {
     SimpleControl.totalReadFrame++;
     SimpleControl.readBuffer[SimpleControl.readIndex].isValid = TRUE;
     SimpleControl.curOffset += SimpleControl.readSize;
-    SimpleControl.readSize = *(s32*)SimpleControl.readBuffer[SimpleControl.readIndex].ptr;
+    SimpleControl.readSize = tns::be_load<s32>(SimpleControl.readBuffer[SimpleControl.readIndex].ptr);
     SimpleControl.readIndex = SimpleControl.readIndex + 1 >= READ_BUFFER_NUM ? 0 : SimpleControl.readIndex + 1;
 
     if (!SimpleControl.readBuffer[SimpleControl.readIndex].isValid && !SimpleControl.dvdError &&
@@ -356,7 +364,7 @@ BOOL THPSimplePreLoad(s32 loop) {
             }
 
             SimpleControl.curOffset += SimpleControl.readSize;
-            SimpleControl.readSize = *(s32*)SimpleControl.readBuffer[SimpleControl.readIndex].ptr;
+            SimpleControl.readSize = tns::be_load<s32>(SimpleControl.readBuffer[SimpleControl.readIndex].ptr);
             SimpleControl.readBuffer[SimpleControl.readIndex].isValid = TRUE;
             SimpleControl.readBuffer[SimpleControl.readIndex].frameNumber = SimpleControl.totalReadFrame;
             SimpleControl.readIndex = SimpleControl.readIndex + 1 >= READ_BUFFER_NUM ? 0 : SimpleControl.readIndex + 1;
@@ -438,12 +446,12 @@ static inline void CheckPrefetch(void) {
 s32 THPSimpleDecode(s32 audioTrack) {
     u32 i;
     u8* compDataPtr;
-    u32* compSizePtr;
+    tns::be_u32* compSizePtr;
     u32 sample;
     BOOL enabled;
 
     if (SimpleControl.readBuffer[SimpleControl.nextDecodeIndex].isValid) {
-        compSizePtr = (u32*)(SimpleControl.readBuffer[SimpleControl.nextDecodeIndex].ptr + 8);
+        compSizePtr = (tns::be_u32*)(SimpleControl.readBuffer[SimpleControl.nextDecodeIndex].ptr + 8);
         compDataPtr =
             SimpleControl.readBuffer[SimpleControl.nextDecodeIndex].ptr + SimpleControl.compInfo.numComponents * 4 + 8;
 

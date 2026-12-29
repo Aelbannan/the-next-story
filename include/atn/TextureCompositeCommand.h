@@ -4,11 +4,15 @@
 
 namespace atn {
 
-// One step of a TextureComposite: draws something over the whole screen, which is copied to the texture afterwards.
+class TextureCompositeImage;
+class TextureCompositeSources;
+
+// One step of a TextureComposite: changes the image, which is converted to the texture
+// afterwards. The game draws over the whole screen instead (Execute).
 class TextureCompositeCommand {
 public:
     virtual ~TextureCompositeCommand() {}
-    virtual void Execute() = 0;
+    virtual void Apply(TextureCompositeImage& image, TextureCompositeSources& sources) const = 0;
 };
 
 }  // namespace atn

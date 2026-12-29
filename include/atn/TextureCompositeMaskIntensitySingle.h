@@ -15,7 +15,7 @@ public:
     TextureCompositeMaskIntensitySingle(const Texture* texture, const Texture* intensity, const Texture* mask,
                                         Color color, Color channel)  // 0x800D9378
         : mTexture(texture), mMask(mask), mIntensity(intensity), mColor(color), mChannel(channel) {}
-    virtual void Execute();  // 0x800D775C
+    virtual void Apply(TextureCompositeImage& image, TextureCompositeSources& sources) const;  // 0x800D775C
 
 private:
     const Texture* mTexture;    // +0x04

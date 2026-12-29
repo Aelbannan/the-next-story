@@ -105,7 +105,6 @@ struct Param {
         int mInt;      // +0x00
         Flag mFlag;    // +0x00
         float mFloat;  // +0x00
-        short mShort[2];  // +0x00
     };
 
     Param() : mType(TYPE_NONE) { mValue.mInt = 0; }
@@ -119,6 +118,9 @@ struct Param {
     float GetFloat() const { return mValue.mFloat; }          // 0x80224600, name descriptive
     int GetFrame() const { return mValue.mInt; }              // 0x80224608, name descriptive
     int GetMotionNo() const { return mValue.mInt; }           // 0x802245B8, name descriptive: number of a motion
+    // The two halves of TYPE_EQUIPMENT, an array of two shorts on the Wii: shifts do not depend on the byte order.
+    int GetEquipmentNo() const { return (short)((unsigned int)mValue.mInt >> 16); }
+    int GetEquipmentCategory() const { return (short)(mValue.mInt & 0xFFFF); }
 
     int mType;  // +0x00
     Value mValue;  // +0x04

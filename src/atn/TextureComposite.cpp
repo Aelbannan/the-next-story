@@ -4,10 +4,11 @@
 #include "atn/TextureCompositeCopyAlpha.h"
 #include "atn/TextureComposite.h"
 
-#include "atn/GraphicsDevice.h"
 #include "atn/PostFxManager.h"
 #include "atn/RenderManager.h"
 #include "atn/DxtCompress.h"
+#include "atn/TextureCompositeImage.h"
+#include "tns/endian.hpp"
 
 #include <revolution/GX.h>
 #include <revolution/OS.h>
@@ -111,114 +112,247 @@ void TextureComposite::Setup(Texture* texture, int format) {
     RenderManager::instance_->AddRender(this, RenderManager::LAYER_COMPOSITE, 0.0f);
 }
 
-void TextureComposite::Render(RenderManager* render) {
-    GraphicsDevice::instance_->SetDefaultState();
-    int format;
-    unsigned char* textureBuffer = mTexture->mBuffer;
-    int mipNum = mTexture->GetNumMipLevels();
-    int width = mTexture->GetWidth();
-    int height = mTexture->GetHeight();
-    format = mFormat;
-    unsigned char* image = textureBuffer;
-    if (format == -1) {
-        format = GX_TF_RGBA8;
-    }
-    int imageFormat = GXGetTexObjFmt(mTexture->GetTexObj());
-    int isSameFormat = format == GXGetTexObjFmt(mTexture->GetTexObj());
-    if (format == GX_CTF_R4 && GXGetTexObjFmt(mTexture->GetTexObj()) == GX_TF_I4) {
-        isSameFormat = 1;
-    } else if (format == GX_CTF_R8 && GXGetTexObjFmt(mTexture->GetTexObj()) == GX_TF_I8) {
-        isSameFormat = 1;
-    }
+namespace {
 
-    // The copies go to the buffer of the depth texture if they have to be converted.
-    unsigned char* copyBuffer = render->mDepthBuffer;
-    unsigned long copyBufferSize = GXGetTexBufferSize(GraphicsDevice::instance_->GetWidth(),
-                                                GraphicsDevice::instance_->GetHeight(), GX_TF_Z16, GX_FALSE, 0);
-    memset(copyBuffer, 0, copyBufferSize);
-    DCInvalidateRange(copyBuffer, copyBufferSize);
+typedef TextureCompositeImage::Pixel Pixel;
 
-    unsigned char* images[16];
-    for (int i = 0; i < mipNum; i++) {
-        if (!isSameFormat) {
-            imageFormat = GX_TF_RGBA8;
-            int size = GXGetTexBufferSize(width, height, imageFormat, GX_FALSE, 0);
-            images[i] = copyBuffer;
-            copyBuffer += (size + 31) / 32 * 32;
-            image = images[i];
-            DCInvalidateRange(image, size);
-        }
-        for (unsigned int j = 0; j < mCommands.size(); j++) {
-            GXInvalidateTexAll();
-            GXPixModeSync();
-            if (i == 0) {
-                GraphicsDevice::instance_->SetViewport(0, 0, width, height);
-            } else {
-                GraphicsDevice::instance_->SetViewport(0, 0, width * 2, height * 2);
+inline float Clamp01(float value) {
+    return value < 0.0f ? 0.0f : value > 1.0f ? 1.0f : value;
+}
+
+inline unsigned char ToByte(float value) {
+    return (unsigned char)(Clamp01(value) * 255.0f + 0.5f);
+}
+
+inline Pixel MakePixel(int r, int g, int b, int a) {
+    Pixel pixel = {r / 255.0f, g / 255.0f, b / 255.0f, a / 255.0f};
+    return pixel;
+}
+
+inline Pixel DecodeRgb565(unsigned int color, int a) {
+    int r = color >> 11 & 0x1F;
+    int g = color >> 5 & 0x3F;
+    int b = color & 0x1F;
+    return MakePixel(r << 3 | r >> 2, g << 2 | g >> 4, b << 3 | b >> 2, a);
+}
+
+inline Pixel DecodeRgb5A3(unsigned int color) {
+    if (color & 0x8000) {
+        int r = color >> 10 & 0x1F;
+        int g = color >> 5 & 0x1F;
+        int b = color & 0x1F;
+        return MakePixel(r << 3 | r >> 2, g << 3 | g >> 2, b << 3 | b >> 2, 255);
+    }
+    int a = color >> 12 & 7;
+    return MakePixel((color >> 8 & 0xF) * 17, (color >> 4 & 0xF) * 17, (color & 0xF) * 17, a << 5 | a << 2 | a >> 1);
+}
+
+// The four colors of a CMPR block of 4 x 4 pixels.
+void DecodePalette(const unsigned char* block, Pixel* palette) {
+    unsigned int color0 = tns::be_load<unsigned short>(block);
+    unsigned int color1 = tns::be_load<unsigned short>(block + 2);
+    palette[0] = DecodeRgb565(color0, 255);
+    palette[1] = DecodeRgb565(color1, 255);
+    // GX mixes them 5 to 3, or half and half if the last color is transparent.
+    float rate = color0 > color1 ? 3.0f / 8.0f : 0.5f;
+    for (int i = 0; i < 2; i++) {
+        const Pixel& from = palette[i];
+        const Pixel& to = palette[1 - i];
+        palette[2 + i].r = from.r + (to.r - from.r) * rate;
+        palette[2 + i].g = from.g + (to.g - from.g) * rate;
+        palette[2 + i].b = from.b + (to.b - from.b) * rate;
+        palette[2 + i].a = 1.0f;
+    }
+    if (color0 <= color1) {
+        // GX keeps the midway blend of color0 and color1 in RGB and only clears alpha (matching Aurora's texture_convert.cpp).
+        palette[3].a = 0.0f;
+    }
+}
+
+// Writes an image as I4 or I8. The copy formats GX_CTF_R4 and GX_CTF_R8 take red, the others the luminance as in a
+// video signal, from 16.
+void EncodeIntensity(const TextureCompositeImage& image, unsigned char* data, int format, int copyFormat) {
+    bool isRed = copyFormat == GX_CTF_R4 || copyFormat == GX_CTF_R8;
+    int blockHeight = format == GX_TF_I4 ? 8 : 4;
+    int width = image.GetWidth();
+    int height = image.GetHeight();
+    for (int blockY = 0; blockY < height; blockY += blockHeight) {
+        for (int blockX = 0; blockX < width; blockX += 8) {
+            for (int i = 0; i < blockHeight * 8; i++) {
+                int x = blockX + i % 8;
+                int y = blockY + i / 8;
+                const Pixel black = {0.0f, 0.0f, 0.0f, 0.0f};
+                const Pixel& pixel = x < width && y < height ? image.At(x, y) : black;
+                int value = ToByte(
+                    isRed ? pixel.r : 0.257f * pixel.r + 0.504f * pixel.g + 0.098f * pixel.b + 16.0f / 255.0f);
+                if (format == GX_TF_I4) {
+                    value >>= 4;
+                    unsigned char& out = data[i / 2];
+                    out = i % 2 == 0 ? value << 4 : out | value;
+                } else {
+                    data[i] = value;
+                }
             }
-            mCommands[j]->Execute();
+            data += 32;
         }
-        if (i == 0) {
-            GXSetTexCopySrc(0, 0, (u16)width, (u16)height);
-            GXSetTexCopyDst(width, height, (GXTexFmt)format, GX_FALSE);
-        } else {
-            GXSetTexCopySrc(0, 0, (u16)width * 2, (u16)height * 2);
-            GXSetTexCopyDst(width, height, (GXTexFmt)format, GX_TRUE);
-        }
-        GXCopyTex(image, GX_TRUE);
-        GXInvalidateTexAll();
-        GXPixModeSync();
-        GXFlush();
-        GXDrawDone();
-        image += GXGetTexBufferSize(width, height, imageFormat, GX_FALSE, 0);
-        width >>= 1;
-        height >>= 1;
+    }
+}
+
+}  // namespace
+
+void TextureCompositeImage::Resize(int width, int height) {
+    const Pixel black = {0.0f, 0.0f, 0.0f, 1.0f};
+    mWidth = width;
+    mHeight = height;
+    mPixels.assign(width * height, black);
+}
+
+bool TextureCompositeImage::Decode(const unsigned char* data, int format, int width, int height) {
+    int blockWidth = 8;
+    int blockHeight = 4;
+    int blockSize = 32;
+    switch (format) {
+        case GX_TF_I4:
+        case GX_TF_CMPR:
+            blockHeight = 8;
+            break;
+        case GX_TF_I8:
+        case GX_TF_IA4:
+            break;
+        case GX_TF_IA8:
+        case GX_TF_RGB565:
+        case GX_TF_RGB5A3:
+            blockWidth = 4;
+            break;
+        case GX_TF_RGBA8:
+            blockWidth = 4;
+            blockSize = 64;
+            break;
+        default:
+            return false;
     }
 
-    // TODO(M4): with Aurora the copies stay on the GPU, so this converts the zeros from above: the texture gets
-    // black. The way to get them is AuroraReadbackCaptureCopies / AuroraReadbackGet (GXAurora.h), as in MonadoPC's
-    // updateThumbnailScreen. But the result only comes some frames later, so the conversion has to move out of
-    // Render, and mIsFinished must stay 0 until then. Needs the game's files to test.
-    if (!isSameFormat) {
-        int width = mTexture->GetWidth();
-        int height = mTexture->GetHeight();
-        int alphaOffset = 0;
-        for (int i = 0; i < mipNum; i++) {
-            copyBuffer = images[i];
-            int pixelSize = GXGetTexBufferSize(width, height, imageFormat, GX_FALSE, 0);
-            int textureSize = GXGetTexBufferSize(width, height, GXGetTexObjFmt(mTexture->GetTexObj()), GX_FALSE, 0);
-            DecodeTexture(copyBuffer, GX_TF_RGBA8, width, height);
-            if (mAlphaTexture != 0) {
-                int alphaWidth = mAlphaTexture->GetWidth() >> i;
-                int alphaHeight = mAlphaTexture->GetHeight() >> i;
-                int alphaSize = GXGetTexBufferSize(alphaWidth, alphaHeight, GXGetTexObjFmt(mAlphaTexture->GetTexObj()),
-                                                   GX_FALSE, 0);
-                unsigned char* alpha = mAlphaTexture->mBuffer;
-                alpha += alphaOffset;
-                alphaOffset += alphaSize;
-                DecodeTexture(alpha, GXGetTexObjFmt(mAlphaTexture->GetTexObj()), alphaWidth, alphaHeight);
-                for (int y = 0; y < height; y++) {
-                    unsigned char* row = &copyBuffer[y * (width * 4)];
-                    for (int x = 0; x < width; x++) {
-                        int value = alpha[y * (alphaWidth / 2) + x / 2];
-                        if ((x & 1) == 0) {
-                            value >>= 4;
-                        }
-                        value &= 0xF;
-                        row[x * 4] = value | value << 4;
+    Resize(width, height);
+    for (int blockY = 0; blockY < height; blockY += blockHeight) {
+        for (int blockX = 0; blockX < width; blockX += blockWidth) {
+            Pixel palettes[4][4];
+            if (format == GX_TF_CMPR) {
+                for (int i = 0; i < 4; i++) {
+                    DecodePalette(&data[i * 8], palettes[i]);
+                }
+            }
+            for (int i = 0; i < blockWidth * blockHeight; i++) {
+                int inX = i % blockWidth;
+                int inY = i / blockWidth;
+                if (blockX + inX >= width || blockY + inY >= height) {
+                    continue;
+                }
+                Pixel& pixel = At(blockX + inX, blockY + inY);
+                switch (format) {
+                    case GX_TF_I4: {
+                        int value = (data[i / 2] >> (i % 2 == 0 ? 4 : 0) & 0xF) * 17;
+                        pixel = MakePixel(value, value, value, value);
+                        break;
+                    }
+                    case GX_TF_I8:
+                        pixel = MakePixel(data[i], data[i], data[i], data[i]);
+                        break;
+                    case GX_TF_IA4: {
+                        int value = (data[i] & 0xF) * 17;
+                        pixel = MakePixel(value, value, value, (data[i] >> 4) * 17);
+                        break;
+                    }
+                    case GX_TF_IA8:
+                        pixel = MakePixel(data[i * 2 + 1], data[i * 2 + 1], data[i * 2 + 1], data[i * 2]);
+                        break;
+                    case GX_TF_RGB565:
+                        pixel = DecodeRgb565(tns::be_load<unsigned short>(&data[i * 2]), 255);
+                        break;
+                    case GX_TF_RGB5A3:
+                        pixel = DecodeRgb5A3(tns::be_load<unsigned short>(&data[i * 2]));
+                        break;
+                    case GX_TF_RGBA8:
+                        pixel = MakePixel(data[i * 2 + 1], data[i * 2 + 32], data[i * 2 + 33], data[i * 2]);
+                        break;
+                    case GX_TF_CMPR: {
+                        int part = inY / 4 * 2 + inX / 4;
+                        int index = data[part * 8 + 4 + inY % 4] >> (6 - inX % 4 * 2) & 3;
+                        pixel = palettes[part][index];
+                        break;
                     }
                 }
             }
-            EncodeCMPR(copyBuffer, textureBuffer, width, height);
-            width >>= 1;
-            height >>= 1;
-            textureBuffer += textureSize;
+            data += blockSize;
         }
     }
+    return true;
+}
 
-    memset(render->mDepthBuffer, 0, copyBufferSize);
-    DCFlushRange(render->mDepthBuffer, copyBufferSize);
-    GraphicsDevice::instance_->ResetViewport();
+TextureCompositeImage::Pixel TextureCompositeImage::Sample(float u, float v) const {
+    float x = u * mWidth - 0.5f;
+    float y = v * mHeight - 0.5f;
+    x = x < 0.0f ? 0.0f : x > mWidth - 1 ? mWidth - 1 : x;
+    y = y < 0.0f ? 0.0f : y > mHeight - 1 ? mHeight - 1 : y;
+    int x0 = (int)x;
+    int y0 = (int)y;
+    int x1 = x0 + 1 < mWidth ? x0 + 1 : x0;
+    int y1 = y0 + 1 < mHeight ? y0 + 1 : y0;
+    float rateX = x - x0;
+    float rateY = y - y0;
+    const Pixel* pixels[4] = {&At(x0, y0), &At(x1, y0), &At(x0, y1), &At(x1, y1)};
+    float rates[4] = {(1.0f - rateX) * (1.0f - rateY), rateX * (1.0f - rateY), (1.0f - rateX) * rateY, rateX * rateY};
+    Pixel result = {0.0f, 0.0f, 0.0f, 0.0f};
+    for (int i = 0; i < 4; i++) {
+        result.r += pixels[i]->r * rates[i];
+        result.g += pixels[i]->g * rates[i];
+        result.b += pixels[i]->b * rates[i];
+        result.a += pixels[i]->a * rates[i];
+    }
+    return result;
+}
+
+TextureCompositeImage TextureCompositeImage::GetHalf() const {
+    TextureCompositeImage half(mWidth > 1 ? mWidth / 2 : 1, mHeight > 1 ? mHeight / 2 : 1);
+    for (int y = 0; y < half.mHeight; y++) {
+        for (int x = 0; x < half.mWidth; x++) {
+            // The common corner of the four pixels: the linear filter gives their mean.
+            half.At(x, y) = Sample((x + 0.5f) / half.mWidth, (y + 0.5f) / half.mHeight);
+        }
+    }
+    return half;
+}
+
+const TextureCompositeImage* TextureCompositeSources::Get(const Texture* texture, int targetWidth, int targetHeight) {
+    // Without mIsCreated the texture object is not set yet, or points to a buffer that is freed.
+    if (texture == 0 || texture->mIsCreated == 0) {
+        return 0;
+    }
+    std::map<const Texture*, TextureCompositeImage>::iterator it = mImages.find(texture);
+    if (it == mImages.end()) {
+        it = mImages.insert(std::make_pair(texture, TextureCompositeImage())).first;
+        const unsigned char* data = (const unsigned char*)GXGetTexObjData(&texture->mTexObj);
+        int width = texture->GetWidth();
+        int height = texture->GetHeight();
+        if (data != 0 && width > 0 && height > 0) {
+            for (int i = 1; i < texture->GetNumMipLevels() && width > targetWidth && height > targetHeight; i++) {
+                data += GXGetTexBufferSize(width, height, texture->GetFormat(), GX_FALSE, 0);
+                width >>= 1;
+                height >>= 1;
+            }
+            if (!it->second.Decode(data, texture->GetFormat(), width, height)) {
+                OSReport("TextureComposite: format %d is not supported\n", texture->GetFormat());
+            }
+        }
+    }
+    return it->second.GetWidth() > 0 && it->second.GetHeight() > 0 ? &it->second : 0;
+}
+
+// The game draws the commands with the GPU, copies the frame buffer and converts the copy. Here the CPU does all of it:
+// the conversion needs the pixels in the same frame. The arithmetic is that of the TEV stages of the game.
+void TextureComposite::Render(RenderManager*) {
+    if (mTexture != 0 && mTexture->mIsCreated != 0 && mTexture->mBuffer != 0) {
+        Compose();
+    }
     for (unsigned int i = 0; i < mCommands.size(); i++) {
         delete mCommands[i];
     }
@@ -226,176 +360,175 @@ void TextureComposite::Render(RenderManager* render) {
     mIsFinished = 1;
 }
 
+void TextureComposite::Compose() {
+    int mipNum = mTexture->GetNumMipLevels();
+    int width = mTexture->GetWidth();
+    int height = mTexture->GetHeight();
+    int format = mTexture->GetFormat();
+    unsigned char* textureBuffer = mTexture->mBuffer;
+    if (width <= 0 || height <= 0) {
+        return;
+    }
+    // The pairs of texture and copy format that the game uses, see Setup.
+    bool isIntensity = (format == GX_TF_I4 && (mFormat == GX_TF_I4 || mFormat == GX_CTF_R4)) ||
+                       (format == GX_TF_I8 && (mFormat == GX_TF_I8 || mFormat == GX_CTF_R8));
+    bool isCompressed = format == GX_TF_CMPR && (mFormat == -1 || mFormat == GX_TF_RGBA8);
+    if (!isIntensity && !isCompressed) {
+        OSReport("TextureComposite: format %d with copy format %d is not supported\n", format, mFormat);
+        return;
+    }
+
+    TextureCompositeImage image(width, height);
+    TextureCompositeSources sources;
+    for (unsigned int i = 0; i < mCommands.size(); i++) {
+        mCommands[i]->Apply(image, sources);
+    }
+
+    const unsigned char* alphaData =
+        mAlphaTexture != 0 && mAlphaTexture->mIsCreated != 0 ? mAlphaTexture->mBuffer : 0;
+    for (int i = 0; i < mipNum && width > 0 && height > 0; i++) {
+        int textureSize = GXGetTexBufferSize(width, height, format, GX_FALSE, 0);
+        if (i > 0) {
+            image = image.GetHalf();
+        }
+        if (isIntensity) {
+            EncodeIntensity(image, textureBuffer, format, mFormat);
+            DCFlushRange(textureBuffer, textureSize);
+        } else {
+            TextureCompositeImage alpha;
+            if (alphaData != 0 && i < mAlphaTexture->GetNumMipLevels()) {
+                int alphaWidth = mAlphaTexture->GetWidth() >> i;
+                int alphaHeight = mAlphaTexture->GetHeight() >> i;
+                alpha.Decode(alphaData, mAlphaTexture->GetFormat(), alphaWidth, alphaHeight);
+                alphaData += GXGetTexBufferSize(alphaWidth, alphaHeight, mAlphaTexture->GetFormat(), GX_FALSE, 0);
+            }
+            std::vector<unsigned char> pixels(width * height * 4);
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    const Pixel& pixel = image.At(x, y);
+                    unsigned char* out = &pixels[(y * width + x) * 4];
+                    // The frame buffer has no alpha.
+                    out[0] = x < alpha.GetWidth() && y < alpha.GetHeight() ? ToByte(alpha.At(x, y).r) : 255;
+                    out[1] = ToByte(pixel.r);
+                    out[2] = ToByte(pixel.g);
+                    out[3] = ToByte(pixel.b);
+                }
+            }
+            EncodeCMPR(&pixels[0], textureBuffer, width, height);
+        }
+        width >>= 1;
+        height >>= 1;
+        textureBuffer += textureSize;
+    }
+    GXInvalidateTexAll();
+}
+
+namespace {
+
+// The color of a TEV register, which has 8 bits for each component.
+inline Pixel ToRegister(const Color& color) {
+    Pixel pixel = {Clamp01(color.r), Clamp01(color.g), Clamp01(color.b), Clamp01(color.a)};
+    return pixel;
+}
+
+// Draws the brightness of a texture in a color where the mask is set. The mask counts twice, as in the game: it scales
+// the color and is the alpha of the blending.
+void ApplyMask(TextureCompositeImage& image, TextureCompositeSources& sources, const Texture* maskTexture,
+               const Texture* intensityTexture, const Color& color, const Color& channel) {
+    int width = image.GetWidth();
+    int height = image.GetHeight();
+    const TextureCompositeImage* mask = sources.Get(maskTexture, width, height);
+    const TextureCompositeImage* intensity = sources.Get(intensityTexture, width, height);
+    if (mask == 0 || intensity == 0) {
+        return;
+    }
+    // The register has a quarter of the color, the last stage multiplies by 4.
+    Pixel quarter = ToRegister(color * 0.25f);
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
+            float u = (x + 0.5f) / width;
+            float v = (y + 0.5f) / height;
+            Pixel maskPixel = mask->Sample(u, v);
+            float rate = Clamp01(maskPixel.r * channel.r + maskPixel.g * channel.g + maskPixel.b * channel.b);
+            if (rate <= 0.0f) {
+                continue;
+            }
+            Pixel light = intensity->Sample(u, v);
+            Pixel& out = image.At(x, y);
+            out.r += (Clamp01(light.r * rate * quarter.r * 4.0f) - out.r) * rate;
+            out.g += (Clamp01(light.g * rate * quarter.g * 4.0f) - out.g) * rate;
+            out.b += (Clamp01(light.b * rate * quarter.b * 4.0f) - out.b) * rate;
+        }
+    }
+}
+
+}  // namespace
+
 // Removed by the linker. Reconstructed from the constant 255.0f (0x8088120C), which stands in front of the 0.25f of the next
 // function, from the name of that class and from its three stages, one for each channel of the mask; the name and body are not
 // proven. The colors are not scaled as in the next function: 0.25f would stand first then.
-void TextureCompositeMaskIntensity::Execute() {
-    GXSetNumTexGens(3);
-    GXSetNumChans(0);
-    GXSetNumTevStages(4);
-    GXSetNumIndStages(0);
-    GraphicsDevice::instance_->LoadTexObj(&mMask->mTexObj, 0);
-    GXSetTexCoordGen2(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY, GX_FALSE, GX_PTIDENTITY);
-    GraphicsDevice::instance_->LoadTexObj(&mTexture->mTexObj, 1);
-    GXSetTexCoordGen2(GX_TEXCOORD1, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY, GX_FALSE, GX_PTIDENTITY);
-    GraphicsDevice::instance_->LoadTexObj(&mIntensity->mTexObj, 2);
-    GXSetTexCoordGen2(GX_TEXCOORD2, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY, GX_FALSE, GX_PTIDENTITY);
-    GXSetTevKColor(GX_KCOLOR0, mRedColor);
-    GXSetTevKColor(GX_KCOLOR1, mGreenColor);
-    GXSetTevKColor(GX_KCOLOR2, mBlueColor);
-    GXSetTevSwapModeTable(GX_TEV_SWAP0, GX_CH_RED, GX_CH_GREEN, GX_CH_BLUE, GX_CH_ALPHA);
-    GXSetTevSwapModeTable(GX_TEV_SWAP1, GX_CH_RED, GX_CH_RED, GX_CH_RED, GX_CH_RED);
-    GXSetTevSwapModeTable(GX_TEV_SWAP2, GX_CH_GREEN, GX_CH_GREEN, GX_CH_GREEN, GX_CH_GREEN);
-    GXSetTevSwapModeTable(GX_TEV_SWAP3, GX_CH_BLUE, GX_CH_BLUE, GX_CH_BLUE, GX_CH_BLUE);
-    GXSetTevSwapMode(GX_TEVSTAGE0, GX_TEV_SWAP1, GX_TEV_SWAP1);
-    GXSetTevKColorSel(GX_TEVSTAGE0, GX_TEV_KCSEL_K0);
-    GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_KONST, GX_CC_TEXC, GX_CC_ZERO);
-    GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR_NULL);
-    GXSetTevDirect(GX_TEVSTAGE0);
-    GXSetTevKAlphaSel(GX_TEVSTAGE0, GX_TEV_KASEL_K0_A);
-    GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_KONST, GX_CA_TEXA, GX_CA_ZERO);
-    GXSetTevSwapMode(GX_TEVSTAGE1, GX_TEV_SWAP2, GX_TEV_SWAP2);
-    GXSetTevKColorSel(GX_TEVSTAGE1, GX_TEV_KCSEL_K1);
-    GXSetTevColorIn(GX_TEVSTAGE1, GX_CC_ZERO, GX_CC_KONST, GX_CC_TEXC, GX_CC_CPREV);
-    GXSetTevColorOp(GX_TEVSTAGE1, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevOrder(GX_TEVSTAGE1, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR_NULL);
-    GXSetTevDirect(GX_TEVSTAGE1);
-    GXSetTevKAlphaSel(GX_TEVSTAGE1, GX_TEV_KASEL_K1_A);
-    GXSetTevAlphaOp(GX_TEVSTAGE1, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevAlphaIn(GX_TEVSTAGE1, GX_CA_ZERO, GX_CA_KONST, GX_CA_TEXA, GX_CA_APREV);
-    GXSetTevSwapMode(GX_TEVSTAGE2, GX_TEV_SWAP3, GX_TEV_SWAP3);
-    GXSetTevKColorSel(GX_TEVSTAGE2, GX_TEV_KCSEL_K2);
-    GXSetTevColorIn(GX_TEVSTAGE2, GX_CC_ZERO, GX_CC_KONST, GX_CC_TEXC, GX_CC_CPREV);
-    GXSetTevColorOp(GX_TEVSTAGE2, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevOrder(GX_TEVSTAGE2, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR_NULL);
-    GXSetTevDirect(GX_TEVSTAGE2);
-    GXSetTevKAlphaSel(GX_TEVSTAGE2, GX_TEV_KASEL_K2_A);
-    GXSetTevAlphaOp(GX_TEVSTAGE2, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevAlphaIn(GX_TEVSTAGE2, GX_CA_ZERO, GX_CA_KONST, GX_CA_TEXA, GX_CA_APREV);
-    GXSetTevSwapMode(GX_TEVSTAGE3, GX_TEV_SWAP0, GX_TEV_SWAP0);
-    GXSetTevColorIn(GX_TEVSTAGE3, GX_CC_ZERO, GX_CC_TEXC, GX_CC_CPREV, GX_CC_ZERO);
-    GXSetTevColorOp(GX_TEVSTAGE3, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevOrder(GX_TEVSTAGE3, GX_TEXCOORD2, GX_TEXMAP2, GX_COLOR_NULL);
-    GXSetTevAlphaOp(GX_TEVSTAGE3, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevAlphaIn(GX_TEVSTAGE3, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_APREV);
-    GXSetTevDirect(GX_TEVSTAGE3);
-    GXSetZMode(GX_FALSE, GX_LEQUAL, GX_FALSE);
-    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_COPY);
-    RenderManager::instance_->DrawFullScreen();
+void TextureCompositeMaskIntensity::Apply(TextureCompositeImage& image, TextureCompositeSources& sources) const {
+    int width = image.GetWidth();
+    int height = image.GetHeight();
+    const TextureCompositeImage* mask = sources.Get(mMask, width, height);
+    const TextureCompositeImage* intensity = sources.Get(mIntensity, width, height);
+    if (mask == 0 || intensity == 0) {
+        return;
+    }
+    Pixel red = ToRegister(mRedColor);
+    Pixel green = ToRegister(mGreenColor);
+    Pixel blue = ToRegister(mBlueColor);
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
+            float u = (x + 0.5f) / width;
+            float v = (y + 0.5f) / height;
+            Pixel rate = mask->Sample(u, v);
+            Pixel light = intensity->Sample(u, v);
+            float alpha = Clamp01(rate.r * red.a + rate.g * green.a + rate.b * blue.a);
+            Pixel& out = image.At(x, y);
+            out.r += (light.r * Clamp01(rate.r * red.r + rate.g * green.r + rate.b * blue.r) - out.r) * alpha;
+            out.g += (light.g * Clamp01(rate.r * red.g + rate.g * green.g + rate.b * blue.g) - out.g) * alpha;
+            out.b += (light.b * Clamp01(rate.r * red.b + rate.g * green.b + rate.b * blue.b) - out.b) * alpha;
+        }
+    }
 }
 
-void TextureCompositeMaskIntensitySingle::Execute() {
-    GXSetNumTexGens(3);
-    GXSetNumChans(0);
-    GXSetNumTevStages(5);
-    GXSetNumIndStages(0);
-    GraphicsDevice::instance_->LoadTexObj(&mMask->mTexObj, 0);
-    GXSetTexCoordGen2(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY, GX_FALSE, GX_PTIDENTITY);
-    GraphicsDevice::instance_->LoadTexObj(&mTexture->mTexObj, 1);
-    GXSetTexCoordGen2(GX_TEXCOORD1, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY, GX_FALSE, GX_PTIDENTITY);
-    GraphicsDevice::instance_->LoadTexObj(&mIntensity->mTexObj, 2);
-    GXSetTexCoordGen2(GX_TEXCOORD2, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY, GX_FALSE, GX_PTIDENTITY);
-    GXSetTevKColor(GX_KCOLOR0, mColor * 0.25f);
-    GXSetTevKColor(GX_KCOLOR1, mChannel);
-    GXSetTevSwapModeTable(GX_TEV_SWAP0, GX_CH_RED, GX_CH_GREEN, GX_CH_BLUE, GX_CH_ALPHA);
-    GXSetTevSwapModeTable(GX_TEV_SWAP1, GX_CH_RED, GX_CH_RED, GX_CH_RED, GX_CH_RED);
-    GXSetTevSwapModeTable(GX_TEV_SWAP2, GX_CH_GREEN, GX_CH_GREEN, GX_CH_GREEN, GX_CH_GREEN);
-    GXSetTevSwapModeTable(GX_TEV_SWAP3, GX_CH_BLUE, GX_CH_BLUE, GX_CH_BLUE, GX_CH_BLUE);
-    GXSetTevSwapMode(GX_TEVSTAGE0, GX_TEV_SWAP1, GX_TEV_SWAP1);
-    GXSetTevKColorSel(GX_TEVSTAGE0, GX_TEV_KCSEL_K1_R);
-    GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_KONST, GX_CC_TEXC, GX_CC_ZERO);
-    GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR_NULL);
-    GXSetTevDirect(GX_TEVSTAGE0);
-    GXSetTevKAlphaSel(GX_TEVSTAGE0, GX_TEV_KASEL_K1_R);
-    GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_KONST, GX_CA_TEXA, GX_CA_ZERO);
-    GXSetTevSwapMode(GX_TEVSTAGE1, GX_TEV_SWAP2, GX_TEV_SWAP2);
-    GXSetTevKColorSel(GX_TEVSTAGE1, GX_TEV_KCSEL_K1_G);
-    GXSetTevColorIn(GX_TEVSTAGE1, GX_CC_ZERO, GX_CC_KONST, GX_CC_TEXC, GX_CC_CPREV);
-    GXSetTevColorOp(GX_TEVSTAGE1, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevOrder(GX_TEVSTAGE1, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR_NULL);
-    GXSetTevDirect(GX_TEVSTAGE1);
-    GXSetTevKAlphaSel(GX_TEVSTAGE1, GX_TEV_KASEL_K1_G);
-    GXSetTevAlphaOp(GX_TEVSTAGE1, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevAlphaIn(GX_TEVSTAGE1, GX_CA_ZERO, GX_CA_KONST, GX_CA_TEXA, GX_CA_APREV);
-    GXSetTevSwapMode(GX_TEVSTAGE2, GX_TEV_SWAP3, GX_TEV_SWAP3);
-    GXSetTevKColorSel(GX_TEVSTAGE2, GX_TEV_KCSEL_K1_B);
-    GXSetTevColorIn(GX_TEVSTAGE2, GX_CC_ZERO, GX_CC_KONST, GX_CC_TEXC, GX_CC_CPREV);
-    GXSetTevColorOp(GX_TEVSTAGE2, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevOrder(GX_TEVSTAGE2, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR_NULL);
-    GXSetTevDirect(GX_TEVSTAGE2);
-    GXSetTevKAlphaSel(GX_TEVSTAGE2, GX_TEV_KASEL_K1_B);
-    GXSetTevAlphaOp(GX_TEVSTAGE2, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevAlphaIn(GX_TEVSTAGE2, GX_CA_ZERO, GX_CA_KONST, GX_CA_TEXA, GX_CA_APREV);
-    GXSetTevSwapMode(GX_TEVSTAGE3, GX_TEV_SWAP0, GX_TEV_SWAP0);
-    GXSetTevColorIn(GX_TEVSTAGE3, GX_CC_ZERO, GX_CC_TEXC, GX_CC_CPREV, GX_CC_ZERO);
-    GXSetTevColorOp(GX_TEVSTAGE3, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevOrder(GX_TEVSTAGE3, GX_TEXCOORD2, GX_TEXMAP2, GX_COLOR_NULL);
-    GXSetTevAlphaOp(GX_TEVSTAGE3, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevAlphaIn(GX_TEVSTAGE3, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_APREV);
-    GXSetTevDirect(GX_TEVSTAGE3);
-    GXSetTevSwapMode(GX_TEVSTAGE4, GX_TEV_SWAP0, GX_TEV_SWAP0);
-    GXSetTevKColorSel(GX_TEVSTAGE4, GX_TEV_KCSEL_K0);
-    GXSetTevColorIn(GX_TEVSTAGE4, GX_CC_ZERO, GX_CC_KONST, GX_CC_CPREV, GX_CC_ZERO);
-    GXSetTevColorOp(GX_TEVSTAGE4, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_4, GX_TRUE, GX_TEVPREV);
-    GXSetTevOrder(GX_TEVSTAGE4, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR_NULL);
-    GXSetTevAlphaOp(GX_TEVSTAGE4, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevAlphaIn(GX_TEVSTAGE4, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_APREV);
-    GXSetTevDirect(GX_TEVSTAGE4);
-    GXSetZMode(GX_FALSE, GX_LEQUAL, GX_FALSE);
-    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_COPY);
-    RenderManager::instance_->DrawFullScreen();
+void TextureCompositeMaskIntensitySingle::Apply(TextureCompositeImage& image, TextureCompositeSources& sources) const {
+    ApplyMask(image, sources, mMask, mIntensity, mColor, mChannel);
 }
 
-void TextureCompositeCopy::Execute() {
-    GXSetNumTexGens(1);
-    GXSetNumChans(0);
-    GXSetNumTevStages(1);
-    GXSetNumIndStages(0);
-    GXSetTevSwapModeTable(GX_TEV_SWAP0, GX_CH_RED, GX_CH_GREEN, GX_CH_BLUE, GX_CH_ALPHA);
-    GXSetTevSwapModeTable(GX_TEV_SWAP1, GX_CH_RED, GX_CH_GREEN, GX_CH_BLUE, GX_CH_ALPHA);
-    GXSetTevSwapModeTable(GX_TEV_SWAP2, GX_CH_RED, GX_CH_GREEN, GX_CH_BLUE, GX_CH_ALPHA);
-    GXSetTevSwapModeTable(GX_TEV_SWAP3, GX_CH_RED, GX_CH_GREEN, GX_CH_BLUE, GX_CH_ALPHA);
-    GraphicsDevice::instance_->LoadTexObj(&mTexture->mTexObj, 0);
-    GXSetTexCoordGen2(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY, GX_FALSE, GX_PTIDENTITY);
-    GXSetTevKColor(GX_KCOLOR0, mColor);
-    GXSetTevKColorSel(GX_TEVSTAGE0, GX_TEV_KCSEL_K0);
-    GXSetTevSwapMode(GX_TEVSTAGE0, GX_TEV_SWAP0, GX_TEV_SWAP0);
-    GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_TEXC, GX_CC_KONST, GX_CC_ZERO);
-    GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_TEXA, GX_CA_KONST, GX_CA_ZERO);
-    GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR_NULL);
-    GXSetTevDirect(GX_TEVSTAGE0);
-    GXSetZMode(GX_FALSE, GX_LEQUAL, GX_FALSE);
-    GXSetBlendMode(GX_BM_NONE, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_COPY);
-    RenderManager::instance_->DrawFullScreen();
+void TextureCompositeCopy::Apply(TextureCompositeImage& image, TextureCompositeSources& sources) const {
+    const TextureCompositeImage* source = sources.Get(mTexture, image.GetWidth(), image.GetHeight());
+    if (source == 0) {
+        return;
+    }
+    Pixel color = ToRegister(mColor);
+    for (int y = 0; y < image.GetHeight(); y++) {
+        for (int x = 0; x < image.GetWidth(); x++) {
+            Pixel pixel = source->Sample((x + 0.5f) / image.GetWidth(), (y + 0.5f) / image.GetHeight());
+            Pixel& out = image.At(x, y);
+            out.r = pixel.r * color.r;
+            out.g = pixel.g * color.g;
+            out.b = pixel.b * color.b;
+        }
+    }
 }
 
-void TextureCompositeCopyAlpha::Execute() {
-    GXSetNumTexGens(1);
-    GXSetNumChans(0);
-    GXSetNumTevStages(1);
-    GXSetNumIndStages(0);
-    GXSetTevSwapModeTable(GX_TEV_SWAP0, GX_CH_ALPHA, GX_CH_ALPHA, GX_CH_ALPHA, GX_CH_ALPHA);
-    GraphicsDevice::instance_->LoadTexObj(&mTexture->mTexObj, 0);
-    GXSetTexCoordGen2(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY, GX_FALSE, GX_PTIDENTITY);
-    GXSetTevKColor(GX_KCOLOR0, mColor);
-    GXSetTevKColorSel(GX_TEVSTAGE0, GX_TEV_KCSEL_K0);
-    GXSetTevSwapMode(GX_TEVSTAGE0, GX_TEV_SWAP0, GX_TEV_SWAP0);
-    GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_TEXC, GX_CC_KONST, GX_CC_ZERO);
-    GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_TEXA, GX_CA_KONST, GX_CA_ZERO);
-    GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-    GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR_NULL);
-    GXSetTevDirect(GX_TEVSTAGE0);
-    GXSetZMode(GX_FALSE, GX_LEQUAL, GX_FALSE);
-    GXSetBlendMode(GX_BM_NONE, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_COPY);
-    RenderManager::instance_->DrawFullScreen();
-    GXSetTevSwapModeTable(GX_TEV_SWAP0, GX_CH_RED, GX_CH_GREEN, GX_CH_BLUE, GX_CH_ALPHA);
+void TextureCompositeCopyAlpha::Apply(TextureCompositeImage& image, TextureCompositeSources& sources) const {
+    const TextureCompositeImage* source = sources.Get(mTexture, image.GetWidth(), image.GetHeight());
+    if (source == 0) {
+        return;
+    }
+    Pixel color = ToRegister(mColor);
+    for (int y = 0; y < image.GetHeight(); y++) {
+        for (int x = 0; x < image.GetWidth(); x++) {
+            float alpha = source->Sample((x + 0.5f) / image.GetWidth(), (y + 0.5f) / image.GetHeight()).a;
+            Pixel& out = image.At(x, y);
+            out.r = alpha * color.r;
+            out.g = alpha * color.g;
+            out.b = alpha * color.b;
+        }
+    }
 }
 
 }  // namespace atn
