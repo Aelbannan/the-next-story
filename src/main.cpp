@@ -54,7 +54,12 @@ static void OnFrameEnd(void*) {  // 0x804799CC, name descriptive
     gSystemProfiler->mDraw.End();
 }
 
+#ifdef TNS_USE_AURORA_MAIN
+// src/tns/main_aurora.cpp opens the window first
+extern "C" int tns_game_main() {
+#else
 int main() {
+#endif
     InitSystem();
     int state = 0;
     while (true) {

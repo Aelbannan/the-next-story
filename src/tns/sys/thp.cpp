@@ -1,6 +1,7 @@
 // THP (movies), without a picture or sound: every frame decodes to black and silence of the right
 // size, so that a movie runs for its time. Aurora has a real decoder with the same functions
-// (AURORA_ENABLE_THP); leave this file out of a build that uses it.
+// (AURORA_ENABLE_THP); leave this file out of a build that uses it, but report the textures it
+// writes with tns::noteMemoryWrite, or a movie shows its first picture for seconds.
 
 // First, as the SDK headers include it (and with it C++ headers) inside extern "C".
 #include <types.h>
@@ -8,6 +9,8 @@
 #include <THP.h>
 
 #include "endian.hpp"
+
+#include <tns/memory_writes.hpp>
 
 #include <string.h>
 
@@ -65,6 +68,9 @@ s32 THPVideoDecode(u8* file, u8* tileY, u8* tileU, u8* tileV, u8* work) {
             memset(tileY, 16, size);
             memset(tileU, 128, size / 4);
             memset(tileV, 128, size / 4);
+            noteMemoryWrite(tileY, size);
+            noteMemoryWrite(tileU, size / 4);
+            noteMemoryWrite(tileV, size / 4);
             return THP_OK;
         }
         const u16 length = readBE16(p);

@@ -3,6 +3,15 @@
 #include "atn/DLAllocator.h"
 #include "atn/SmallAllocator.h"
 
+#include <cstdlib>
+#include <new>
+#if defined(_WIN32)
+#include <malloc.h>
+#endif
+
+#include <tns/arena.hpp>
+#include <tns/memory_writes.hpp>
+
 namespace atn {
 
 // Locks a mutex as long as it exists; does nothing without one. The name is descriptive.
@@ -186,6 +195,7 @@ unsigned char* MemoryManager::Alloc(unsigned long size, unsigned long align, Mem
             block = mOverflow.Alloc(size, align, tag, "");
         }
     }
+    tns::noteMemoryWrite(block, size);  // PC port
     return block;
 }
 
@@ -210,6 +220,7 @@ unsigned char* MemoryManager::Alloc(unsigned long size, unsigned long align, Mem
             block = mMem2.Alloc(size, align, tag, file);
         }
     }
+    tns::noteMemoryWrite(block, size);  // PC port
     return block;
 }
 
@@ -226,6 +237,7 @@ unsigned char* MemoryManager::AllocFromMem2(unsigned long size, unsigned long al
     if (allowFail != 0 && block == 0) {
         return 0;
     }
+    tns::noteMemoryWrite(block, size);  // PC port
     return block;
 }
 
@@ -266,16 +278,66 @@ MemoryScope::~MemoryScope() {
 
 }  // namespace atn
 
+// PC port: the operators without a tag belong to the host. On the Wii they allocated from the heaps too, with
+// MEMORY_TAG_0, but here they also serve the C++ library, Aurora and everything that is linked statically: those run
+// before OSInit and on threads of their own, and the heaps have no lock. So the game always passes a tag, also where it
+// did not (boost::detail::shared_count).
+static void* TryAllocHost(size_t size) {
+    return std::malloc(size != 0 ? size : 1);
+}
+
+static void* TryAllocHost(size_t size, std::align_val_t align) {
+#if defined(_WIN32)
+    return _aligned_malloc(size != 0 ? size : 1, static_cast<size_t>(align));
+#else
+    // posix_memalign takes no less than the size of a pointer
+    const size_t alignment = static_cast<size_t>(align) > sizeof(void*) ? static_cast<size_t>(align) : sizeof(void*);
+    void* block = 0;
+    return posix_memalign(&block, alignment, size != 0 ? size : 1) == 0 ? block : 0;
+#endif
+}
+
+static void* CheckHost(void* block) {
+    if (block == 0) {
+        throw std::bad_alloc();
+    }
+    return block;
+}
+
+// Any block may get here, as delete has no tag. All heaps are in the arena, and malloc never returns memory of it.
+// Checks for NULL first: tns::arena::contains would allocate the arena.
+static bool FreeFromArena(void* block) {
+    if (block == 0) {
+        return true;
+    }
+    if (tns::arena::contains(block)) {
+        atn::MemoryManager::Instance()->Free(block);
+        return true;
+    }
+    return false;
+}
+
+static void FreeAny(void* block) {
+    if (!FreeFromArena(block)) {
+        std::free(block);
+    }
+}
+
+// The compiler calls the operators with an alignment for every type that needs more than new guarantees (16 bytes),
+// such as atn::NandManager. Only the host allocation depends on it: the operators with a tag have no such version, so
+// those blocks come from the heaps like all others.
+static void FreeAny(void* block, std::align_val_t) {
+    if (!FreeFromArena(block)) {
+#if defined(_WIN32)
+        _aligned_free(block);
+#else
+        std::free(block);
+#endif
+    }
+}
+
 void* operator new(size_t size, MemoryTag tag, const char* file, const char* func, int line) {
     return atn::MemoryManager::Instance()->Alloc(size, tag, file, func, line);
-}
-
-void* operator new(size_t size) {
-    return atn::MemoryManager::Instance()->Alloc(size, MEMORY_TAG_0, "", "", 0);
-}
-
-void operator delete(void* block) {
-    atn::MemoryManager::Instance()->Free(block);
 }
 
 void* operator new[](size_t size, MemoryTag tag, const char* file, const char* func, int line) {
@@ -287,10 +349,82 @@ void* operator new[](size_t size, size_t align, MemoryTag tag, const char* file,
     return atn::MemoryManager::Instance()->Alloc(size, align, tag);
 }
 
-void* operator new[](size_t size) {
-    return atn::MemoryManager::Instance()->Alloc(size, MEMORY_TAG_0, "", "", 0);
+void* operator new(size_t size) {
+    return CheckHost(TryAllocHost(size));
 }
 
-void operator delete[](void* block) {
-    atn::MemoryManager::Instance()->Free(block);
+void* operator new(size_t size, const std::nothrow_t&) noexcept {
+    return TryAllocHost(size);
+}
+
+void* operator new(size_t size, std::align_val_t align) {
+    return CheckHost(TryAllocHost(size, align));
+}
+
+void* operator new(size_t size, std::align_val_t align, const std::nothrow_t&) noexcept {
+    return TryAllocHost(size, align);
+}
+
+void* operator new[](size_t size) {
+    return CheckHost(TryAllocHost(size));
+}
+
+void* operator new[](size_t size, const std::nothrow_t&) noexcept {
+    return TryAllocHost(size);
+}
+
+void* operator new[](size_t size, std::align_val_t align) {
+    return CheckHost(TryAllocHost(size, align));
+}
+
+void* operator new[](size_t size, std::align_val_t align, const std::nothrow_t&) noexcept {
+    return TryAllocHost(size, align);
+}
+
+void operator delete(void* block) noexcept {
+    FreeAny(block);
+}
+
+void operator delete(void* block, size_t) noexcept {
+    FreeAny(block);
+}
+
+void operator delete(void* block, const std::nothrow_t&) noexcept {
+    FreeAny(block);
+}
+
+void operator delete(void* block, std::align_val_t align) noexcept {
+    FreeAny(block, align);
+}
+
+void operator delete(void* block, size_t, std::align_val_t align) noexcept {
+    FreeAny(block, align);
+}
+
+void operator delete(void* block, std::align_val_t align, const std::nothrow_t&) noexcept {
+    FreeAny(block, align);
+}
+
+void operator delete[](void* block) noexcept {
+    FreeAny(block);
+}
+
+void operator delete[](void* block, size_t) noexcept {
+    FreeAny(block);
+}
+
+void operator delete[](void* block, const std::nothrow_t&) noexcept {
+    FreeAny(block);
+}
+
+void operator delete[](void* block, std::align_val_t align) noexcept {
+    FreeAny(block, align);
+}
+
+void operator delete[](void* block, size_t, std::align_val_t align) noexcept {
+    FreeAny(block, align);
+}
+
+void operator delete[](void* block, std::align_val_t align, const std::nothrow_t&) noexcept {
+    FreeAny(block, align);
 }

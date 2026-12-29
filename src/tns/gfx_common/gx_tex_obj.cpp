@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 using namespace tns::gx;
 
@@ -39,6 +40,9 @@ u8 packWrap(GXTexWrapMode wrapS, GXTexWrapMode wrapT) {
 u8 packFilter(GXTexFilter minFilter, GXTexFilter magFilter) {
     return static_cast<u8>((minFilter & 7) | (magFilter == GX_LINEAR ? 1 << 3 : 0));
 }
+
+GXTexRegionCallback s_texRegionCallback = nullptr;
+GXTlutRegionCallback s_tlutRegionCallback = nullptr;
 
 u32 log2Floor(u32 value) {
     u32 result = 0;
@@ -188,6 +192,21 @@ void GXInitTlutObj(GXTlutObj* obj, void* lut, GXTlutFmt format, u16 entries) {
     tlut.entries = entries;
     tlut.format = static_cast<u16>(format);
     store(obj, tlut);
+}
+
+// The regions of the texture memory only go into the FIFO of the Wii.
+
+void GXInitTlutRegion(GXTlutRegion* region, u32, u32) {
+    store(region, GXTlutRegionImpl{});
+}
+
+// The callbacks only choose a region, so no texture needs to ask them
+GXTexRegionCallback GXSetTexRegionCallback(GXTexRegionCallback callback) {
+    return std::exchange(s_texRegionCallback, callback);
+}
+
+GXTlutRegionCallback GXSetTlutRegionCallback(GXTlutRegionCallback callback) {
+    return std::exchange(s_tlutRegionCallback, callback);
 }
 
 } // extern "C"

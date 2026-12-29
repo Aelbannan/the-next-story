@@ -1,11 +1,14 @@
 // The caches (OSCache.h) and the CPU (PPCArch.h). The caches of the host are
-// coherent, so only the functions that also move data do anything.
+// coherent, so only the functions that also move data do anything, except that a flush
+// tells that the CPU has written something for the GPU.
 
 // Before the SDK, which includes it inside of extern "C"
 #include <types.h>
 
 #include <revolution/BASE.h>
 #include <revolution/OS.h>
+
+#include <tns/memory_writes.hpp>
 
 #include <atomic>
 #include <cstdio>
@@ -26,13 +29,14 @@ size_t blockBytes(u32 blocks) {
 extern "C" {
 
 void DCInvalidateRange(const void*, u32) {}
-void DCFlushRange(const void*, u32) {}
-void DCStoreRange(const void*, u32) {}
-void DCFlushRangeNoSync(const void*, u32) {}
-void DCStoreRangeNoSync(const void*, u32) {}
+void DCFlushRange(const void* buf, u32 len) { tns::noteMemoryWrite(buf, len); }
+void DCStoreRange(const void* buf, u32 len) { tns::noteMemoryWrite(buf, len); }
+void DCFlushRangeNoSync(const void* buf, u32 len) { tns::noteMemoryWrite(buf, len); }
+void DCStoreRangeNoSync(const void* buf, u32 len) { tns::noteMemoryWrite(buf, len); }
 
 void DCZeroRange(const void* buf, u32 len) {
     std::memset(const_cast<void*>(buf), 0, len);
+    tns::noteMemoryWrite(buf, len);
 }
 
 void LCEnable(void) {}
@@ -44,6 +48,7 @@ void LCLoadBlocks(void* dst, const void* src, u32 blocks) {
 
 void LCStoreBlocks(void* dst, const void* src, u32 blocks) {
     std::memcpy(dst, src, blockBytes(blocks));
+    tns::noteMemoryWrite(dst, blockBytes(blocks));
 }
 
 // These two return the number of transfers, of up to 128 blocks each.
@@ -59,6 +64,7 @@ u32 LCLoadData(void* dst, const void* src, u32 len) {
 // Does not write behind the end of the data, unlike the console.
 u32 LCStoreData(void* dst, const void* src, u32 len) {
     std::memcpy(dst, src, len);
+    tns::noteMemoryWrite(dst, len);
     const u32 blocks = len / BLOCK_SIZE + (len % BLOCK_SIZE != 0 ? 1 : 0);
     return (blocks + 127) / 128;
 }

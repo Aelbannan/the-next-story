@@ -2,10 +2,9 @@
 
 // Memory of the host for the platform layer.
 //
-// The game replaces the global operator new with atn::MemoryManager. That one hands out the
-// console's memory, needs OSInit, and is not safe to use on other threads. So nothing in here may
-// use operator new, and neither may the standard library on our behalf: containers take
-// HostAllocator, and std::filesystem, std::thread, std::function and the like are out.
+// atn/MemoryManager.cpp replaces the global operators new and delete. Without a tag new is malloc,
+// but delete has to look up whose block it gets. The platform layer keeps clear of both: containers
+// take HostAllocator, and std::filesystem, std::thread, std::function and the like are out.
 
 // First, as the SDK headers include it (and with it C++ headers) inside extern "C".
 #include <types.h>

@@ -18,10 +18,11 @@ constexpr u32 BUS_CLOCK = 243000000;
 constexpr u32 CPU_CLOCK = 729000000;
 constexpr s64 TICKS_PER_SEC = BUS_CLOCK / 4;
 
-// The game replaces the global operator new with its own heap (atn/MemoryManager.cpp),
-// which uses the OS and is normally not locked. Nothing in this directory may
-// call it: no containers, no std::thread, no std::condition_variable_any (it
-// allocates its mutex). Use static memory, or std::malloc.
+// atn/MemoryManager.cpp replaces the global operators new and delete. Without a tag
+// new is malloc, but delete has to look up whose block it gets. Nothing in this
+// directory calls them: no containers, no std::thread, no
+// std::condition_variable_any (it allocates its mutex). Use static memory, or
+// std::malloc.
 
 // A static object that is never destroyed: threads still use it while the
 // process exits.

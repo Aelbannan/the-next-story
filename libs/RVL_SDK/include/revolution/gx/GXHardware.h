@@ -30,7 +30,10 @@ extern "C" {
 
 /**
  * FIFO write/gather pipe
+ * (PC port: GXHost.h has the one for C++. This declaration has no definition
+ * there, as no C code of the game draws.)
  */
+#if defined(__MWERKS__) || !defined(__cplusplus)
 extern volatile union {
     // 1-byte
     char c;
@@ -44,6 +47,7 @@ extern volatile union {
     void* p;
     float f;
 } WGPIPE DECL_ADDRESS(0xCC008000);
+#endif
 
 /**
  * FIFO commands

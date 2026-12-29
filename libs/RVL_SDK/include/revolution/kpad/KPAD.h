@@ -4,6 +4,12 @@
 
 #include <revolution/MTX.h>
 #include <revolution/WPAD.h>
+
+#ifndef __MWERKS__
+// PC port: Aurora also defines this, but its KPADStatus has 132 bytes against 240
+// here. Without another name the linker would bind the game to that function.
+#define KPADRead tns_KPADRead
+#endif
 #ifdef __cplusplus
 extern "C" {
 #endif

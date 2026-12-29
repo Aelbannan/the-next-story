@@ -9,6 +9,7 @@
 #ifndef BOOST_SHARED_PTR_H
 #define BOOST_SHARED_PTR_H
 
+#include "MemoryTag.h"
 #include "boost/detail/sp_counted_base.h"
 #include <new>
 
@@ -26,7 +27,8 @@ public:
     shared_count() : pi_(0) {}
     template <typename Y>
     explicit shared_count(Y* p) : pi_(0) {
-        pi_ = new sp_counted_impl_p<Y>(p);
+        // The game's own operator new, which only has a tag since the plain one belongs to the host.
+        pi_ = new (MEMORY_TAG_0, "", "", 0) sp_counted_impl_p<Y>(p);
         if (pi_ == 0) {
             boost::checked_delete(p);
             boost::throw_exception(std::bad_alloc());

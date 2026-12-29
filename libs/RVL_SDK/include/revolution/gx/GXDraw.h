@@ -1,6 +1,7 @@
 #ifndef RVL_SDK_GX_DRAW_H
 #define RVL_SDK_GX_DRAW_H
 #include <types.h>
+#include <revolution/gx/GXTypes.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

@@ -105,35 +105,40 @@
       "name": "windows-x64-msvc",
       "configurePreset": "windows-x64-msvc",
       "targets": [
-        "tns_compile_all"
+        "tns_compile_all",
+        "TheNextStory"
       ]
     },
     {
       "name": "windows-x64-relwithdebinfo",
       "configurePreset": "windows-x64-relwithdebinfo",
       "targets": [
-        "tns_compile_all"
+        "tns_compile_all",
+        "TheNextStory"
       ]
     },
     {
       "name": "macos-arm64",
       "configurePreset": "macos-arm64",
       "targets": [
-        "tns_compile_all"
+        "tns_compile_all",
+        "TheNextStory"
       ]
     },
     {
       "name": "linux-x64-relwithdebinfo",
       "configurePreset": "linux-x64-relwithdebinfo",
       "targets": [
-        "tns_compile_all"
+        "tns_compile_all",
+        "TheNextStory"
       ]
     },
     {
       "name": "android-arm64-relwithdebinfo",
       "configurePreset": "android-arm64-relwithdebinfo",
       "targets": [
-        "tns_compile_all"
+        "tns_compile_all",
+        "TheNextStory"
       ]
     }
   ]

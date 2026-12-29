@@ -178,14 +178,18 @@ target_include_directories(tns_gamespy PRIVATE ${TNS_GAMESPY_INCLUDE_DIRS})
 add_library(tns_atn OBJECT ${TNS_ATN_SOURCES})
 target_link_libraries(tns_atn PRIVATE tns_common)
 
+# Not main.cpp: TheNextStory builds it in another way
+list(REMOVE_ITEM TNS_GAME_SOURCES src/main.cpp)
 add_library(tns_game OBJECT ${TNS_GAME_SOURCES})
 target_link_libraries(tns_game PRIVATE tns_common)
+add_library(tns_game_main OBJECT src/main.cpp)
+target_link_libraries(tns_game_main PRIVATE tns_common)
 set_property(SOURCE ${TNS_DWC_SOURCES} APPEND PROPERTY COMPILE_DEFINITIONS _REVOLUTION=1)
 set_property(SOURCE ${TNS_DWC_SOURCES} APPEND PROPERTY INCLUDE_DIRECTORIES ${TNS_GAMESPY_INCLUDE_DIRS})
 
 # Aggregate target for Milestone 0 compile verification across all 5 subsystems
 add_custom_target(tns_compile_all
-    DEPENDS tns_nw4r tns_nw4hbm tns_gamespy tns_atn tns_game
+    DEPENDS tns_nw4r tns_nw4hbm tns_gamespy tns_atn tns_game tns_game_main
 )
 
 # ---------------------------------------------------------------------------
@@ -198,6 +202,7 @@ set(TNS_PLATFORM_COMMON_SOURCES
     src/tns/os/font.cpp
     src/tns/os/globals.cpp
     src/tns/os/interrupt.cpp
+    src/tns/os/memory_writes.cpp
     src/tns/os/message.cpp
     src/tns/os/mutex.cpp
     src/tns/os/report.cpp
@@ -225,13 +230,20 @@ set(TNS_PLATFORM_COMMON_SOURCES
 
 # What the graphics backends share
 set(TNS_GFX_COMMON_SOURCES
+    src/tns/gfx_common/gx_fifo.cpp
     src/tns/gfx_common/gx_render_modes.cpp
     src/tns/gfx_common/gx_tex_obj.cpp
     src/tns/gfx_common/vi_settings.cpp
 )
 
+# What the input backends share
+set(TNS_INPUT_COMMON_SOURCES
+    src/tns/input_common/remote_common.cpp
+)
+
 set(TNS_HEADLESS_BACKEND_SOURCES
     ${TNS_GFX_COMMON_SOURCES}
+    ${TNS_INPUT_COMMON_SOURCES}
     src/tns/audio_headless/ax_headless.cpp
     src/tns/gfx_headless/gx_headless.cpp
     src/tns/gfx_headless/vi_headless.cpp
@@ -242,6 +254,7 @@ find_package(Threads REQUIRED)
 
 add_executable(TheNextStory_headless
     $<TARGET_OBJECTS:tns_game>
+    $<TARGET_OBJECTS:tns_game_main>
     $<TARGET_OBJECTS:tns_atn>
     $<TARGET_OBJECTS:tns_nw4r>
     $<TARGET_OBJECTS:tns_nw4hbm>
@@ -252,7 +265,7 @@ add_executable(TheNextStory_headless
 target_link_libraries(TheNextStory_headless PRIVATE tns_common Threads::Threads)
 
 # ---------------------------------------------------------------------------
-# Aurora (GX / WebGPU / SDL3 / DVD / WPAD / KPAD). Nothing links it yet.
+# Aurora (GX / WebGPU / SDL3 / DVD / WPAD / KPAD) and the windowed game
 # ---------------------------------------------------------------------------
 if (TNS_ENABLE_AURORA)
     if (NOT EXISTS "${CMAKE_SOURCE_DIR}/extern/aurora/CMakeLists.txt")
@@ -266,4 +279,61 @@ if (TNS_ENABLE_AURORA)
     set(AURORA_ENABLE_EXAMPLES OFF CACHE BOOL "" FORCE)
     set(AURORA_ENABLE_TESTS OFF CACHE BOOL "" FORCE)
     add_subdirectory(extern/aurora EXCLUDE_FROM_ALL)
+
+    # The only sources that see Aurora's headers. Those declare the same names as
+    # libs/RVL_SDK, down to file names that differ only in case, so the two sets
+    # of include directories must not meet in one target.
+    add_library(tns_aurora_host OBJECT
+        src/tns/main_aurora.cpp
+        src/tns/gfx_aurora/aurora_host.cpp
+    )
+    set_target_properties(tns_aurora_host PROPERTIES CXX_STANDARD 20)
+    # Not aurora::os, aurora::dvd and aurora::mtx: src/tns has its own
+    target_link_libraries(tns_aurora_host PRIVATE
+        aurora::main
+        aurora::kpad
+        aurora::wpad
+        aurora::pad
+        aurora::gx
+        aurora::vi
+        aurora::core
+    )
+
+    # The windowed game. It has its own build of the game's main().
+    set(TNS_WINDOWED_SOURCES
+        $<TARGET_OBJECTS:tns_game>
+        src/main.cpp
+        $<TARGET_OBJECTS:tns_atn>
+        $<TARGET_OBJECTS:tns_nw4r>
+        $<TARGET_OBJECTS:tns_nw4hbm>
+        $<TARGET_OBJECTS:tns_gamespy>
+        ${TNS_PLATFORM_COMMON_SOURCES}
+        ${TNS_GFX_COMMON_SOURCES}
+        ${TNS_INPUT_COMMON_SOURCES}
+        src/tns/audio_headless/ax_headless.cpp
+        src/tns/gfx_aurora/aurora_abi_rvl.cpp
+        src/tns/gfx_aurora/gx_aurora_bridge.cpp
+        src/tns/gfx_aurora/kpad_aurora_bridge.cpp
+        src/tns/gfx_aurora/vi_aurora.cpp
+    )
+    if (ANDROID)
+        # The activity of SDL loads libmain.so
+        add_library(TheNextStory SHARED ${TNS_WINDOWED_SOURCES})
+        set_target_properties(TheNextStory PROPERTIES OUTPUT_NAME main)
+        target_link_options(TheNextStory PRIVATE
+            # Only Java refers to this function, so the linker would leave it out of the library
+            "-Wl,-u,SDL_main"
+            # Or a missing symbol is only noticed on the device
+            "-Wl,--no-undefined"
+        )
+        target_link_libraries(TheNextStory PRIVATE android log)
+        set_target_properties(TheNextStory_headless PROPERTIES EXCLUDE_FROM_ALL ON)
+    else ()
+        add_executable(TheNextStory ${TNS_WINDOWED_SOURCES})
+    endif ()
+    target_compile_definitions(TheNextStory PRIVATE TNS_USE_AURORA_MAIN=1)
+    target_link_libraries(TheNextStory PRIVATE tns_common tns_aurora_host Threads::Threads)
+    # SDL3, Dawn and what Dawn loads by itself, next to the executable
+    include(extern/aurora/cmake/AuroraCopyRuntimeDLLs.cmake)
+    aurora_copy_runtime_dlls(TheNextStory)
 endif ()

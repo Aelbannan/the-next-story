@@ -1,11 +1,11 @@
-// Headless WPAD / KPAD / PAD / SI: one idle Classic Controller on channel 0.
+// Headless WPAD / KPAD / PAD: one idle Classic Controller on channel 0.
+// src/tns/input_common has the functions that need no controller.
 
 // First: the SDK headers would include it inside extern "C"
 #include <types.h>
 
 #include <revolution/KPAD.h>
 #include <revolution/PAD.h>
-#include <revolution/SI.h>
 #include <revolution/WPAD.h>
 
 #include <atomic>
@@ -32,10 +32,6 @@ Channel s_channels[WPAD_MAX_CONTROLLERS];
 
 std::atomic<bool> s_motorEnabled{true};
 std::atomic<u8> s_speakerVolume{89}; // default of the Wii
-std::atomic<bool> s_usedByKpad{false};
-std::atomic<WPADSyncDeviceCallback> s_syncCallback{nullptr};
-std::atomic<WPADClearDeviceCallback> s_clearCallback{nullptr};
-std::atomic<BOOL> s_recalibrationDisabled{FALSE};
 
 // A controller of the Wii connects some time after the start. The constructor of
 // atn::WiiPad relies on that: it reads once while its connect callback still
@@ -47,9 +43,6 @@ std::atomic<s32> s_readsLeft{kReadsUntilConnected};
 constexpr s32 kReadNoData = -1;
 constexpr s32 kReadNoController = -2;
 constexpr s32 kReadNotInitialized = -5;
-
-// SITransfer status without a name in SIBios.h
-constexpr u32 kSiNoResponse = 1 << 3;
 
 Channel* getChannel(s32 chan) {
     return chan >= 0 && chan < WPAD_MAX_CONTROLLERS ? &s_channels[chan] : nullptr;
@@ -129,7 +122,6 @@ void WPADInit(void) {
     s_initialized = true;
 }
 
-void WPADShutdown(void) {}
 void WPADRegisterAllocator(WPADAllocFunc, WPADFreeFunc) {}
 
 u32 WPADGetWorkMemorySize(void) {
@@ -140,49 +132,9 @@ WPADLibStatus WPADGetStatus(void) {
     return s_initialized ? WPAD_LIB_STATUS_3 : WPAD_LIB_STATUS_0;
 }
 
-// Nothing can be paired
-BOOL WPADStartSimpleSync(void) {
-    return FALSE;
-}
-BOOL WPADStartFastSimpleSync(void) {
-    return FALSE;
-}
-BOOL WPADStopSimpleSync(void) {
-    return FALSE;
-}
-BOOL WPADStartClearDevice(void) {
-    return FALSE;
-}
-
-WPADSyncDeviceCallback WPADSetSimpleSyncCallback(WPADSyncDeviceCallback callback) {
-    return s_syncCallback.exchange(callback);
-}
-
-WPADClearDeviceCallback WPADSetClearDeviceCallback(WPADClearDeviceCallback callback) {
-    return s_clearCallback.exchange(callback);
-}
-
-BOOL WPADSaveConfig(WPADSaveCallback) {
-    return FALSE;
-}
-
-BOOL WPADIsUsedCallbackByKPAD(void) {
-    return s_usedByKpad;
-}
-
-void WPADSetCallbackByKPAD(BOOL used) {
-    s_usedByKpad = used != FALSE;
-}
-
 void WPADSetAutoSleepTime(u8) {}
-void WPADResetAutoSleepTimeCount(s32) {}
-
 u8 WPADGetSensorBarPosition(void) {
     return WPAD_SENSOR_BAR_BOTTOM;
-}
-
-BOOL WPADSetSensorBarPower(BOOL) {
-    return TRUE;
 }
 
 u8 WPADGetDpdSensitivity(void) {
@@ -275,10 +227,6 @@ void WPADRead(s32 chan, WPADStatus* status) {
     status->err = static_cast<s8>(error);
 }
 
-void WPADGetAddress(s32, BD_ADDR_PTR address) {
-    std::memset(address, 0, sizeof(BD_ADDR));
-}
-
 void WPADGetAccGravityUnit(s32, u32, WPADAccGravityUnit* unit) {
     *unit = {100, 100, 100}; // about what a calibrated remote has
 }
@@ -287,22 +235,12 @@ u8 WPADGetRadioSensitivity(s32 chan) {
     return getError(chan) == WPAD_ERR_OK ? 100 : 0;
 }
 
-void WPADRecalibrate(s32) {}
-
 s32 WPADControlLed(s32 chan, u8, WPADCallback callback) {
     return finishCommand(chan, callback);
 }
 
 s32 WPADControlBLC(s32 chan, u8, WPADCallback callback) {
     return finishCommand(chan, callback);
-}
-
-// The data of a Mii on the remote. There is no memory to read it from.
-s32 WPADReadFaceData(s32 chan, void*, u32, u32, WPADCallback callback) {
-    if (callback != nullptr) {
-        callback(chan, WPAD_ERR_NO_CONTROLLER);
-    }
-    return WPAD_ERR_NO_CONTROLLER;
 }
 
 void WPADControlMotor(s32, u32) {}
@@ -446,42 +384,10 @@ void KPADSetHoriParam(s32, f32, f32) {}
 void KPADSetDistParam(s32, f32, f32) {}
 void KPADSetAccParam(s32, f32, f32) {}
 
-f32 KPADGetSensorHeight(s32) {
-    return 0.0f;
-}
-
-void KPADGetMplsZeroDriftMode(s32, KPADMplsZeroDriftMode* mode) {
-    *mode = KPAD_MPLS_ZERO_DRIFT_STANDARD;
-}
-
 // ---------------------------------------------------------------------------
-// PAD, SI: no GameCube controller
+// PAD: no GameCube controller
 // ---------------------------------------------------------------------------
 
 void PADControlMotor(s32, u32) {}
-
-BOOL __PADDisableRecalibration(BOOL disable) {
-    return s_recalibrationDisabled.exchange(disable != FALSE);
-}
-
-void SIInit(void) {}
-
-u32 SISetXY(u32 lines, u32 times) {
-    return lines << 16 | times << 8;
-}
-
-void SISetCommand(s32, u32) {}
-
-u32 SIGetType(s32) {
-    return kSiNoResponse;
-}
-
-// The transfer starts, but no device answers
-BOOL SITransfer(s32 chan, void*, u32, void*, u32, SICallback callback, s64) {
-    if (callback != nullptr) {
-        callback(chan, kSiNoResponse);
-    }
-    return TRUE;
-}
 
 } // extern "C"

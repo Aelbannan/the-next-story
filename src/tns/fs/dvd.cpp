@@ -21,6 +21,8 @@
 
 #include "host_files.hpp"
 
+#include <tns/memory_writes.hpp>
+
 #include <algorithm>
 #include <condition_variable>
 #include <mutex>
@@ -190,6 +192,7 @@ ReadResult readFile(u32 entrynum, u32 fileSize, u8* dst, s32 size, s32 offset,
         return ReadResult::Failed;
     }
     memset(dst + wanted, 0, static_cast<size_t>(size) - wanted);
+    tns::noteMemoryWrite(dst, static_cast<size_t>(size));
     return ReadResult::Done;
 }
 

@@ -14,6 +14,8 @@
 
 #include "host_files.hpp"
 
+#include <tns/memory_writes.hpp>
+
 #include <algorithm>
 #include <cerrno>
 #include <mutex>
@@ -306,6 +308,7 @@ s32 readFile(const NANDFileInfo* info, void* buf, u32 len) {
     std::fseek(file, 0, SEEK_CUR);
     std::clearerr(file);
     const size_t count = std::fread(buf, 1, len, file);
+    tns::noteMemoryWrite(buf, count);
     return std::ferror(file) ? NAND_RESULT_UNKNOWN : static_cast<s32>(count);
 }
 

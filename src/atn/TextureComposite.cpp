@@ -175,6 +175,10 @@ void TextureComposite::Render(RenderManager* render) {
         height >>= 1;
     }
 
+    // TODO(M4): with Aurora the copies stay on the GPU, so this converts the zeros from above: the texture gets
+    // black. The way to get them is AuroraReadbackCaptureCopies / AuroraReadbackGet (GXAurora.h), as in MonadoPC's
+    // updateThumbnailScreen. But the result only comes some frames later, so the conversion has to move out of
+    // Render, and mIsFinished must stay 0 until then. Needs the game's files to test.
     if (!isSameFormat) {
         int width = mTexture->GetWidth();
         int height = mTexture->GetHeight();
