@@ -239,6 +239,7 @@ set(TNS_GFX_COMMON_SOURCES
 
 # What the input backends share
 set(TNS_INPUT_COMMON_SOURCES
+    src/tns/input_common/input_script.cpp
     src/tns/input_common/remote_common.cpp
 )
 
@@ -287,6 +288,7 @@ if (TNS_ENABLE_AURORA)
     add_library(tns_aurora_host OBJECT
         src/tns/main_aurora.cpp
         src/tns/gfx_aurora/aurora_host.cpp
+        src/tns/gfx_aurora/screenshot.cpp
     )
     set_target_properties(tns_aurora_host PROPERTIES CXX_STANDARD 20)
     # Not aurora::os, aurora::dvd and aurora::mtx: src/tns has its own

@@ -16,11 +16,11 @@ struct AnimationCurve {
         TYPE_LINEAR = 3,
         TYPE_FRAMES = 4     // one value for each frame
     };
-    unsigned short mUnk00;  // +0x00, never used
-    unsigned short mType;   // +0x02: TYPE_
-    unsigned short mCount;  // +0x04
-    unsigned short mScale;  // +0x06: scale of the quantised values
-    float* mValues;         // +0x08: only the first one is a float if the values are quantised
+    tns::BE<unsigned short> mUnk00;  // +0x00, never used
+    tns::BE<unsigned short> mType;   // +0x02: TYPE_
+    tns::BE<unsigned short> mCount;  // +0x04
+    tns::BE<unsigned short> mScale;  // +0x06: scale of the quantised values
+    tns::OffsetPtr<tns::BE<float>> mValues;         // +0x08: only the first one is a float if the values are quantised
 };
 
 // What a motion says about one node.
@@ -37,19 +37,19 @@ struct AnimationNodeChunk {
     AnimationCurve* GetCurve(unsigned int index) const { return &mCurves[index]; }
 
     ChunkHeader mHeader;         // +0x00
-    const char* mName;           // +0x10
-    unsigned int mNameCrc;       // +0x14
-    int mFlags;                  // +0x18
-    AnimationCurve* mCurves;     // +0x1C: scale, rotation, translation
+    tns::OffsetPtr<const char> mName;           // +0x10
+    tns::BE<unsigned int> mNameCrc;       // +0x14
+    tns::BE<int> mFlags;                  // +0x18
+    tns::OffsetPtr<AnimationCurve> mCurves;     // +0x1C: scale, rotation, translation
 };
 
 // Content of a motion file, returned by LH_Motion (0x80476884). Only the members used so far are listed.
 class AnimationChunk {
 public:
     ChunkHeader mHeader;          // +0x00
-    float mLastFrame;             // +0x10
-    int mNodeCount;               // +0x14
-    AnimationNodeChunk** mNodes;  // +0x18
+    tns::BE<float> mLastFrame;             // +0x10
+    tns::BE<int> mNodeCount;               // +0x14
+    tns::OffsetPtr<tns::OffsetPtr<AnimationNodeChunk>> mNodes;  // +0x18
 };
 
 // 0x8047202C, name descriptive: the value at a frame. lastKey keeps the key that was found for the next search.
@@ -60,6 +60,10 @@ inline float GetCurveValue(const AnimationCurve& curve, float frame) {
     short lastKey = 0;
     return CalcCurveValue(&curve, &lastKey, frame);
 }
+
+static_assert(sizeof(AnimationCurve) == 0xC, "layout of the file");
+static_assert(sizeof(AnimationNodeChunk) == 0x20, "layout of the file");
+static_assert(sizeof(AnimationChunk) == 0x1C, "layout of the file");
 
 }  // namespace atn
 

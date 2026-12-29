@@ -32,7 +32,7 @@ void GameMessageList::Parse(const wchar_t* data, unsigned int size) {
         return;
     }
 
-    atn::CsvU csv(data, size / 2 - 1);
+    atn::CsvU csv(data, size / sizeof(wchar_t) - 1);
     int num = 0;
     int length = 0;
     for (unsigned int i = 0; i < 4; i++) {
@@ -51,7 +51,7 @@ void GameMessageList::Parse(const wchar_t* data, unsigned int size) {
     mTexts.Create(length, MEMORY_TAG_1);
     mMessages.Create(num, MEMORY_TAG_1);
 
-    csv.SetData(data, size / 2 - 1);
+    csv.SetData(data, size / sizeof(wchar_t) - 1);
     int index = 0;
     unsigned long position = 0;
     for (unsigned int i = 0; i < 4; i++) {

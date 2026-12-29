@@ -3,6 +3,8 @@
 
 #include "atn/LoadHandle.h"
 
+#include <tns/endian.hpp>
+
 namespace atn {
 
 class Camera;
@@ -18,7 +20,7 @@ public:
     int GetLightNum() const;  // 0x80477FDC, name descriptive
     int GetCameraNum() const;  // 0x80477FF8, name descriptive
     int GetAmbientLightNum() const;  // 0x80478014, name descriptive: SceneChunk::mAmbientLightNum
-    AmbientLightChunk** GetAmbientLights() const;  // 0x80478034: SceneChunk::mAmbientLights
+    const tns::OffsetPtr<AmbientLightChunk>* GetAmbientLights() const;  // 0x80478034: SceneChunk::mAmbientLights
 };
 
 } // namespace atn

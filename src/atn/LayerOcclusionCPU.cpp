@@ -208,7 +208,7 @@ void LayerOcclusionCPU::DrawChunk(const ModelBase* model, const OccluderChunk* c
         Matrix3x4 matrix = *(part->mNodeNo < 0 ? 0 : &model->GetPose().mNodeMtx[part->mNodeNo]);
         bool isIdentity = matrix == constant::MTX34_IDENTITY;
         int count = part->mIndexCount;
-        const unsigned short* indices = part->mIndices;
+        const tns::BE<unsigned short>* indices = part->mIndices;
         const StreamChunk* stream = model->mLod[0].mChunk->mStreams[part->mMeshNo];
         const StreamAttribute* attribute = stream->mDescriptor->mAttributes;
         const unsigned char* positions = stream->mPositions;
@@ -219,7 +219,7 @@ void LayerOcclusionCPU::DrawChunk(const ModelBase* model, const OccluderChunk* c
 }
 
 // Reads a point of three fixed point numbers. The name is descriptive.
-static inline void LoadPoint(Vector3& point, const short* source) {
+static inline void LoadPoint(Vector3& point, const tns::BE<short>* source) {
     point.x = ReadScaledValue(&source[0]);
     point.y = ReadScaledValue(&source[1]);
     point.z = ReadScaledValue(&source[2]);
@@ -235,7 +235,7 @@ static inline float GetFacing(const Vector3& point0, const Vector3& point1, cons
     return normal.Dot(view);
 }
 
-void LayerOcclusionCPU::DrawTriangles(const unsigned short* indices, int count, int type, int fraction,
+void LayerOcclusionCPU::DrawTriangles(const tns::BE<unsigned short>* indices, int count, int type, int fraction,
                                       const unsigned char* vertices, int isClipped, const Matrix3x4* matrix) {
     // Both polygons and the spans are in the locked cache.
     unsigned char* cache = (unsigned char*)tnsLockedCacheBase();
@@ -257,13 +257,13 @@ void LayerOcclusionCPU::DrawTriangles(const unsigned short* indices, int count, 
         Vector3 vertex1;
         Vector3 vertex2;
         if (type == STREAM_FORMAT_F32) {
-            const Vector3* source = (const Vector3*)vertices;
+            const BEVector3* source = (const BEVector3*)vertices;
             vertex0 = source[index0];
             vertex1 = source[index1];
             vertex2 = source[index2];
         } else if (type == STREAM_FORMAT_S16) {
             OSSetGQR6(OS_GQR_TYPE_S16, fraction);
-            const short* source = (const short*)vertices;
+            const tns::BE<short>* source = (const tns::BE<short>*)vertices;
             LoadPoint(vertex0, &source[index0 * 3]);
             LoadPoint(vertex1, &source[index1 * 3]);
             LoadPoint(vertex2, &source[index2 * 3]);

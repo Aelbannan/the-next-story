@@ -42,7 +42,7 @@ void ModelDraw::DrawNodes(const NodeChunk* node) {
     }
     for (int i = 0; i < mMeshNodeNum; i++) {
         const NodeChunk* child = mChunk->mNodes[mMeshNodes[i]];
-        int nodeNo = mRemap != 0 ? mRemap[child->mNodeNo] : child->mNodeNo;
+        int nodeNo = mRemap != 0 ? mRemap[child->mNodeNo] : child->mNodeNo.get();
         if (!mNodeVisible[nodeNo]) {
             continue;
         }

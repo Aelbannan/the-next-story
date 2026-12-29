@@ -286,7 +286,7 @@ void LoadOptionParts() {
     char* nameData =
         atn::Loader::sInstance->ReadFile("database/cosedit/option/option_parts_name_xx.u16", &nameSize, 0x20);
     atn::Csv csv(data, size);
-    atn::CsvU nameCsv((wchar_t*)nameData, nameSize / 2);
+    atn::CsvU nameCsv((wchar_t*)nameData, nameSize / sizeof(wchar_t));
     while (csv.NextLine()) {
         nameCsv.NextLine();
         const char* cell = csv.GetNextCell();

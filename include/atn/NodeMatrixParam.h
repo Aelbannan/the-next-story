@@ -32,7 +32,7 @@ struct NodeMatrixParam {
     void SetAllNodeCallback(ModelBase::NodeCallback callback) { mAllNodeCallback = callback; }
 
     // Inlined in 0x8009A5CC and 0x8009ADA4, the names are descriptive.
-    int GetMatrixNo(const NodeChunk* node) const { return mRemap != 0 ? mRemap[node->mNodeNo] : node->mNodeNo; }
+    int GetMatrixNo(const NodeChunk* node) const { return mRemap != 0 ? mRemap[node->mNodeNo] : node->mNodeNo.get(); }
     const ModelNodeVariation* GetVariation(int no) const {
         if (mVariationNum != 0) {
             int variationNo = mVariationNo[no];

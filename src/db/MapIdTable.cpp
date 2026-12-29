@@ -82,7 +82,7 @@ void LoadMapIdTable() {
     char* data;
     int textSize = 0;
     data = atn::Loader::sInstance->ReadFile(sFileName, &size, 0x20);
-    atn::CsvU csv((wchar_t*)data, size / 2);
+    atn::CsvU csv((wchar_t*)data, size / sizeof(wchar_t));
     char text[0x40];
     while (csv.NextLine()) {
         if (wcscmp(csv.GetNextCell(), L"") != 0) {
@@ -115,7 +115,7 @@ void LoadMapIdTable() {
     sMapIdText = new (MEMORY_TAG_3, "", "", 0) char[textSize];
 
     int position = 0;
-    csv.SetData((wchar_t*)data, size / 2);
+    csv.SetData((wchar_t*)data, size / sizeof(wchar_t));
     int index = 0;
     while (csv.NextLine()) {
         if (wcscmp(csv.GetNextCell(), L"") != 0) {

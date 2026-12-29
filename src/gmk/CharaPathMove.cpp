@@ -208,7 +208,10 @@ void CharaPathMove::PathChara::Start() {
         mChara->SetRotation(atn::GetRotationFromDirection(dir));
     }
     int interval = mOwner->mUpperMotionInterval;
-    mUpperMotionTimer = rand() % interval;
+    // The interval can be 0, in the titles 5 and 7. A division by 0 gives 0 on the Wii, and so the whole number as the
+    // remainder, but ends the program on a PC.
+    int random = rand();
+    mUpperMotionTimer = interval != 0 ? random % interval : random;
     mChara->GetModel()->SetActiveSetNum(1);
     mChara->GetModel()->SetMotionWeight(0, 1.0f);
     mChara->GetModel()->SetMotionSpeed(0, 1.0f);

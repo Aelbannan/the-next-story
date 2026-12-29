@@ -1062,7 +1062,7 @@ void Material::AddMindows(MindowsFolder* parent, const char* name) {
     if (name != 0) {
         sprintf(title, "%s", name);
     } else {
-        sprintf(title, "%s:%08x", mShader->mChunk->mName, mNameCrc);
+        sprintf(title, "%s:%08x", mShader->mChunk->mName.get(), mNameCrc);
     }
     title[31] = 0;
     MindowsFolder* folder = parent->AddFolder(title);

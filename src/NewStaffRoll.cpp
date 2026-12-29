@@ -74,7 +74,7 @@ static inline int GetAlign(const wchar_t* str) {
 }
 
 void NewStaffRoll::ParseFile() {
-    atn::CsvU csv((const wchar_t*)mFile.GetBuffer(), mFile.GetSize() / 2);
+    atn::CsvU csv((const wchar_t*)mFile.GetBuffer(), mFile.GetSize() / sizeof(wchar_t));
 
     unsigned int count = 0;
     while (csv.NextLine()) {

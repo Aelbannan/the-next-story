@@ -23,7 +23,7 @@ void LoadTutorialInfo() {
     int size;
     char* data =
         atn::Loader::Order()->ReadFile(Config::instance_->mIsDemo != 0 ? sDemoFileName : sFileName, &size, 0x20);
-    atn::CsvU csv((wchar_t*)data, size / 2);
+    atn::CsvU csv((wchar_t*)data, size / sizeof(wchar_t));
     while (csv.NextLine()) {
         if (csv.GetNextCell()[0] != L';') {
             sTableNum++;

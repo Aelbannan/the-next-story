@@ -4,13 +4,8 @@
 
 static const char sMagic[] = "@HOC";
 
-// The files have offsets in the place of the pointers, relative to the address of the pointer itself.
-// TODO: they have 32 bits, but the structures of ColliData.h that lie over the file have pointers of the host. The
-// files cannot be read on a 64-bit host before these structures hold offsets or are built apart from the file.
-template <typename T>
-static inline void Relocate(T** pointer) {
-    *pointer = (T*)((intptr_t)pointer + (intptr_t)*pointer);
-}
+// The files have offsets in the place of the pointers, relative to the address of the pointer itself. The Wii turned them
+// into pointers here. Now they only get the byte order of the processor (see ChunkPointer).
 
 inline void HcColliOctTreeReader::SwapTree(HC_COLLI_OCT_TREE_IMAGE* tree) {
     WriteSwapped(tree->mUnk00, &tree->mUnk00);
@@ -19,7 +14,7 @@ inline void HcColliOctTreeReader::SwapTree(HC_COLLI_OCT_TREE_IMAGE* tree) {
         WriteSwapped(tree->mCenter[i], &tree->mCenter[i]);
     }
     if (mIsOffsetSwapped != 0) {
-        WriteSwapped(tree->mRoot, &tree->mRoot);
+        WriteSwapped(tree->mRoot.mOffset, &tree->mRoot.mOffset);
     }
 }
 
@@ -39,7 +34,6 @@ inline void HcColliOctTreeReader::RelocateTree(HC_COLLI_OCT_TREE_IMAGE* tree) {
         SwapTree(tree);
     }
     if (tree->mRoot != 0) {
-        Relocate(&tree->mRoot);
         RelocateNode(tree->mRoot);
     }
 }
@@ -50,11 +44,6 @@ inline void HcColliOctTreeReader::RelocateItems(atn::ColliTreeItem* items, unsig
     }
     if (mIsSwapNeeded != 0) {
         SwapItems((atn::ColliTreeItemData*)items, num);
-    }
-    for (unsigned int i = 0; i < num; i++, items++) {
-        if ((uintptr_t)items->mAttribute != 1) {
-            Relocate(&items->mAttribute);
-        }
     }
 }
 
@@ -90,8 +79,11 @@ HcColliOctTreeReader::HcColliOctTreeReader(char* buffer)
       mItemNum(0),
       mIsOffsetSwapped(mFile.mHeader->mFlags & 4),
       mIsSwapNeeded(mFile.IsSwapped()) {
+    // All files on the disc have the flag, so this is never used. The Wii left mIsSwapNeeded set, and RelocateChunks turned
+    // the byte order back.
     if (mIsOffsetSwapped == 0 && mIsSwapNeeded != 0) {
         SwapChunks();
+        mIsSwapNeeded = 0;
     }
     RelocateChunks();
 }
@@ -132,9 +124,9 @@ void HcColliOctTreeReader::SwapNode(atn::ColliTreeNode* node) {
     }
     if (mIsOffsetSwapped != 0) {
         for (int i = 0; i < 8; i++) {
-            WriteSwapped(node->mChildren[i], &node->mChildren[i]);
+            WriteSwapped(node->mChildren[i].mOffset, &node->mChildren[i].mOffset);
         }
-        WriteSwapped(node->mItems, &node->mItems);
+        WriteSwapped(node->mItems.mOffset, &node->mItems.mOffset);
     }
 }
 
@@ -164,26 +156,21 @@ void HcColliOctTreeReader::RelocateNode(atn::ColliTreeNode* node) {
     }
     for (int i = 0; i < 8; i++) {
         if (node->mChildren[i] != 0) {
-            Relocate(&node->mChildren[i]);
             RelocateNode(node->mChildren[i]);
         }
     }
     if (node->mItems != 0) {
-        Relocate(&node->mItems);
         RelocateItemList(node->mItems, node->mItemNum);
     }
 }
 
 // 0x8044058C
-void HcColliOctTreeReader::RelocateItemList(atn::ColliTreeItem** items, unsigned int num) {
-    if (items == 0) {
+void HcColliOctTreeReader::RelocateItemList(ChunkPointer<atn::ColliTreeItem>* items, unsigned int num) {
+    if (items == 0 || mIsSwapNeeded == 0 || mIsOffsetSwapped == 0) {
         return;
     }
     for (unsigned int i = 0; i < num; i++, items++) {
-        if (mIsSwapNeeded != 0) {
-            WriteSwapped(*items, items);
-        }
-        Relocate(items);
+        WriteSwapped(items->mOffset, &items->mOffset);
     }
 }
 

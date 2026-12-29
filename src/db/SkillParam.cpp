@@ -78,7 +78,7 @@ void LoadSkillParamText() {
     }
     unsigned int size = 0;
     char* data = atn::FileReadBuffer(sTextFileName, size, false);
-    atn::CsvU csv((wchar_t*)data, size / 2);
+    atn::CsvU csv((wchar_t*)data, size / sizeof(wchar_t));
     csv.NextLine();
     int bufferSize = 0;
     int textSize = 0;
@@ -89,7 +89,7 @@ void LoadSkillParamText() {
     }
     db::sSkillText = new (MEMORY_TAG_1, "", "", 0) wchar_t[textSize];
 
-    csv.SetData((wchar_t*)data, size / 2);
+    csv.SetData((wchar_t*)data, size / sizeof(wchar_t));
     csv.NextLine();
     bufferSize = 0;
     textSize = 0;

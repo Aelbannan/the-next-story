@@ -27,7 +27,7 @@ struct TextureChunk;
 struct TextureMapChunk;
 struct UserDataChunk;
 
-// Turns the offsets in a loaded file into pointers, sizeof 4. The class name is descriptive.
+// Makes the offsets in a loaded file relative to their own place, so that a tns::OffsetPtr can follow them. The class name is descriptive.
 class ChunkFile {
 public:
     // Gets the user argument, the header of a section and its data.
@@ -49,17 +49,14 @@ private:
         }
         return mBuffer + offset;
     }
-    // TODO(M1): both read an offset out of a pointer field and write the pointer back. The field has 32 bits in the
-    // file, so with real files every field that goes through them needs tns::OffsetPtr or a copy of the section in a
-    // type of the host: all of ChunkFile.cpp and ChunkFileRelocate.cpp, also arrays of pointers (ModelChunk::mNodes).
     // For a text and for the elements of a LocatorNode, which are not aligned.
-    template <class T>
-    T* FixUnaligned(T* pointer) const {
-        return (T*)GetText((int)(intptr_t)pointer);
+    template <class T, class Offset>
+    void FixUnaligned(tns::OffsetPtr<T, Offset>& pointer) const {
+        pointer.set((T*)GetText(pointer.getFileOffset()));
     }
     template <class T>
-    T* FixPointer(T* pointer) const {
-        return (T*)GetData((int)(intptr_t)pointer);
+    void FixPointer(tns::OffsetPtr<T>& pointer) const {
+        pointer.set((T*)GetData(pointer.getFileOffset()));
     }
 
     // One for each kind of section that has more than a few pointers.

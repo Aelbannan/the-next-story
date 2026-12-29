@@ -150,7 +150,7 @@ void LoadSpTypesText() {
     int size;
     char* data = atn::Loader::sInstance->ReadFile(sTypesFileName, &size, 0x20);
     int length = 0;
-    csv.SetData((wchar_t*)data, size / 2);
+    csv.SetData((wchar_t*)data, size / sizeof(wchar_t));
     while (csv.NextLine()) {
         const wchar_t* cell = csv.GetNextCell();
         if (cell[0] != L';' && cell[0] != L'#' && cell[0] == L'\0') {
@@ -162,7 +162,7 @@ void LoadSpTypesText() {
 
     int index = 0;
     position = 0;
-    csv.SetData((wchar_t*)data, size / 2);
+    csv.SetData((wchar_t*)data, size / sizeof(wchar_t));
     while (csv.NextLine()) {
         const wchar_t* cell = csv.GetNextCell();
         if (cell[0] != L';' && cell[0] != L'#' && cell[0] == L'\0') {
@@ -193,7 +193,7 @@ void LoadSpCondsText() {
     int count = 0;
     int length = 0;
     int section = 0;
-    csv.SetData((wchar_t*)data, size / 2);
+    csv.SetData((wchar_t*)data, size / sizeof(wchar_t));
     while (csv.NextLine()) {
         if (section == 0) {
             if (csv.GetNextCell()[0] == L'\0') {
@@ -283,7 +283,7 @@ void LoadSpCondsText() {
     index = 0;
     position = 0;
     textSection = 0;
-    csv.SetData((wchar_t*)data, size / 2);
+    csv.SetData((wchar_t*)data, size / sizeof(wchar_t));
     while (csv.NextLine()) {
         if (textSection == 0) {
             if (csv.GetNextCell()[0] == L'\0') {
@@ -527,7 +527,7 @@ void LoadSpText() {
     atn::CsvU csv;
     int size;
     char* data = atn::Loader::sInstance->ReadFile(sFileName, &size, 0x20);
-    csv.SetData((wchar_t*)data, size / 2);
+    csv.SetData((wchar_t*)data, size / sizeof(wchar_t));
     int length = 0;
     sSkillTextNum = 0;
     while (csv.NextLine()) {
@@ -545,7 +545,7 @@ void LoadSpText() {
 
     int index = 0;
     position = 0;
-    csv.SetData((wchar_t*)data, size / 2);
+    csv.SetData((wchar_t*)data, size / sizeof(wchar_t));
     while (csv.NextLine()) {
         const wchar_t* cell = csv.GetNextCell();
         if (cell[0] != L';' && cell[0] != L'#' && cell[0] == L'\0') {

@@ -2,9 +2,8 @@
 //
 // The game sees the console's paths ("/title/.../data/name", "/tmp/name"); the host
 // directory holds the same tree. "Async" calls do their work at once and invoke the
-// callback before they return. On the console the outcome goes to the callback alone, some time
-// later. Here an error is also returned: atn::NandManager stores the returned value after the
-// callback has run, which would hide the error otherwise. DWC only looks at the callback.
+// callback before they return. As on the console, they return an error only for a request
+// that cannot be issued; the outcome of the work goes to the callback alone.
 
 // First, as the SDK headers include it (and with it C++ headers) inside extern "C".
 #include <types.h>
@@ -188,7 +187,7 @@ s32 finish(s32 result, NANDAsyncCallback callback, NANDCommandBlock* block) {
     if (callback != nullptr) {
         callback(result, block);
     }
-    return result < 0 ? result : static_cast<s32>(NAND_RESULT_OK);
+    return NAND_RESULT_OK;
 }
 
 // The same without a callback.
@@ -211,9 +210,10 @@ s32 runOnPath(const char* path, bool isPrivate, NANDAsyncCallback callback,
         State& state = getState();
         HostString absPath;
         result = resolve(state, path, absPath, isPrivate);
-        if (result == NAND_RESULT_OK) {
-            result = work(state, absPath);
+        if (result != NAND_RESULT_OK) {
+            return result;
         }
+        result = work(state, absPath);
     }
     return finish(result, callback, block);
 }
@@ -620,14 +620,10 @@ s32 NANDSimpleSafeCancelAsync(NANDFileInfo* info, NANDAsyncCallback callback,
 
 s32 NANDRead(NANDFileInfo* info, void* buf, u32 len) { return readFile(info, buf, len); }
 
-// The callback gets the number of bytes. If that is less than asked for, the returned value is
-// the error that atn::NandManager makes of it, see the top of this file.
+// The callback gets the number of bytes.
 s32 NANDReadAsync(NANDFileInfo* info, void* buf, u32 len, NANDAsyncCallback callback,
                   NANDCommandBlock* block) {
-    const s32 count = readFile(info, buf, len);
-    const s32 result = finish(count, callback, block);
-    return count >= 0 && static_cast<u32>(count) < len ? static_cast<s32>(NAND_RESULT_ECC_CRIT)
-                                                       : result;
+    return finish(readFile(info, buf, len), callback, block);
 }
 
 s32 NANDWrite(NANDFileInfo* info, const void* buf, u32 len) { return writeFile(info, buf, len); }

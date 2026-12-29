@@ -33,7 +33,7 @@ int D2A_Manager::TextTable::IsLoading() {
             return 1;
         }
         if (mFile.GetBuffer() != 0) {
-            unsigned int length = mFile.GetSize() / 2;
+            unsigned int length = mFile.GetSize() / sizeof(wchar_t);
             Parse((const wchar_t*)mFile.GetBuffer(), length - 1);
         }
         mFile.Release();

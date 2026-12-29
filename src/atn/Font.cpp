@@ -14,6 +14,8 @@
 
 #include <revolution/GX.h>
 
+#include <tns/endian.hpp>
+
 #define HIBYTE(value) (((value) >> 8) & 0xFF)
 #define LOBYTE(value) ((value) & 0xFF)
 
@@ -164,18 +166,19 @@ int Font::IsLoading() {
 
 int Font::ReadGlyphs(int lang, int size, int page, const char* data, unsigned int dataSize) {
     TableInfo& table = mTables[lang][size][page];
-    table.mNum = *(const unsigned short*)data;
+    table.mNum = tns::be_load<unsigned short>(data);
     data += 2;
-    table.mHeight = *(const unsigned short*)data;
+    table.mHeight = tns::be_load<unsigned short>(data);
     data += 2;
-    table.mUnk08 = *(const short*)data / 32767.0f;
+    table.mUnk08 = tns::be_load<short>(data) / 32767.0f;
     data += 2;
-    table.mVHeight = *(const short*)data / 32767.0f;
+    table.mVHeight = tns::be_load<short>(data) / 32767.0f;
     data += 2;
-    table.mTop = *(const short*)data / 32767.0f;
+    table.mTop = tns::be_load<short>(data) / 32767.0f;
     data += 2;
     table.mGlyphs = new (MEMORY_TAG_6, "", "", 0) Info[table.mNum];
     memcpy(table.mGlyphs, data, sizeof(Info) * table.mNum);
+    tns::be_swap_in_place<unsigned short>(table.mGlyphs, sizeof(Info) / sizeof(unsigned short) * table.mNum);
     table.mFirstCode = table.mGlyphs[0].mCode;
     table.mLastCode = table.mGlyphs[table.mNum - 1].mCode;
     return 1;
@@ -544,11 +547,11 @@ int Font::ReadCodeTable(const char* data, unsigned int size) {
     unsigned int unicode;
     int sjisHigh;
     for (unsigned int i = 0; i < size; i += 4) {
-        unsigned short sjis = *(const unsigned short*)&data[i];
+        unsigned short sjis = tns::be_load<unsigned short>(&data[i]);
         if (sjis == 0xFFFF) {
             break;
         }
-        unicode = *(const unsigned short*)&data[i + 2];
+        unicode = tns::be_load<unsigned short>(&data[i + 2]);
         sjisHigh = HIBYTE(sjis);
         unsigned short high = HIBYTE(unicode);
         unsigned short low = LOBYTE(unicode);

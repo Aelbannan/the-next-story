@@ -2,6 +2,7 @@
 #ifndef ATN_COLLIDATA_H
 #define ATN_COLLIDATA_H
 
+#include "HcChunkFile.h"
 #include "atn/AABB.h"
 #include "atn/ColliBase.h"
 #include "atn/ColliBox.h"
@@ -28,14 +29,14 @@ struct ColliMeshTriangleData : ColliTriangleData {
 
 // sizeof 0x44.
 struct ColliMeshTriangle : Triangle {
-    ColliAttribute* mAttribute;  // +0x40
+    ChunkPointer<ColliAttribute> mAttribute;  // +0x40
 };
 
 // The triangles of a node with the sphere around them.
 struct ColliMesh {
     unsigned int mUnk00;            // +0x00, 1 in all files, never read
     unsigned int mTriangleNum;      // +0x04
-    ColliMeshTriangle* mTriangles;  // +0x08, null: only the sphere is tested
+    ChunkPointer<ColliMeshTriangle> mTriangles;  // +0x08, null: only the sphere is tested
     float mCenter[3];               // +0x0C
     float mRadius;                  // +0x18
 };
@@ -51,19 +52,19 @@ struct ColliNode {
     unsigned int mId;        // +0x00, below HC_COLLI_OBJECT::mNodeIdNum, never read
     unsigned int mUnk04;     // +0x04, 0 in all files, never read
     unsigned int mFlags;     // +0x08
-    ColliMesh* mMesh;        // +0x0C, may be null
+    ChunkPointer<ColliMesh> mMesh;  // +0x0C, may be null
     float mTranslation[3];   // +0x10
     float mRotation[4];      // +0x1C, angles
     float mScale[3];         // +0x2C
-    ColliNode* mChild;       // +0x38
-    ColliNode* mNext;        // +0x3C
+    ChunkPointer<ColliNode> mChild;  // +0x38
+    ChunkPointer<ColliNode> mNext;   // +0x3C
     char mName[16];          // +0x40, text like "pCube1", never read
     float mBoxMin[3];        // +0x50
     float mBoxMax[3];        // +0x5C
 };
 
 struct ColliTreeItem {
-    ColliAttribute* mAttribute;  // +0x00
+    ChunkPointer<ColliAttribute> mAttribute;  // +0x00
     unsigned int mUnk04;         // +0x04, never used
     Triangle mTriangle;          // +0x08
 };
@@ -83,9 +84,13 @@ struct ColliTreeNode {
 
     int mItemNum;                // +0x00
     AABB mBox;                   // +0x04
-    ColliTreeNode* mChildren[8]; // +0x1C
-    ColliTreeItem** mItems;      // +0x3C
+    ChunkPointer<ColliTreeNode> mChildren[8];           // +0x1C
+    ChunkPointer<ChunkPointer<ColliTreeItem> > mItems;  // +0x3C
 };
+
+static_assert(sizeof(ColliMeshTriangle) == 0x44 && sizeof(ColliMeshTriangleData) == 0x44);
+static_assert(sizeof(ColliMesh) == 0x1C && sizeof(ColliNode) == 0x68);
+static_assert(sizeof(ColliTreeItem) == 0x48 && sizeof(ColliTreeItemData) == 0x48 && sizeof(ColliTreeNode) == 0x40);
 
 }  // namespace atn
 
@@ -94,7 +99,7 @@ struct HC_COLLI_OBJECT {
     unsigned int mUnk00;      // +0x00, 0x00100000 in all files, never read
     unsigned int mUnk04;      // +0x04, 0 in all files, never read
     unsigned int mNodeIdNum;  // +0x08, highest ColliNode::mId + 1 in all files, never read
-    atn::ColliNode* mNodes;   // +0x0C
+    ChunkPointer<atn::ColliNode> mNodes;  // +0x0C
 };
 
 struct HC_COLLI_OCT_TREE_IMAGE {
@@ -104,8 +109,10 @@ struct HC_COLLI_OCT_TREE_IMAGE {
     unsigned int mUnk00;        // +0x00, 0x00100000 in all files, never read
     unsigned int mUnk04;        // +0x04, 0 in all files, never read
     atn::Vector3 mCenter;       // +0x08, middle of the box of mRoot in all files
-    atn::ColliTreeNode* mRoot;  // +0x14
+    ChunkPointer<atn::ColliTreeNode> mRoot;  // +0x14
 };
+
+static_assert(sizeof(HC_COLLI_OBJECT) == 0x10 && sizeof(HC_COLLI_OCT_TREE_IMAGE) == 0x18);
 
 namespace atn {
 

@@ -216,9 +216,9 @@ void MapPartsLocatorSet::CreateBuildings() {
     for (int i = 0; i < file->mCount; i++) {
         const atn::LocatorNode* locator = file->GetLocator(i);
         char path[0x100];
-        sprintf(path, "data/building/%s.building", locator->mParam->mText);
+        sprintf(path, "data/building/%s.building", locator->mParam->mText.get());
         if (file->mKind == atn::LocatorFile::KIND_LOCS) {
-            const atn::LocatorEx* locatorEx = &static_cast<const atn::LocatorEx*>(file->mLocators)[i];
+            const atn::LocatorEx* locatorEx = &static_cast<const atn::LocatorEx*>(file->mLocators.get())[i];
             mBuildings[i] = new (MEMORY_TAG_12, "", "", 0) MapLocatorInstance(path, *locatorEx);
         } else {
             mBuildings[i] = new (MEMORY_TAG_12, "", "", 0) MapLocatorInstance(path, *locator);

@@ -12,6 +12,10 @@
 #include <stdint.h>
 #include <string.h>
 
+#include <tns/endian.hpp>
+
+#include "../tns/sys/host_alloc.hpp"
+
 namespace atn {
 
 static int sNodeOffset;    // place of the next node in mNodeBuffer
@@ -341,9 +345,9 @@ VariableNode* ParseTree::CreateVariable() {
 }
 
 // Operations of a formula. A value and a variable are followed by four bytes.
-// TODO(M1): the four bytes of a variable are its address, which does not fit on 64-bit hosts: Write and Link write over
-// the code behind it (and behind the end of the array), Calculate and Unlink read it back. The formulas of layouts come
-// from files, so the size of the operand cannot change; it could be the index in a table of addresses.
+// On the Wii the four bytes of a variable are its address, or 0 for none. That does not fit on 64-bit hosts, and the
+// formulas of layouts come from files, so the size of the operand cannot change: here they are a number of
+// the table below, which starts at 1.
 enum {
     CODE_VALUE = 0,
     CODE_VARIABLE = 1,
@@ -361,6 +365,65 @@ enum {
 
 static float sVariable;
 
+// The variables of all formulas. A formula does not tell when it is deleted, so an entry stays; the memory of a deleted
+// variable is used again, and with it its entry.
+class VariableTable {
+public:
+    unsigned int GetNumber(float* variable) {
+        if (variable == 0) {
+            return 0;
+        }
+        unsigned int slot = Find(variable);
+        if (mSlots[slot] == 0) {
+            mVariables.push_back(variable);
+            mSlots[slot] = (unsigned int)mVariables.size();
+            if (mVariables.size() * 2 > mSlots.size()) {
+                Grow();
+            }
+            return (unsigned int)mVariables.size();
+        }
+        return mSlots[slot];
+    }
+    float* Get(unsigned int number) const { return number == 0 ? 0 : mVariables[number - 1]; }
+
+private:
+    // Slot with the variable, or the empty one where it belongs. The size is a power of two.
+    unsigned int Find(const float* variable) const {
+        unsigned int mask = (unsigned int)mSlots.size() - 1;
+        unsigned int slot = (unsigned int)(((unsigned long long)(uintptr_t)variable >> 2) * 0x9E3779B97F4A7C15ull >> 32) & mask;
+        while (mSlots[slot] != 0 && mVariables[mSlots[slot] - 1] != variable) {
+            slot = (slot + 1) & mask;
+        }
+        return slot;
+    }
+    void Grow() {
+        mSlots.assign(mSlots.size() * 2, 0);
+        for (unsigned int i = 0; i < mVariables.size(); i++) {
+            mSlots[Find(mVariables[i])] = i + 1;
+        }
+    }
+
+    // Memory of the host, because the heaps of the game do not last as long as the table.
+    tns::HostVector<float*> mVariables;
+    tns::HostVector<unsigned int> mSlots = tns::HostVector<unsigned int>(1024, 0);
+};
+
+static VariableTable& GetVariableTable() {
+    static tns::NeverDestroyed<VariableTable> sVariableTable;
+    return sVariableTable.get();
+}
+
+static void StoreVariable(unsigned char* operand, float* variable) {
+    unsigned int number = GetVariableTable().GetNumber(variable);
+    memcpy(operand, &number, sizeof(number));
+}
+
+static float* LoadVariable(const unsigned char* operand) {
+    unsigned int number;
+    memcpy(&number, operand, sizeof(number));
+    return GetVariableTable().Get(number);
+}
+
 void ParseByteCode::Write(unsigned char* code, const BaseNode* node, int* position) {
     if (node == 0) {
         return;
@@ -375,9 +438,9 @@ void ParseByteCode::Write(unsigned char* code, const BaseNode* node, int* positi
         code[(*position)++] = CODE_VARIABLE;
         float* variable = static_cast<const VariableNode*>(node)->GetVariable();
         if ((uintptr_t)variable == UINTPTR_MAX) {
-            *(float**)&code[*position] = &sVariable;
+            StoreVariable(&code[*position], &sVariable);
         } else {
-            *(float**)&code[*position] = variable;
+            StoreVariable(&code[*position], variable);
         }
         *position += 4;
     } else if (type == BaseNode::TYPE_OPERATOR) {
@@ -445,7 +508,7 @@ float ParseByteCode::Calculate(const unsigned char* code) {
             break;
         }
         case CODE_VARIABLE: {
-            const float* variable = *(const float* const*)(code + 1);
+            const float* variable = LoadVariable(code + 1);
             if (variable != 0) {
                 stack[num] = *variable;
                 num++;
@@ -516,17 +579,19 @@ void ParseByteCode::Link(SimpleArray<unsigned char>* formulas, const std::vector
         while (*code != CODE_END) {
             switch (*code) {
             case CODE_VALUE:
+                // The numbers of the file are big-endian.
+                tns::be_swap_in_place<float>(code + 1);
                 code += 5;
                 break;
             case CODE_VARIABLE: {
                 unsigned char* operand = code + 1;
                 unsigned int number;
-                memcpy(&number, operand, sizeof(number));
+                number = tns::be_load<unsigned int>(operand);
                 if (number != 0) {
                     if (number == 0xFFFFFFFF) {
-                        *(float**)operand = &sVariable;
+                        StoreVariable(operand, &sVariable);
                     } else {
-                        *(float**)operand = variables[number - 1];
+                        StoreVariable(operand, variables[number - 1]);
                     }
                 }
                 code += 5;
@@ -563,12 +628,13 @@ void ParseByteCode::Unlink(SimpleArray<unsigned char>* formulas, const SimpleArr
     while (code < formulas->GetData() + formulas->size()) {
         while (*code != CODE_END) {
             if (*code == CODE_VALUE) {
+                tns::be_swap_in_place<float>(code + 1);
                 code += 5;
             } else if (*code == CODE_VARIABLE) {
-                float* variable;
-                memcpy(&variable, code + 1, sizeof(variable));
+                float* variable = LoadVariable(code + 1);
                 if (variable != 0) {
                     unsigned int number = variable == &sVariable ? 0xFFFFFFFF : numbers[variable];
+                    number = tns::be_swap(number);
                     memcpy(code + 1, &number, sizeof(number));
                 }
                 code += 5;

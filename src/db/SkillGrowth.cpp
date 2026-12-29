@@ -57,7 +57,7 @@ void LoadSkillGrowth() {
 
     data = atn::Loader::sInstance->ReadFile(sTextFileName, &size, 0x20);
     int textSize = 0;
-    textCsv.SetData((wchar_t*)data, size / 2);
+    textCsv.SetData((wchar_t*)data, size / sizeof(wchar_t));
     while (textCsv.NextLine()) {
         const wchar_t* cell = textCsv.GetNextCell();
         if (cell[0] != L';' && cell[0] != L'#' && cell[0] == L'\0') {
@@ -70,7 +70,7 @@ void LoadSkillGrowth() {
 
     index = 0;
     int position = 0;
-    textCsv.SetData((wchar_t*)data, size / 2);
+    textCsv.SetData((wchar_t*)data, size / sizeof(wchar_t));
     while (textCsv.NextLine()) {
         const wchar_t* cell = textCsv.GetNextCell();
         if (cell[0] != L';' && cell[0] != L'#' && cell[0] == L'\0') {

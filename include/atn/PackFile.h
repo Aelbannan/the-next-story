@@ -5,6 +5,8 @@
 #include "atn/LH_Binary.h"
 #include "atn/static_string.h"
 
+#include <tns/endian.hpp>
+
 namespace atn {
 
 class FileList;
@@ -15,10 +17,10 @@ class PackFile {
 public:
     // One file of the archive, sorted by the CRC of the name.
     struct Entry {
-        unsigned int mNameCrc;  // +0x00
-        int mOffset;            // +0x04
-        int mSize;              // +0x08
-        int mCompressedSize;    // +0x0C: 0 if it is not compressed
+        tns::BE<unsigned int> mNameCrc;  // +0x00
+        tns::BE<int> mOffset;            // +0x04
+        tns::BE<int> mSize;              // +0x08
+        tns::BE<int> mCompressedSize;    // +0x0C: 0 if it is not compressed
     };
 
     enum {

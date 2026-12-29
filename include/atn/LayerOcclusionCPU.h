@@ -39,7 +39,7 @@ private:
     void DrawChunk(const ModelBase* model, const OccluderChunk* chunk);
     // 0x800B47AC, name descriptive: draws triangles into the depth map. The arguments: indices and their number, type
     // and fraction bits of the vertices, whether the triangles have to be clipped, matrix to the world (null for none).
-    void DrawTriangles(const unsigned short* indices, int count, int type, int fraction, const unsigned char* vertices,
+    void DrawTriangles(const tns::BE<unsigned short>* indices, int count, int type, int fraction, const unsigned char* vertices,
                        int isClipped, const Matrix3x4* matrix);
     // 0x800B543C, name descriptive: enters an edge into mSpans, offset is 1 to leave the first line out.
     void AddEdge(int x0, int y0, int x1, int y1, int isStart, int offset);

@@ -496,7 +496,7 @@ int ColliTree::DrawNodeEdges(int unused1, int unused2, int count, ColliTreeNode*
     if (RenderManager::instance_->GetCamera().GetFrustum().IsVisible(node->mBox) == 0) {
         return count;
     }
-    ColliTreeItem** items = node->mItems;
+    ChunkPointer<ColliTreeItem>* items = node->mItems;
     if (items != 0) {
         unsigned int color = 0xFFFFFFFF;
         for (int i = 0; i < node->mItemNum; items++, i++) {

@@ -583,7 +583,7 @@ void ModelBase::CreateNodeBuffers() {
     int size = lod.mChunk->mNodeCount * sizeof(Matrix3x4);
     if (size > 0x1800) {
         char text[256];
-        sprintf(text, "Model %s: too many nodes (%d, max %d)", GetName(), lod.mChunk->mNodeCount, 128);
+        sprintf(text, "Model %s: too many nodes (%d, max %d)", GetName(), lod.mChunk->mNodeCount.get(), 128);
         ErrorMessage::instance_->AddError(text);
     }
     unsigned int drawMtxSize = (lod.mChunk->mMatrixChunk->mMatrixCount * sizeof(Matrix3x4) + 31) & ~31;
@@ -1230,12 +1230,12 @@ void ModelBase::CreateNodeRemap(Lod* lod) {
                     break;
                 }
             }
-            if (lod->mNodeRemap[i] == -1 && leaf == node->mName) {
+            if (lod->mNodeRemap[i] == -1 && leaf == node->mName.get()) {
                 lod->mNodeRemap[i] = rootNo;
             }
             if (lod->mNodeRemap[i] == -1) {
                 char text[256];
-                sprintf(text, "LOD Node '%s' not found in model %s", node->mName, GetName());
+                sprintf(text, "LOD Node '%s' not found in model %s", node->mName.get(), GetName());
                 ErrorMessage::instance_->AddError(text);
             }
         }
@@ -1918,7 +1918,7 @@ int Model::UpdateMotion(int step) {
                     for (int j = 0; j < chunk->mNodeCount; j++) {
                         const NodeChunk* node = chunk->mNodes[j];
                         if (set->mMovesEyes || (node->mNameCrc != leftEye && node->mNameCrc != rightEye)) {
-                            int nodeNo = remap != 0 ? remap[node->mNodeNo] : node->mNodeNo;
+                            int nodeNo = remap != 0 ? remap[node->mNodeNo] : node->mNodeNo.get();
                             int curveNo = mMotionDBHandles[set->mMotionNo].mCurveNos[nodeNo];
                             if (curveNo >= 0) {
                                 motion->CalcNode(&result[nodeNo], curveNo, mNodeLastFrames[nodeNo].mLastFrames,
@@ -1938,7 +1938,7 @@ int Model::UpdateMotion(int step) {
                         memset(buffer, 0, mMotionBuffers.size() * sizeof(MotionBuffer));
                         for (int j = 0; j < chunk->mNodeCount; j++) {
                             const NodeChunk* node = chunk->mNodes[j];
-                            int nodeNo = remap != 0 ? remap[node->mNodeNo] : node->mNodeNo;
+                            int nodeNo = remap != 0 ? remap[node->mNodeNo] : node->mNodeNo.get();
                             int curveNo = mMotionDBHandles[set->mMotionNo].mCurveNos[nodeNo];
                             if (curveNo >= 0) {
                                 motion->CalcNode(&buffer[nodeNo], curveNo, mNodeLastFrames[nodeNo].mLastFrames,
@@ -2132,7 +2132,7 @@ void Model::UpdateMotionNode(int nodeNo, int siblings, int overwrite, const Mode
     MotionBuffer buffer;
     while (nodeNo >= 0) {
         const NodeChunk* node = chunk->mNodes[nodeNo];
-        int bufferNo = remap != 0 ? remap[node->mNodeNo] : node->mNodeNo;
+        int bufferNo = remap != 0 ? remap[node->mNodeNo] : node->mNodeNo.get();
         int curveNo = mMotionDBHandles[set->mMotionNo].mCurveNos[bufferNo];
         if (curveNo >= 0) {
             if (overwrite) {
@@ -2239,7 +2239,7 @@ void Model::UpdateNodeMotions(int step) {
             bool overwrite = fabsf(set->mBlend - 1.0f) < FLT_EPSILON;
             for (int j = 0; j < chunk->mNodeCount; j++) {
                 const NodeChunk* node = chunk->mNodes[j];
-                int nodeNo = remap != 0 ? remap[node->mNodeNo] : node->mNodeNo;
+                int nodeNo = remap != 0 ? remap[node->mNodeNo] : node->mNodeNo.get();
                 if (overwrite) {
                     motion->CalcNodeByCrc(&mMotionBuffers[nodeNo], node->mNameCrc, mNodeLastFrames[nodeNo].mLastFrames,
                                           set->mFrame);
@@ -2279,7 +2279,7 @@ void Model::UpdateNodeMotions(int step) {
             }
             for (int j = 0; j < chunk->mNodeCount; j++) {
                 const NodeChunk* node = chunk->mNodes[j];
-                int nodeNo = remap != 0 ? remap[node->mNodeNo] : node->mNodeNo;
+                int nodeNo = remap != 0 ? remap[node->mNodeNo] : node->mNodeNo.get();
                 buffer.mFlags = 0;
                 if (set->mPrevMotion->CalcNodeByCrc(&buffer, node->mNameCrc, mNodeLastFrames[nodeNo].mLastFrames,
                                                     set->mPrevFrame)) {

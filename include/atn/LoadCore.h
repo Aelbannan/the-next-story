@@ -25,6 +25,7 @@ public:
     void SetState(int state);
     int GetState() const { return mState; }  // inlined in Loader::Execute, the name is that of LoadHandle
     void Clear();
+    void ConvertText();  // not in the game: turns a .u16 file into the characters of the host
     const char* GetName() const { return mName; }  // inlined in 0x804732DC, the name is that of Texture in the RSO
     // The two are inlined in LoadMotionSet::Parse, the names are those of LH_Binary.
     char* GetBuffer() const { return mBuffer; }

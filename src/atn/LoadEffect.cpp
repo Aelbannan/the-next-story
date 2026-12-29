@@ -12,30 +12,47 @@ using namespace atn;
 
 namespace atn {
 
-// Begin of the file. The pointers are offsets in the file.
-// TODO(M1): they have 32 bits there, so this must not be laid over a real file on 64-bit hosts (tns::OffsetPtr, or a
-// copy in a type of the host). The same is true of EffectCurve::mKeys and of the other types with pointers that the
-// file contains.
+// An offset in the file, 0 included.
+template <class T>
+struct EffectFileOffset {
+    T* Get(void* file) const { return (T*)((char*)file + mOffset); }
+
+    unsigned int mOffset;  // +0x00
+};
+
+// EffectCurve as it is in the file. The name is descriptive.
+struct EffectCurveRecord {
+    unsigned int mNum;                       // +0x00
+    EffectFileOffset<EffectCurveKey> mKeys;  // +0x04
+};
+
+// Begin of the file. All of it is little-endian, unlike the other files of the disc: the Wii turned the byte order of
+// everything here, the hosts must not.
 struct EffectFile {
     char mMagic[4];                // +0x00
     unsigned int mVersion;         // +0x04
     unsigned int mUnk08;           // +0x08, never used
     unsigned int mParamNum;        // +0x0C
     unsigned int mEntryNum;        // +0x10
-    EffectEntry* mEntries;         // +0x14
-    EffectParam* mParams;          // +0x18
-    unsigned int mLightNum;        // +0x1C
-    EffectLightParam* mLights;     // +0x20
-    unsigned char mUnk24[4];       // +0x24, never used
-    unsigned int* mCurveFlags;     // +0x28
-    EffectCurves* mCurves;         // +0x2C
-    int* mParamEnabled;            // +0x30
-    int* mLightEnabled;            // +0x34
-    unsigned int* mLightCurveFlags;  // +0x38
-    EffectLightCurves* mLightCurves;  // +0x3C
-    unsigned int* mFixedFlags;     // +0x40: only since version 36
-    EffectResource* mResources;      // +0x44: the same
+    EffectFileOffset<EffectEntry> mEntries;         // +0x14
+    EffectFileOffset<EffectParam> mParams;          // +0x18
+    unsigned int mLightNum;                         // +0x1C
+    EffectFileOffset<EffectLightParam> mLights;     // +0x20
+    unsigned char mUnk24[4];                        // +0x24, never used
+    EffectFileOffset<unsigned int> mCurveFlags;     // +0x28
+    EffectFileOffset<EffectCurveRecord> mCurves;    // +0x2C: CURVE_NUM for each EffectParam
+    EffectFileOffset<int> mParamEnabled;            // +0x30
+    EffectFileOffset<int> mLightEnabled;            // +0x34
+    EffectFileOffset<unsigned int> mLightCurveFlags;     // +0x38
+    EffectFileOffset<EffectCurveRecord> mLightCurves;    // +0x3C: LIGHT_CURVE_NUM for each EffectLightParam
+    EffectFileOffset<unsigned int> mFixedFlags;     // +0x40: only since version 36
+    unsigned int mResources;                        // +0x44: the same. Room for addresses of the Wii, which do not fit.
 };
+
+static_assert(sizeof(EffectFile) == 0x48, "layout of the file");
+static_assert(sizeof(EffectEntry) == 0x138, "layout of the file");
+static_assert(sizeof(EffectParam) == 0x26C, "layout of the file");
+static_assert(sizeof(EffectLightParam) == 0x110, "layout of the file");
 
 }  // namespace atn
 
@@ -44,87 +61,22 @@ namespace {
 
 enum { CURVE_COLOR = 3, CURVE_ROTATION = 15, CURVE_ORBIT_ROTATION = 19, CURVE_NUM = 22, LIGHT_CURVE_NUM = 13 };
 
-// 0x80783A18
-SwapFormat sFileFormat[] = {
-    {SwapFormat::TYPE_SKIP, 4}, {SwapFormat::TYPE_32, 8}, {SwapFormat::TYPE_SKIP, 4}, {SwapFormat::TYPE_32, 2},
-    {SwapFormat::TYPE_32, 2},   {SwapFormat::TYPE_32, 2}, {SwapFormat::TYPE_END},
-};
-// 0x80783A50: the five colors of an EffectParam
-SwapFormat sColorFormat[] = {
-    {SwapFormat::TYPE_32, 4}, {SwapFormat::TYPE_32, 4}, {SwapFormat::TYPE_32, 4},
-    {SwapFormat::TYPE_32, 4}, {SwapFormat::TYPE_32, 4}, {SwapFormat::TYPE_END},
-};
-// 0x80783A80
-SwapFormat sParamFormat[] = {
-    {SwapFormat::TYPE_SKIP, 0x40},
-    {SwapFormat::TYPE_32, 1},
-    {SwapFormat::TYPE_32, 10},
-    {SwapFormat::TYPE_32, 14},
-    {SwapFormat::TYPE_32, 15},
-    {SwapFormat::TYPE_32, 15},
-    {SwapFormat::TYPE_32, 15},
-    {SwapFormat::TYPE_32, 15},
-    {SwapFormat::TYPE_STRUCT, 1, sColorFormat},
-    {SwapFormat::TYPE_32, 5},
-    {SwapFormat::TYPE_32, 15},
-    {SwapFormat::TYPE_32, 3},
-    {SwapFormat::TYPE_32, 7},
-    {SwapFormat::TYPE_32, 4},
-    {SwapFormat::TYPE_END},
-};
-// 0x80783AF8: the first part of an EffectEntry
-SwapFormat sEntryNameFormat[] = {
-    {SwapFormat::TYPE_SKIP, 0x100},
-    {SwapFormat::TYPE_32, 1},
-    {SwapFormat::TYPE_32, 1},
-    {SwapFormat::TYPE_END},
-};
-// 0x80783B18
-SwapFormat sEntryFormat[] = {
-    {SwapFormat::TYPE_STRUCT, 1, sEntryNameFormat},
-    {SwapFormat::TYPE_32, 12},
-    {SwapFormat::TYPE_END},
-};
-// 0x80783B30: EffectLightParam::Key
-SwapFormat sLightKeyFormat[] = {
-    {SwapFormat::TYPE_32, 1}, {SwapFormat::TYPE_32, 3}, {SwapFormat::TYPE_32, 2},
-    {SwapFormat::TYPE_32, 4}, {SwapFormat::TYPE_32, 4}, {SwapFormat::TYPE_END},
-};
-// 0x80783B60
-SwapFormat sLightFormat[] = {
-    {SwapFormat::TYPE_32, 1}, {SwapFormat::TYPE_SKIP, 0x20},              {SwapFormat::TYPE_32, 1},
-    {SwapFormat::TYPE_32, 1}, {SwapFormat::TYPE_STRUCT, 4, sLightKeyFormat}, {SwapFormat::TYPE_END},
-};
-// 0x80783B90
-SwapFormat sFlagFormat[] = {
-    {SwapFormat::TYPE_32, 1},
-    {SwapFormat::TYPE_END},
-};
-// 0x80783BA0
-SwapFormat sCurveKeyFormat[] = {
-    {SwapFormat::TYPE_32, 2},
-    {SwapFormat::TYPE_END},
-};
-
-// Makes a pointer from an offset in the file.
-// TODO(M1): one of the places that patch pointers into the file, see EffectFile; SwapPointer below is the other one.
-template <class T>
-inline T* GetPointer(T* offset, const EffectFile* file) {
-    return (T*)((uintptr_t)offset + (uintptr_t)file);
+// Curves with their keys one after the other, as they are in the files up to version 35.
+void ReadOldCurves(const unsigned int*& position, EffectCurve* curves, int num) {
+    for (int i = 0; i < num; i++) {
+        curves[i].mNum = *position++;
+        curves[i].mKeys = new (MEMORY_TAG_7, "", "", 0) EffectCurveKey[curves[i].mNum];
+        memcpy(curves[i].mKeys, position, curves[i].mNum * sizeof(EffectCurveKey));
+        position += curves[i].mNum * 2;
+    }
 }
 
-// The same for an offset in the other byte order. The parts of the number come in another order here than in
-// SwapEndian() (0x80239104, 0x80239368), so it is a function of its own; both names are descriptive.
-template <class T>
-inline T* SwapPointer(T* const& value) {
-    unsigned int bits = *(const unsigned int*)&value;
-    bits = (bits >> 24) | (bits << 24) | ((bits >> 8) & 0xFF00) | ((bits << 8) & 0xFF0000);
-    return (T*)(uintptr_t)bits;
-}
-
-template <class T>
-inline T* GetSwappedPointer(T* offset, const EffectFile* file) {
-    return GetPointer(SwapPointer(offset), file);
+// Curves whose keys stay in the file. The Wii used the records of the file for them.
+void ReadCurves(const EffectCurveRecord* records, EffectFile* file, EffectCurve* curves, int num) {
+    for (int i = 0; i < num; i++) {
+        curves[i].mNum = records[i].mNum;
+        curves[i].mKeys = records[i].mKeys.Get(file);
+    }
 }
 
 }  // namespace
@@ -254,13 +206,17 @@ void FindFixedValues(EffectFile* file, eff::NB_EFF* sub) {
             }
         }
     } else {
-        sub->mFixedFlags = file->mFixedFlags;
+        // BUG: the Wii did not turn the byte order of these, so it saw none of the flags and calculated all values. They
+        // are turned here to keep that.
+        sub->mFixedFlags = file->mFixedFlags.Get(file);
+        for (unsigned int i = 0; i < sub->mParamNum; i++) {
+            sub->mFixedFlags[i] = SwapEndian(sub->mFixedFlags[i]);
+        }
     }
 }
 
 // 0x80239030
 int ReadEffectFile(EffectFile* file, eff::NB_EFF* sub) {
-    SwapStruct((char*)file, sFileFormat);
     if (file->mVersion < 34) {
         return 0;
     }
@@ -270,122 +226,55 @@ int ReadEffectFile(EffectFile* file, eff::NB_EFF* sub) {
         }
     }
     sub->mVersion = file->mVersion;
-    EffectEntry* entries = GetPointer(file->mEntries, file);
-    EffectParam* params = GetPointer(file->mParams, file);
-    EffectLightParam* lights = GetPointer(file->mLights, file);
-    file->mCurveFlags = GetPointer(file->mCurveFlags, file);
-    file->mCurves = GetPointer(file->mCurves, file);
-    file->mParamEnabled = GetPointer(file->mParamEnabled, file);
-    file->mLightEnabled = GetPointer(file->mLightEnabled, file);
-    file->mLightCurveFlags = GetPointer(file->mLightCurveFlags, file);
-    file->mLightCurves = GetPointer(file->mLightCurves, file);
-    if (sub->mVersion > 35) {
-        file->mFixedFlags = GetSwappedPointer(file->mFixedFlags, file);
-        file->mResources = GetSwappedPointer(file->mResources, file);
-    }
 
-    sub->mParams = params;
-    for (unsigned int i = 0; i < file->mParamNum; i++) {
-        SwapStruct((char*)&sub->mParams[i], sParamFormat);
-    }
+    sub->mParams = file->mParams.Get(file);
     sub->mParamNum = file->mParamNum;
 
-    sub->mEntries = entries;
+    sub->mEntries = file->mEntries.Get(file);
     for (unsigned int i = 0; i < file->mEntryNum; i++) {
-        SwapStruct((char*)&sub->mEntries[i], sEntryFormat);
         if (file->mVersion <= 34) {
             sub->mEntries[i].mSubName[0] = '\0';
         }
     }
     sub->mEntryNum = file->mEntryNum;
 
-    sub->mLights = lights;
-    for (unsigned int i = 0; i < file->mLightNum; i++) {
-        SwapStruct((char*)&sub->mLights[i], sLightFormat);
-    }
+    sub->mLights = file->mLights.Get(file);
     sub->mLightNum = file->mLightNum;
 
-    sub->mCurveFlags = file->mCurveFlags;
+    sub->mCurveFlags = file->mCurveFlags.Get(file);
+    sub->mCurves = new (MEMORY_TAG_7, "", "", 0) EffectCurves[sub->mParamNum];
+    const unsigned int* position = (const unsigned int*)file->mCurves.Get(file);
     for (unsigned int i = 0; i < sub->mParamNum; i++) {
-        SwapStruct((char*)&sub->mCurveFlags[i], sFlagFormat);
-    }
-    if (sub->mVersion <= 35) {
-        const unsigned int* position = (const unsigned int*)file->mCurves;
-        sub->mCurves = new (MEMORY_TAG_7, "", "", 0) EffectCurves[sub->mParamNum];
-        for (unsigned int i = 0; i < sub->mParamNum; i++) {
-            for (int j = 0; j < CURVE_NUM; j++) {
-                EffectCurve& curve = sub->mCurves[i].mCurves[j];
-                curve.mNum = SwapEndian(*position);
-                position++;
-                curve.mKeys = new (MEMORY_TAG_7, "", "", 0) EffectCurveKey[curve.mNum];
-                memcpy(curve.mKeys, position, curve.mNum * sizeof(EffectCurveKey));
-                for (unsigned int k = 0; k < curve.mNum; k++) {
-                    SwapStruct((char*)&curve.mKeys[k], sCurveKeyFormat);
-                }
-                position += curve.mNum * 2;
-            }
-        }
-    } else {
-        sub->mCurves = file->mCurves;
-        for (unsigned int i = 0; i < sub->mParamNum; i++) {
-            for (int j = 0; j < CURVE_NUM; j++) {
-                EffectCurve& curve = sub->mCurves[i].mCurves[j];
-                curve.mNum = SwapEndian(curve.mNum);
-                curve.mKeys = GetSwappedPointer(curve.mKeys, file);
-                for (unsigned int k = 0; k < curve.mNum; k++) {
-                    SwapStruct((char*)&curve.mKeys[k], sCurveKeyFormat);
-                }
-            }
+        if (sub->mVersion <= 35) {
+            ReadOldCurves(position, sub->mCurves[i].mCurves, CURVE_NUM);
+        } else {
+            ReadCurves(file->mCurves.Get(file) + i * CURVE_NUM, file, sub->mCurves[i].mCurves, CURVE_NUM);
         }
     }
 
-    sub->mLightCurveFlags = file->mLightCurveFlags;
+    sub->mLightCurveFlags = file->mLightCurveFlags.Get(file);
+    sub->mLightCurves = new (MEMORY_TAG_7, "", "", 0) EffectLightCurves[sub->mLightNum];
+    position = (const unsigned int*)file->mLightCurves.Get(file);
     for (unsigned int i = 0; i < sub->mLightNum; i++) {
-        SwapStruct((char*)&sub->mLightCurveFlags[i], sFlagFormat);
-    }
-    if (sub->mVersion <= 35) {
-        const unsigned int* position = (const unsigned int*)file->mLightCurves;
-        sub->mLightCurves = new (MEMORY_TAG_7, "", "", 0) EffectLightCurves[sub->mLightNum];
-        for (unsigned int i = 0; i < sub->mLightNum; i++) {
-            for (int j = 0; j < LIGHT_CURVE_NUM; j++) {
-                EffectCurve& curve = sub->mLightCurves[i].mCurves[j];
-                curve.mNum = SwapEndian(*position);
-                position++;
-                curve.mKeys = new (MEMORY_TAG_7, "", "", 0) EffectCurveKey[curve.mNum];
-                memcpy(curve.mKeys, position, curve.mNum * sizeof(EffectCurveKey));
-                for (unsigned int k = 0; k < curve.mNum; k++) {
-                    SwapStruct((char*)&curve.mKeys[k], sCurveKeyFormat);
-                }
-                position += curve.mNum * 2;
-            }
-        }
-    } else {
-        sub->mLightCurves = file->mLightCurves;
-        for (unsigned int i = 0; i < sub->mLightNum; i++) {
-            for (int j = 0; j < LIGHT_CURVE_NUM; j++) {
-                EffectCurve& curve = sub->mLightCurves[i].mCurves[j];
-                curve.mNum = SwapEndian(curve.mNum);
-                curve.mKeys = GetSwappedPointer(curve.mKeys, file);
-                for (unsigned int k = 0; k < curve.mNum; k++) {
-                    SwapStruct((char*)&curve.mKeys[k], sCurveKeyFormat);
-                }
-            }
+        if (sub->mVersion <= 35) {
+            ReadOldCurves(position, sub->mLightCurves[i].mCurves, LIGHT_CURVE_NUM);
+        } else {
+            ReadCurves(file->mLightCurves.Get(file) + i * LIGHT_CURVE_NUM, file, sub->mLightCurves[i].mCurves,
+                       LIGHT_CURVE_NUM);
         }
     }
 
-    sub->mParamEnabled = file->mParamEnabled;
-    sub->mLightEnabled = file->mLightEnabled;
+    sub->mParamEnabled = file->mParamEnabled.Get(file);
+    sub->mLightEnabled = file->mLightEnabled.Get(file);
     for (unsigned int i = 0; i < sub->mParamNum; i++) {
-        sub->mParamEnabled[i] = file->mParamEnabled[i] != 0;
+        sub->mParamEnabled[i] = sub->mParamEnabled[i] != 0;
     }
     for (unsigned int i = 0; i < sub->mLightNum; i++) {
-        sub->mLightEnabled[i] = file->mLightEnabled[i] != 0;
+        sub->mLightEnabled[i] = sub->mLightEnabled[i] != 0;
     }
-    if (sub->mVersion <= 35) {
-        sub->mResources = new (MEMORY_TAG_7, "", "", 0) EffectResource[sub->mEntryNum];
-    } else {
-        sub->mResources = file->mResources;
-    }
+    // Zero in the files as well.
+    sub->mResources = new (MEMORY_TAG_7, "", "", 0) EffectResource[sub->mEntryNum];
+    memset(sub->mResources, 0, sub->mEntryNum * sizeof(EffectResource));
     sub->mEndFrame = CalcEndFrame(sub, 0);
     ConvertUnits(sub);
     FindFixedValues(file, sub);
@@ -400,16 +289,17 @@ void FreeEffectFile(eff::NB_EFF* sub) {
                 delete[] sub->mCurves[i].mCurves[j].mKeys;
             }
         }
-        delete[] sub->mCurves;
         for (unsigned int i = 0; i < sub->mLightNum; i++) {
             for (unsigned int j = 0; j < LIGHT_CURVE_NUM; j++) {
                 delete[] sub->mLightCurves[i].mCurves[j].mKeys;
             }
         }
-        delete[] sub->mLightCurves;
         if (sub->mFixedFlags != 0) {
             delete[] sub->mFixedFlags;
         }
-        delete[] sub->mResources;
     }
+    // The Wii only made these for the old versions, see ReadCurves.
+    delete[] sub->mCurves;
+    delete[] sub->mLightCurves;
+    delete[] sub->mResources;
 }

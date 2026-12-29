@@ -87,11 +87,11 @@ int LH_Scene::GetCameraNum() const {
 }
 
 int LH_Scene::GetAmbientLightNum() const {
-    return mCore != 0 ? GetFirstChunk<SceneChunk>(mCore->mBuffer)->mAmbientLightNum : 0;
+    return mCore != 0 ? GetFirstChunk<SceneChunk>(mCore->mBuffer)->mAmbientLightNum.get() : 0;
 }
 
-AmbientLightChunk** LH_Scene::GetAmbientLights() const {
-    return mCore != 0 ? GetFirstChunk<SceneChunk>(mCore->mBuffer)->mAmbientLights : 0;
+const tns::OffsetPtr<AmbientLightChunk>* LH_Scene::GetAmbientLights() const {
+    return mCore != 0 ? GetFirstChunk<SceneChunk>(mCore->mBuffer)->mAmbientLights.get() : 0;
 }
 
 } // namespace atn

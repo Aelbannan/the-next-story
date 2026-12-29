@@ -5,8 +5,8 @@
 #include "atn/ColliData.h"
 #include "std/ostream.h"
 
-// Reader of the files of ColliTree, sizeof 0x34 (0x80472CDC). It corrects the byte order and turns the offsets in the
-// buffer into pointers. The names of the class, its members and the header are descriptive.
+// Reader of the files of ColliTree, sizeof 0x34 (0x80472CDC). It corrects the byte order, also of the offsets
+// (see ChunkPointer). The names of the class, its members and the header are descriptive.
 // The files begin with "@HOC".
 class HcColliOctTreeReader {
 public:
@@ -36,7 +36,7 @@ private:
     void SwapItems(atn::ColliTreeItemData* items, unsigned int num);
     void RelocateNode(atn::ColliTreeNode* node);  // 0x80440360, name descriptive: offsets of the node and its children
     // 0x8044058C, name descriptive: offsets of the list
-    void RelocateItemList(atn::ColliTreeItem** items, unsigned int num);
+    void RelocateItemList(ChunkPointer<atn::ColliTreeItem>* items, unsigned int num);
 
     void SwapTree(HC_COLLI_OCT_TREE_IMAGE* tree);
     void SwapAttributes(atn::ColliAttribute* attributes, unsigned int num);

@@ -220,7 +220,7 @@ void LoadMapLink() {
     if (sNames == 0) {
         atn::CsvU csv;
         data = atn::Loader::Order()->ReadFile(sNameFileName, &size, 0x20);
-        csv.SetData((wchar_t*)data, size / 2);
+        csv.SetData((wchar_t*)data, size / sizeof(wchar_t));
         while (csv.NextLine()) {
             int c = csv.GetNextCell()[0];
             if (c != L';' && c != L'#' && c != 0) {
@@ -229,7 +229,7 @@ void LoadMapLink() {
         }
         sNames = new (MEMORY_TAG_1, "", "", 0) db::MapLinkName[sNameNum];
 
-        csv.SetData((wchar_t*)data, size / 2);
+        csv.SetData((wchar_t*)data, size / sizeof(wchar_t));
         int index = 0;
         while (csv.NextLine()) {
             const wchar_t* cell = csv.GetNextCell();

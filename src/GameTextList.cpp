@@ -35,8 +35,8 @@ GameTextList::GameTextList() {
     char* data = atn::FileReadBuffer("/boot/common_text_xx.u16", size, false);
     unsigned int shopSize = 0;
     char* shopData = atn::FileReadBuffer("/boot/shop_name_table_xx.u16", shopSize, false);
-    atn::CsvU csv((wchar_t*)data, size / 2);
-    atn::CsvU shopCsv((wchar_t*)shopData, shopSize / 2);
+    atn::CsvU csv((wchar_t*)data, size / sizeof(wchar_t));
+    atn::CsvU shopCsv((wchar_t*)shopData, shopSize / sizeof(wchar_t));
 
     length = 0;
     do {
@@ -53,8 +53,8 @@ GameTextList::GameTextList() {
     } while (shopCsv.NextLine());
 
     sBuffer = new (MEMORY_TAG_1, "", "", 0) wchar_t[length];
-    csv.SetData((wchar_t*)data, size / 2);
-    shopCsv.SetData((wchar_t*)shopData, shopSize / 2);
+    csv.SetData((wchar_t*)data, size / sizeof(wchar_t));
+    shopCsv.SetData((wchar_t*)shopData, shopSize / sizeof(wchar_t));
 
     index = 0;
     position = 0;

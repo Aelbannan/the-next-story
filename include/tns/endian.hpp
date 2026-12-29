@@ -8,7 +8,7 @@
 #include <compat.h>
 
 #ifdef __cplusplus
-#include <bit>
+#include <cassert>
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
@@ -107,6 +107,20 @@ struct BE {
     BE& operator^=(T v) { set(static_cast<T>(get() ^ v)); return *this; }
 };
 
+/** BE for a place in a file that is not aligned. */
+template <typename T>
+struct UnalignedBE {
+    u8 raw[sizeof(T)];
+
+    T get() const { return be_load<T>(raw); }
+    void set(T v) {
+        v = be_swap(v);
+        std::memcpy(raw, &v, sizeof(v));
+    }
+
+    operator T() const { return get(); }
+};
+
 using be_u16 = BE<u16>;
 using be_s16 = BE<s16>;
 using be_u32 = BE<u32>;
@@ -118,9 +132,27 @@ using be_f32 = BE<f32>;
 /**
  * 32-bit self-relative offset pointer for on-disc structs that were patched in-place on 32-bit Wii.
  * Uses bit 31 as an "already relocated" marker; supports +-1 GB relative range on 64-bit hosts.
+ * Offset is BE<s32>, or UnalignedBE<s32> for a place in the file that is not aligned.
  */
-struct OffsetPtr32 {
-    BE<s32> value;
+template <typename Offset>
+struct BasicOffsetPtr32 {
+    Offset value;
+
+    // The offset is relative to the place of the object, so a copy would point somewhere else.
+    BasicOffsetPtr32() = default;
+    BasicOffsetPtr32(const BasicOffsetPtr32&) = delete;
+    BasicOffsetPtr32& operator=(const BasicOffsetPtr32&) = delete;
+
+    /** Points to `target`, which must be within 1 GB: in practice in the same file. */
+    void set(const void* target) {
+        if (target == nullptr) {
+            value.set(0);
+            return;
+        }
+        std::ptrdiff_t rel = static_cast<const u8*>(target) - reinterpret_cast<const u8*>(this);
+        assert(rel >= -0x40000000LL && rel < 0x40000000LL);
+        value.set(static_cast<s32>((static_cast<u32>(rel) & 0x7FFFFFFFu) | 0x80000000u));
+    }
 
     bool isRelocated() const {
         return (static_cast<u32>(static_cast<s32>(value)) & 0x80000000u) != 0;
@@ -130,10 +162,7 @@ struct OffsetPtr32 {
         if (isRelocated()) return false;
         s32 raw = value.get();
         if (raw == 0) return false;
-        const u8* target = static_cast<const u8*>(base) + raw;
-        std::ptrdiff_t rel = target - reinterpret_cast<const u8*>(this);
-        u32 encoded = (static_cast<u32>(static_cast<s32>(rel)) & 0x7FFFFFFFu) | 0x80000000u;
-        value.set(static_cast<s32>(encoded));
+        set(static_cast<const u8*>(base) + raw);
         return true;
     }
 
@@ -148,22 +177,31 @@ struct OffsetPtr32 {
     }
 };
 
-template <typename T>
+using OffsetPtr32 = BasicOffsetPtr32<BE<s32>>;
+
+template <typename T, typename Offset = BE<s32>>
 struct OffsetPtr {
-    OffsetPtr32 inner;
+    BasicOffsetPtr32<Offset> inner;
 
     bool setBase(const void* base) { return inner.setBase(base); }
     bool isRelocated() const { return inner.isRelocated(); }
-    T* get() const { return inner.get<T>(); }
+    /** The number in the file, only valid before it is relocated. */
+    u32 getFileOffset() const { return static_cast<u32>(inner.value.get()); }
+    void set(T* target) { inner.set(target); }
+    T* get() const { return inner.template get<T>(); }
     T* operator->() const { return get(); }
     operator T*() const { return get(); }
 };
+
+template <typename T>
+using UnalignedOffsetPtr = OffsetPtr<T, UnalignedBE<s32>>;
 
 static_assert(sizeof(BE<u16>) == 2, "BE<u16> must be 2 bytes");
 static_assert(sizeof(BE<u32>) == 4, "BE<u32> must be 4 bytes");
 static_assert(sizeof(BE<f32>) == 4, "BE<f32> must be 4 bytes");
 static_assert(sizeof(OffsetPtr32) == 4, "OffsetPtr32 must be 4 bytes");
 static_assert(sizeof(OffsetPtr<void>) == 4, "OffsetPtr<T> must be 4 bytes");
+static_assert(sizeof(UnalignedOffsetPtr<void>) == 4 && alignof(UnalignedOffsetPtr<void>) == 1);
 
 } // namespace tns
 

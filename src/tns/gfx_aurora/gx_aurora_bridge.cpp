@@ -7,6 +7,7 @@
 #include "aurora_host.hpp"
 #include "vi_aurora.hpp"
 
+#include <atn/VertexArray.h>
 #include <revolution/VI.h>
 
 #include <tns/arena.hpp>
@@ -167,6 +168,17 @@ void GXSetArray(GXAttr attr, const void* base, u8 stride) {
     }
     host::setArray(attr, base, size, stride, isMatrixArray);
 }
+
+// The callers that know the size of an array come here (atn/VertexArray.h). They have vertex data of files.
+static void setVertexArray(GXAttr attr, const void* base, u32 size, u8 stride) {
+    // The end of the arena is known. Elsewhere getReadableSize only knows the page, and an array may cross it.
+    if (tns::arena::contains(base)) {
+        size = std::min(size, getReadableSize(base));
+    }
+    host::setArray(attr, base, size, stride, false);
+}
+
+static const atn::SetVertexArrayFn s_setVertexArray = atn::gHostSetVertexArray = setVertexArray;
 
 void GXDrawSphere(u32 stacks, u32 sectors) {
     host::drawSphere(static_cast<u8>(std::min(stacks, 255u)), static_cast<u8>(std::min(sectors, 255u)));

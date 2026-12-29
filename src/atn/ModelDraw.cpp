@@ -19,6 +19,7 @@
 #include "atn/Scene.h"
 #include "atn/ShaderManager.h"
 #include "atn/TextureMatrix.h"
+#include "atn/VertexArray.h"
 
 namespace atn {
 
@@ -576,7 +577,7 @@ void SetMipmapMaterial(const Material* material) {  // 0x8009D1A4, name descript
 }
 
 void ModelDraw::DrawMesh(const NodeChunk* node, const NodeDisplayList* displayList, int hasShadow) {
-    int materialNo = mMaterialNo->size() != 0 ? (*mMaterialNo)[displayList->mMaterialNo] : displayList->mMaterialNo;
+    int materialNo = mMaterialNo->size() != 0 ? (*mMaterialNo)[displayList->mMaterialNo] : displayList->mMaterialNo.get();
     const MeshChunk* mesh = mChunk->mMeshes[displayList->mMeshNo];
     const Material* material;
     if (materialNo >= 0) {
@@ -651,8 +652,7 @@ void ModelDraw::DrawMesh(const NodeChunk* node, const NodeDisplayList* displayLi
         flags |= GraphicsDevice::MATERIAL_FLAG_SHADOW_LOD;
     }
 
-    const StreamArrayDesc* arrays = mesh->mHeader.mVersion >= 2 ? mesh->mArrays
-                                                                 : mModel->GetStreamArrays(displayList->mMeshNo);
+    const StreamArrayDesc* arrays = mModel->GetStreamArrays(displayList->mMeshNo);
     int priority = !gIsDepthOnly ? material->mSortPriority : 0;
     DeferredMeshCommand command(flags, material, mesh, mDrawMtx, mScene,
                                 mModel->GetVertexDescriptor(displayList->mMeshNo), arrays, 0, *mColor, mProjection,
@@ -749,7 +749,7 @@ void DrawMeshCommand(const DeferredMeshCommand* command, float distance) {
 
     GraphicsDevice::instance_->SetVertexDescriptor(descriptor);
     while (arrays->mAttr != GX_VA_NULL) {
-        GXSetArray(arrays->mAttr, arrays->mData, arrays->mStride);
+        SetVertexArray(arrays->mAttr, arrays->mData, arrays->mSize, arrays->mStride);
         arrays++;
     }
     if (!gIsDepthOnly && !RenderConfig::instance_->mShowMips) {

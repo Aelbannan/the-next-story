@@ -26,7 +26,7 @@ void LH_Texture::InitTexObj(GXTexObj* object, GXTexWrapMode wrapS, GXTexWrapMode
 }
 
 unsigned int LH_Texture::GetNumMipLevels() const {
-    return mCore != 0 ? GetFirstChunk<TextureChunk>(mCore->mBuffer)->mMipLevelNum : 0;
+    return mCore != 0 ? GetFirstChunk<TextureChunk>(mCore->mBuffer)->mMipLevelNum.get() : 0;
 }
 
 void LH_Texture::LoadRequest(const char* name) {

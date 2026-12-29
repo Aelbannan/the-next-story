@@ -88,6 +88,10 @@ static const int sCompSizes[11] = {
     1, 2, 1, 2, 4, 3, 4, 2, 2, 3, 4,
 };
 
+static StreamArrayDesc MakeStreamArray(GXAttr attr, const StreamChunk* stream, unsigned int stride) {
+    return StreamArrayDesc{ attr, stream->mPositions, stride, stream->mCount * stride };
+}
+
 void LoadModel::SetupMeshes(ModelChunk* chunk) {
     mDescriptorNos.Create(chunk->mMeshNum, MEMORY_TAG_6, 0);
 
@@ -105,35 +109,36 @@ void LoadModel::SetupMeshes(ModelChunk* chunk) {
         }
 
         MeshChunk* mesh = chunk->mMeshes[i];
+        // On the Wii the meshes of version 2 used the list in the file, with the addresses of the data put into it. These
+        // do not fit there, so all meshes have their list in mStreamArrays.
+        if (i == 0) {
+            mStreamArrays.Create(chunk->mMeshNum, MEMORY_TAG_6);
+        }
         if (mesh->mHeader.mVersion >= 2) {
-            int idx = 0;
-            if (mesh->mPositionNo != -1) {
-                mesh->mArrays[idx].mData = chunk->mStreams[mesh->mPositionNo]->mPositions;
-                idx++;
-            }
-            if (mesh->mNormalNo != -1) {
-                mesh->mArrays[idx].mData = chunk->mStreams[mesh->mNormalNo]->mPositions;
-                idx++;
-            }
-            for (int j = 0; j < 2; j++) {
-                if (mesh->mColorNos[j] != -1) {
-                    mesh->mArrays[idx].mData = chunk->mStreams[mesh->mColorNos[j]]->mPositions;
-                    idx++;
-                }
-            }
-            for (int j = 0; j < 8; j++) {
-                if (mesh->mTexCoordNos[j] != -1) {
-                    mesh->mArrays[idx].mData = chunk->mStreams[mesh->mTexCoordNos[j]]->mPositions;
-                    idx++;
-                }
-            }
-        } else {
-            if (i == 0) {
-                mStreamArrays.Create(chunk->mMeshNum, MEMORY_TAG_6);
-            }
             StreamArrayDesc* arrays = mStreamArrays[i].mArrays;
             for (int j = 0; j < GX_VA_MAX_ATTR + 1; j++) {
-                StreamArrayDesc empty = { GX_VA_NULL, 0, 0 };
+                arrays[j] = StreamArrayDesc{ GX_VA_NULL, 0, 0, 0 };
+            }
+            int idx = 0;
+            auto addArray = [&](int streamNo) {
+                if (streamNo != -1) {
+                    const StreamArrayRecord& record = mesh->mArrays[idx];
+                    arrays[idx] = MakeStreamArray(record.mAttr, chunk->mStreams[streamNo], record.mStride);
+                    idx++;
+                }
+            };
+            addArray(mesh->mPositionNo);
+            addArray(mesh->mNormalNo);
+            for (int j = 0; j < 2; j++) {
+                addArray(mesh->mColorNos[j]);
+            }
+            for (int j = 0; j < 8; j++) {
+                addArray(mesh->mTexCoordNos[j]);
+            }
+        } else {
+            StreamArrayDesc* arrays = mStreamArrays[i].mArrays;
+            for (int j = 0; j < GX_VA_MAX_ATTR + 1; j++) {
+                StreamArrayDesc empty = { GX_VA_NULL, 0, 0, 0 };
                 arrays[j] = empty;
             }
             int idx = 0;
@@ -144,7 +149,7 @@ void LoadModel::SetupMeshes(ModelChunk* chunk) {
                 unsigned int stride = sCompSizes[attribute->mFormat] * 3;
                 formats[idx] = GXVtxAttrFmtList{ GX_VA_POS, GX_POS_XYZ, compType,
                                                  static_cast<u8>(attribute->mFraction) };
-                arrays[idx] = StreamArrayDesc{ GX_VA_POS, stream->mPositions, stride };
+                arrays[idx] = MakeStreamArray(GX_VA_POS, stream, stride);
                 idx++;
             }
             if (mesh->mNormalNo != -1) {
@@ -154,7 +159,7 @@ void LoadModel::SetupMeshes(ModelChunk* chunk) {
                 unsigned int stride = sCompSizes[attribute->mFormat] * 3;
                 formats[idx] = GXVtxAttrFmtList{ GX_VA_NRM, GX_NRM_XYZ, compType,
                                                  static_cast<u8>(attribute->mFraction) };
-                arrays[idx] = StreamArrayDesc{ GX_VA_NRM, stream->mPositions, stride };
+                arrays[idx] = MakeStreamArray(GX_VA_NRM, stream, stride);
                 idx++;
             }
             for (int j = 0; j < 2; j++) {
@@ -164,8 +169,7 @@ void LoadModel::SetupMeshes(ModelChunk* chunk) {
                     int format = attribute->mFormat;
                     formats[idx] = GXVtxAttrFmtList{ (GXAttr)(GX_VA_CLR0 + j), GX_CLR_RGBA,
                                                        sCompTypes[format], static_cast<u8>(attribute->mFraction) };
-                    arrays[idx] = StreamArrayDesc{ (GXAttr)(GX_VA_CLR0 + j), stream->mPositions,
-                                                   static_cast<unsigned int>(sCompSizes[format]) };
+                    arrays[idx] = MakeStreamArray((GXAttr)(GX_VA_CLR0 + j), stream, sCompSizes[format]);
                     idx++;
                 }
             }
@@ -176,13 +180,11 @@ void LoadModel::SetupMeshes(ModelChunk* chunk) {
                     int format = attribute->mFormat;
                     formats[idx] = GXVtxAttrFmtList{ (GXAttr)(GX_VA_TEX0 + j), GX_TEX_ST,
                                                        sCompTypes[format], static_cast<u8>(attribute->mFraction) };
-                    arrays[idx] =
-                        StreamArrayDesc{(GXAttr)(GX_VA_TEX0 + j), stream->mPositions,
-                                        static_cast<unsigned int>(sCompSizes[format] * 2)};
+                    arrays[idx] = MakeStreamArray((GXAttr)(GX_VA_TEX0 + j), stream, sCompSizes[format] * 2);
                     idx++;
                 }
             }
-            StreamArrayDesc endArr = { GX_VA_NULL, 0, 0 };
+            StreamArrayDesc endArr = { GX_VA_NULL, 0, 0, 0 };
             arrays[idx] = endArr;
         }
 

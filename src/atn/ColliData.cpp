@@ -349,7 +349,7 @@ int HitSphereTreeNode(ColliResult* entry, int count, const Sphere& query, const 
                       int attribute) {
     int hits = 0;
     if (IsInBox(node, query)) {
-        ColliTreeItem** items = node->mItems;
+        ChunkPointer<ColliTreeItem>* items = node->mItems;
         for (int i = 0; i < node->mItemNum; i++) {
             ColliTreeItem* item = items[i];
             if (hits >= count) {
@@ -437,7 +437,7 @@ int HitSegmentTreeNode(ColliResult* entry, int count, const Segment& query, cons
                        unsigned int mask, int attribute) {
     int hits = 0;
     if (IsInBox(node, query)) {
-        ColliTreeItem** items = node->mItems;
+        ChunkPointer<ColliTreeItem>* items = node->mItems;
         for (int i = 0; i < node->mItemNum; i++) {
             ColliTreeItem* item = items[i];
             if (hits >= count) {
@@ -523,7 +523,7 @@ int HitCapsuleTreeNode(ColliResult* entry, int count, const Capsule& query, cons
                        unsigned int mask, int attribute) {
     int hits = 0;
     if (IsInBox(node, query)) {
-        ColliTreeItem** items = node->mItems;
+        ChunkPointer<ColliTreeItem>* items = node->mItems;
         for (int i = 0; i < node->mItemNum; i++) {
             ColliTreeItem* item = items[i];
             if (hits >= count) {

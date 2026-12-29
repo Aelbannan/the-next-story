@@ -20,6 +20,22 @@ inline unsigned int ReverseBytes(unsigned int value) {
 
 }  // namespace atn
 
+// Pointer in a chunk file: the offset of the target from this word, in the byte order of the processor once the file has
+// been read, 0 for none. The Wii put addresses in the place of the offsets, but these do not fit into 32 bits here.
+template <typename T>
+struct ChunkPointer {
+    ChunkPointer() = default;
+    // A copy would point somewhere else.
+    ChunkPointer(const ChunkPointer&) = delete;
+    ChunkPointer& operator=(const ChunkPointer&) = delete;
+
+    T* get() const { return mOffset != 0 ? (T*)((char*)this + mOffset) : 0; }
+    T* operator->() const { return get(); }
+    operator T*() const { return get(); }
+
+    int mOffset;  // +0x00
+};
+
 // Entry in the directory of a chunk file, sizeof 0x10. The names are descriptive.
 struct ChunkEntry {
     int mId;             // +0x00

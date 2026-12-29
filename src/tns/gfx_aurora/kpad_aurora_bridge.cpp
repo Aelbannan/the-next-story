@@ -8,6 +8,7 @@
 #include <revolution/KPAD.h>
 #include <revolution/WPAD.h>
 
+#include "../input_common/input_script.hpp"
 #include "aurora_host.hpp"
 
 #include <atomic>
@@ -78,6 +79,9 @@ s32 KPADReadEx(s32 chan, KPADStatus* samples, u32 count, KPADResult* result) {
     } else {
         if (samples != nullptr && count > 0) {
             read = host::readPad(chan, samples, sizeof(*samples), static_cast<s32>(count));
+            if (read > 0 && chan == WPAD_CHAN0) {
+                tns::input_script::apply(samples[0]);
+            }
         }
         if (read == 0) {
             error = kReadNoData;

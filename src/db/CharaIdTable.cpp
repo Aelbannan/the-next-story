@@ -84,7 +84,7 @@ void LoadCharaIdTable() { LoadCharaIdTable(sFileName); }
 void LoadCharaIdTable(const char* fileName) {
     unsigned int size = 0;
     char* data = atn::FileReadBuffer(fileName, size, false);
-    atn::CsvU csv((wchar_t*)data, size / 2);
+    atn::CsvU csv((wchar_t*)data, size / sizeof(wchar_t));
     int num = 0;
     int textSize = 0;
     int nameSize = 0;
@@ -119,7 +119,7 @@ void LoadCharaIdTable(const char* fileName) {
     }
     sCharaIds = new (MEMORY_TAG_3, "", "", 0) db::CharaIdTable[num];
     sCharaIdNum = num;
-    csv.SetData((wchar_t*)data, size / 2);
+    csv.SetData((wchar_t*)data, size / sizeof(wchar_t));
     sTextBuffer = new (MEMORY_TAG_3, "", "", 0) wchar_t[textSize];
     sNameBuffer = new (MEMORY_TAG_3, "", "", 0) char[nameSize];
 

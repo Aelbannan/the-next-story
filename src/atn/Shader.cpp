@@ -19,7 +19,7 @@ Shader::Shader(LH_Model* model, const MaterialChunk* chunk) : mChunk(chunk) {
         TextureType type = MaterialTexture::FindType(name);
         if (type == TEXTURE_TYPE_NONE) {
             char text[256];
-            sprintf(text, "Shader '%s' has invalid texture '%s'\n", mChunk->mName, name);
+            sprintf(text, "Shader '%s' has invalid texture '%s'\n", mChunk->mName.get(), name);
             text[255] = 0;
             ErrorMessage::instance_->AddError(text);
         }

@@ -209,7 +209,7 @@ void LoadArmsParamText() {
     }
     unsigned int size = 0;
     char* data = atn::FileReadBuffer(sTextFileName, size, false);
-    atn::CsvU csv((wchar_t*)data, size / 2);
+    atn::CsvU csv((wchar_t*)data, size / sizeof(wchar_t));
     int length = 0;
     while (csv.NextLine()) {
         const wchar_t* cell = csv.GetNextCell();

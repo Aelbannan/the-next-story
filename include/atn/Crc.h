@@ -9,7 +9,7 @@ unsigned int crc32(const char* text);
 
 }  // namespace atn
 
-// CRC-32 with polynomial 0x04C11DB7, most significant bit first, no final inversion. All 939 callers pass 0 as the
+// CRC-32 with polynomial 0x04C11DB7, most significant bit first, with a final inversion. All 939 callers pass 0 as the
 // second argument, which is not read.
 extern "C" unsigned int CalcCrc32(const char* text, int unused);  // 0x800DC880, name descriptive
 

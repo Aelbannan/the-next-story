@@ -2,6 +2,7 @@
 
 #include "aurora_host.hpp"
 #include "aurora_abi.hpp"
+#include "screenshot.hpp"
 
 #include <aurora/aurora.h>
 #include <aurora/event.h>
@@ -50,6 +51,8 @@ struct TlutSlot {
 TextureSlot s_textures[4096];
 TlutSlot s_tluts[256];
 
+uint32_t s_frame = 0; // finished frames, only for the display thread
+
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -69,7 +72,11 @@ bool pollEvents() {
 
 bool beginFrame() { return aurora_begin_frame(); }
 
-void endFrame() { aurora_end_frame(); }
+void endFrame() {
+    aurora_end_frame();
+    s_frame++;
+    screenshot::update();
+}
 
 void shutdownAndExit(int code) {
     aurora_shutdown();
@@ -103,7 +110,10 @@ void beginDraw(uint8_t opcode, uint16_t vertexCount) {
     GXCmd1u16(vertexCount);
 }
 
-void copyDisplay(void* xfb, bool clear) { GXCopyDisp(xfb, clear ? GX_TRUE : GX_FALSE); }
+void copyDisplay(void* xfb, bool clear) {
+    screenshot::capture(s_frame);
+    GXCopyDisp(xfb, clear ? GX_TRUE : GX_FALSE);
+}
 
 uint32_t getNumXfbLines(uint16_t efbHeight, float scaleY) {
     return GXGetNumXfbLines(efbHeight, scaleY);

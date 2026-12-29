@@ -8,6 +8,8 @@
 #include <revolution/PAD.h>
 #include <revolution/WPAD.h>
 
+#include "../input_common/input_script.hpp"
+
 #include <atomic>
 #include <cstring>
 
@@ -341,6 +343,9 @@ s32 KPADReadEx(s32 chan, KPADStatus* status, u32 count, KPADResult* result) {
         status->dev_type = WPAD_DEV_CLASSIC;
         status->wpad_err = WPAD_ERR_OK;
         status->data_format = WPAD_FMT_CLASSIC_BTN_ACC_DPD;
+        if (chan == WPAD_CHAN0) {
+            tns::input_script::apply(*status);
+        }
     }
 
     if (result != nullptr) {

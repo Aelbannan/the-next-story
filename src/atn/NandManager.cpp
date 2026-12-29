@@ -82,6 +82,7 @@ inline void NandManager::SetFile(const char* name, char* buffer, int size, int o
     mSize = size;
     mOffset = offset;
     mError = 0;
+    mIsFinished = 0;
 }
 
 inline void NandManager::SetErrorCode() {
@@ -178,7 +179,8 @@ NandManager* NandManager::SetTask(Task* parent) {
 }
 
 NandManager::NandManager(Task* parent)
-    : Task(parent), mState(STATE_IDLE), mUnk160(0), mLastError(0), mErrorCode(0), mWait(0), mHomeMenuWait(0) {
+    : Task(parent), mState(STATE_IDLE), mUnk160(0), mLastError(0), mErrorCode(0), mWait(0), mHomeMenuWait(0),
+      mFinishedError(0), mIsFinished(0) {
     NANDSetAutoErrorMessaging(TRUE);
     mLayout = D2A_Task::SetTask(this, "/data/d2anime/ui_saving.d2a", 0);
     mLayout->SetTaskPause(1);
@@ -207,7 +209,10 @@ void NandManager::StartSave() {
     } else {
         char path[256];
         GetTempFileName(path, mName.c_str(), mError);
-        if (ExistFileOrDirectory(path, mError, 1, 0)) {
+        bool isFile = ExistFileOrDirectory(path, mError, 1, 0) != 0;
+        // The result of the next call replaces this error. Here FinishOperation runs before that and would keep it.
+        mError = 0;
+        if (isFile) {
             mError = OpenAsync(path, NAND_ACCESS_WRITE);
         } else {
             mError = CreateAsync(path);
@@ -221,6 +226,10 @@ void NandManager::StartSave() {
 }
 
 void NandManager::Execute() {
+    if (mIsFinished != 0) {
+        mError = mFinishedError;
+        mIsFinished = 0;
+    }
     switch (mState) {
         case STATE_WAIT:
             if (mWait > 0) {
@@ -371,6 +380,7 @@ void NandManager::Execute() {
                     CloseAsync();
                 }
                 mState = STATE_IDLE;
+                mIsFinished = 0;
             }
             break;
         case STATE_SEEK_END:
@@ -838,6 +848,8 @@ void NandManager::FinishOperation(int result, int state) {
             }
             break;
     }
+    mFinishedError = mError;
+    mIsFinished = 1;
 }
 
 int NandManager::WriteFile(const char* name, int offset, const char* buffer, int size) {

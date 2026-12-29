@@ -107,7 +107,7 @@ void LoadColorPalette() {
         sprintf(path, "database/cosedit/palette/db_palette_name_table_xx.u16");
         int size;
         char* data = atn::Loader::sInstance->ReadFile(path, &size, 0x20);
-        atn::CsvU csv((wchar_t*)data, size / 2);
+        atn::CsvU csv((wchar_t*)data, size / sizeof(wchar_t));
         while (csv.NextLine()) {
             const wchar_t* cell = csv.GetNextCell();
             if (cell[0] == L';' || cell[0] == L'#' || wcscmp(cell, L"") == 0) {
@@ -168,7 +168,7 @@ void LoadColorPalette() {
         sprintf(path, "database/cosedit/palette/db_eff_palette_name_table_xx.u16");
         int size;
         char* data = atn::Loader::sInstance->ReadFile(path, &size, 0x20);
-        atn::CsvU csv((wchar_t*)data, size / 2);
+        atn::CsvU csv((wchar_t*)data, size / sizeof(wchar_t));
         while (csv.NextLine()) {
             const wchar_t* cell = csv.GetNextCell();
             if (cell[0] == L';' || cell[0] == L'#' || wcscmp(cell, L"") == 0) {

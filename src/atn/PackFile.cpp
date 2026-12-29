@@ -16,19 +16,19 @@ namespace {
 // Head of the directory tree. The directories, the offsets of the directory names, those of the file names and the
 // names follow. The names are descriptive.
 struct DirectoryHeader {
-    int mUnk00;     // +0x00, never used
-    int mUnk04;     // +0x04, never used
-    int mDirCount;   // +0x08
-    int mFileCount;  // +0x0C
+    tns::BE<int> mUnk00;      // +0x00, never used
+    tns::BE<int> mUnk04;      // +0x04, never used
+    tns::BE<int> mDirCount;   // +0x08
+    tns::BE<int> mFileCount;  // +0x0C
 };
 
 struct Directory {
-    int mUnk00;      // +0x00, never used
-    int mUnk04;      // +0x04, never used
-    int mFirstDir;   // +0x08
-    int mDirCount;   // +0x0C
-    int mFirstFile;  // +0x10
-    int mFileCount;  // +0x14
+    tns::BE<int> mUnk00;      // +0x00, never used
+    tns::BE<int> mUnk04;      // +0x04, never used
+    tns::BE<int> mFirstDir;   // +0x08
+    tns::BE<int> mDirCount;   // +0x0C
+    tns::BE<int> mFirstFile;  // +0x10
+    tns::BE<int> mFileCount;  // +0x14
 };
 
 }  // namespace
@@ -49,7 +49,7 @@ PackFile::PackFile(const char* name, const char* headerName, int flags)
             mEntries = 0;
             return;
         }
-        mEntryCount = *(const int*)mHeader.GetBuffer();
+        mEntryCount = tns::be_load<int>(mHeader.GetBuffer());
         mEntries = (const Entry*)(mHeader.GetBuffer() + 4);
         if (mEntryCount <= 0) {
             return;
@@ -130,9 +130,9 @@ int PackFile::ListFiles(FileList* list, const char* path, const char* extension,
         const char* names = (const char*)(header + 1);
         const Directory* dirs = (const Directory*)names;
         names += header->mDirCount * sizeof(Directory);
-        const int* dirNames = (const int*)names;
+        const tns::BE<int>* dirNames = (const tns::BE<int>*)names;
         names += header->mDirCount * sizeof(int);
-        const int* fileNames = (const int*)names;
+        const tns::BE<int>* fileNames = (const tns::BE<int>*)names;
         names += header->mFileCount * sizeof(int);
 
         const char* rest = path;
@@ -205,7 +205,7 @@ int PackFile::UpdateHeader() {
                 mEntryCount = 0;
                 mEntries = 0;
             } else {
-                mEntryCount = *(const int*)mHeader.GetBuffer();
+                mEntryCount = tns::be_load<int>(mHeader.GetBuffer());
                 mEntries = (const Entry*)(mHeader.GetBuffer() + 4);
             }
         }

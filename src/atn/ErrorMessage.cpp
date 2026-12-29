@@ -6,6 +6,8 @@
 #include <std/basic_string.h>
 #include <string.h>
 
+#include <revolution/OS.h>
+
 namespace atn {
 
 ErrorMessage* ErrorMessage::instance_;
@@ -17,6 +19,8 @@ void ErrorMessage::Create() {
 }
 
 void ErrorMessage::AddError(const char* text) {
+    // Also in the log: the list on the screen is off by default.
+    OSReport("[error] %s\n", text);
     if (!mMessages.full()) {
         MessageInfo info;
         info.mTime = 300;

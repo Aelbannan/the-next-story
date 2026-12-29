@@ -14,6 +14,8 @@
 
 #include <string.h>
 
+#include <tns/endian.hpp>
+
 namespace atn {
 
 namespace {
@@ -34,7 +36,7 @@ public:
 
     template <typename T>
     void Read(T& value) {
-        memcpy(&value, mFile + mPosition, sizeof(T));
+        value = tns::be_load<T>(mFile + mPosition);
         mPosition += sizeof(T);
     }
     template <typename T>
@@ -46,9 +48,12 @@ public:
     }
     void Read(wchar_t* buffer, int num) {
         // Inferred: the guard before the loop of atn::ReadLayout is made for a local that has the address of mPosition.
+        // The characters have 16 bits in the file, wchar_t may have more.
         int& position = mPosition;
-        memcpy(buffer, mFile + position, num * sizeof(wchar_t));
-        position += num * sizeof(wchar_t);
+        for (int i = 0; i < num; i++) {
+            buffer[i] = tns::be_load<u16>(mFile + position);
+            position += sizeof(u16);
+        }
     }
     template <typename T>
     void Read(const char* name, T& value);
