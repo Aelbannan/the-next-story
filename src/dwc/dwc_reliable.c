@@ -50,13 +50,13 @@ BOOL DWCi_ProcessReliableQueue(void) {
     return DWCi_ProcessReliableQueueEx(gt2Send);
 }
 
-BOOL DWCi_ProcessReliableQueueEx(DWCReliableSendCallback send) {
+BOOL DWCi_ProcessReliableQueueEx(DWCReliableSendCallback sendCallback) {
     DWCReliableQueueNode* entry;
     int retry;
 
     for (entry = s_reliable_queue.head; entry != NULL; entry = entry->next) {
         for (retry = 0; retry < RETRY_MAX; retry++) {
-            if (send(entry->connection, entry->buffer, entry->size, GT2True) == GT2Success) {
+            if (sendCallback(entry->connection, entry->buffer, entry->size, GT2True) == GT2Success) {
                 s_reliable_queue.size -= entry->size;
                 DWC_Free(DWC_ALLOCTYPE_BASE, entry->buffer, entry->size);
                 entry->buffer = NULL;

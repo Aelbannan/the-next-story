@@ -42,6 +42,12 @@ material. Keep them in a directory outside of it.
 | `assert` | Fails unless all conditions hold now. |
 | `screenshot` | Saves the game's next picture. With `"golden": true` it is compared with `<goldens>/<scenario>/<screenshot>.png`. `min_ssim` is 0.95 by default. `region` is the part to compare, `[left, top, right, bottom]` from 0 to 1. |
 | `set_config` | Changes settings while the game runs, e.g. `{"aspect": "auto"}`. |
+| `new_game` | `true`: from the title, starts a new game and skips its opening. |
+| `load_save` | `true`: from the title, loads the save that the menu offers first, or that of `slot`. 0 is the automatic save. |
+| `jump` | Goes to a map, e.g. `"dg008_01"`, and waits until the party stands on it. `position` is `[x, y, z]`, by default where the map starts; `yaw` is in degrees; `chapter` is set before. |
+| `set_chapter` | Changes the chapter, e.g. `102000`. |
+| `play_event` | Plays a scene of the story by its number or the name of its file, and waits until it starts. `point` is a place of the map. |
+| `skip_events` | `true`: skips events, movies, messages and tutorials until the party can move. |
 
 Every step can have a `comment`. A scenario can also have:
 
@@ -56,6 +62,7 @@ Advice:
 
 - **Wait for a state instead of counting frames.** Loading takes real time, so the number of frames
   that it takes differs between runs. Count only for animations that follow a state.
+- **`game.busy` is empty when the party can move.** `jump`, `set_chapter` and `play_event` fail otherwise.
 - **Hold a button for about 8 frames**, then let a few pass without it.
 - **Compare a region that stands still.** What moves by itself, like the scene behind the title menu, differs
   between two good runs.
@@ -93,7 +100,8 @@ END
 python tests/scenarios/live.py stop
 ```
 
-`game` is the `Session` of `run_scenarios.py`. Variables stay for the next `run`, and an error does not end the game.
+With `--save <directory>` it loads the save of a copy of that directory, and is ready on its map. `game` is the
+`Session` of `run_scenarios.py`, which has a method for every step above. Variables stay for the next `run`, and an error does not end the game.
 `--name` gives a second game a name of its own. It ends by itself after 30 minutes without a `run`.
 
 ### Comparing a setting off and on
@@ -130,7 +138,21 @@ tests.
 | `{"cmd": "wait_until", "until": {"game.title_menu": true}, "timeout_frames": 3600}` | when it holds, or with an error |
 | `{"cmd": "screenshot", "path": "/tmp/out.png", "timeout_frames": 600}` | when the file is written |
 | `{"cmd": "set_config", "key": "aspect", "value": "auto"}` | at once |
+| `{"cmd": "jump", "map": "dg008_01", "position": [0, 20, -540], "yaw": 90, "chapter": 102000, "timeout_frames": 3600}` | when the leader stands there, or with an error |
+| `{"cmd": "set_chapter", "value": 102000}` | at once |
+| `{"cmd": "play_event", "event": 405, "point": 0, "timeout_frames": 3600}` | when the event starts |
 | `{"cmd": "quit"}` | at once; then the game ends with exit code 0 |
+
+A `jump` changes the map as the scripts of the game do. All of its fields are optional, but it needs one of `map`,
+`position` and `yaw`. On the map that is there already, `position` and `yaw` only move the leader, unless the chapter
+changes. It skips the event that a map may start with, as far as the game allows that; if one still waits for a button,
+the timeout names it. `Session.jump` presses these buttons too.
+
+`event` is a number, or the name of a file like `dungeon/dg004/ev0405`, which `event_name` shows. The game's movies (`.thp`) belong to events, so there is no
+command for them: 405 plays the first one. After a timeout, what the game does already goes on.
+
+There is no command for the party. The game has none either: the points and the scripts of a map decide with the chapter
+who comes along, and a changed party would break them.
 
 Buttons: `a b x y plus minus home l r zl zr up down left right`. Sticks are `[x, y]` from -1 to 1, with y up.
 Input adds to that of real controllers. A screenshot is the game's own picture, without the settings
@@ -139,8 +161,10 @@ window. Relative paths are relative to the game's working directory.
 ```json
 {"ok": true, "frame": 1908, "copy_count": 1650, "ui_open": false, "window": [1280, 720],
  "game": {"running": true, "boot_frames": 1630, "sequence": "<name>", "title_screen": true, "title_state": "menu",
-          "title_menu": true, "title_choice": 0, "task": "", "loading": false, "map": "", "chapter": 0,
-          "event": "", "movie": false, "in_battle": false, "members": [], "free_memory": [1024, 8192]}}
+          "title_menu": true, "title_choice": 0, "menu": "title_load", "save_slot": -1, "save_slot_used": false,
+          "busy": "title", "task": "", "loading": false, "map": "", "chapter": 0,
+          "event": "", "event_name": "", "movie": false, "in_battle": false, "members": [], "cameras": [], "enemies": 0,
+          "nearest_enemy": [], "free_memory": [1024, 8192]}}
 ```
 
 If `ok` is false there is an `error`. An `id` in the request comes back in the reply.
@@ -149,11 +173,18 @@ If `ok` is false there is an `error`. An `id` in the request comes back in the r
 | --- | --- |
 | `sequence` | What the game is at, e.g. its title or the play |
 | `title_state` | What waits for a button: `logo` (the white screen), `push` (with the scene behind it), `menu`, or empty |
+| `menu` | What a button acts on now: `title_logo`, `title_push`, `title_load`, `title_new_game`, `title_multiplayer`; in a menu of saves `load_slots`, `load_yes`, `load_no`, `load_warning`, the same with `save_`, `saved`, `delete_yes`, `delete_no`, `deleted`; or empty |
+| `save_slot`, `save_slot_used` | The slot with the cursor, and whether there is a save in it |
+| `busy` | Why the party cannot be moved or sent elsewhere: `title`, `loading`, `event`, `movie`, `tutorial`, `message`, `script`, `fade`, `locked`, `game_over`, `multiplayer`, or a `task`. Empty if it can, also in a battle |
 | `task` | State of the play, e.g. `play`, `event`, `camp_menu`, `tutorial`; empty outside of it |
 | `map` | Named as its files, e.g. `dg004_01` |
+| `chapter` | Act * 100000 + chapter * 1000 + step. The game has no other progress of the story |
 | `event` | Number of the scene of the story that plays, or empty |
-| `members` | The party on the map, the leader first, with `id`, `position`, `hp` and `hp_ratio` |
+| `event_name` | The name of its file |
+| `members` | The party on the map, the leader first, with `id`, `active`, `position`, `yaw` in degrees, `hp` and `hp_ratio`. Those that are not active wait for the story |
+| `cameras` | Position and target of the camera, 6 numbers; empty while loading |
+| `enemies`, `nearest_enemy` | How many are alive and active, and the position of the nearest one, or `[]` |
 | `free_memory` | The largest free piece of MEM1 and of MEM2, in KB |
 
 To add a field, extend `GameState` in `src/tns/test_rpc/test_rpc.hpp`, the state in `test_rpc.cpp` and `getState`
-in `game_commands.cpp`.
+in `game_commands.cpp`. The commands that steer the game are there too.

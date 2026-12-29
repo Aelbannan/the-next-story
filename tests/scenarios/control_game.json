@@ -1,0 +1,25 @@
+{
+  "name": "control_game",
+  "description": "Starts a new game and uses the commands that steer it: jumps, a chapter, an event and a movie.",
+  "steps": [
+    {"new_game": true},
+    {"assert": {"game.map": "dg004_01", "game.chapter": 101000, "game.busy": "", "game.menu": ""}},
+    {"screenshot": "cave"},
+    {"jump": "dg008_01", "chapter": 102000},
+    {"assert": {"game.map": "dg008_01", "game.chapter": 102000, "game.busy": ""}},
+    {"screenshot": "road"},
+    {"jump": "dg008_01", "position": [-1.8, 19.8, -540], "yaw": 180},
+    {"step": 30},
+    {"screenshot": "road_back"},
+    {"play_event": 405},
+    {"assert": {"game.event": "405"}},
+    {"wait_until": {"game.movie": true}, "timeout_frames": 1200},
+    {"step": 200},
+    {"screenshot": "movie"},
+    {"skip_events": true},
+    {"set_chapter": 106000},
+    {"jump": "tw01_01"},
+    {"assert": {"game.map": "tw01_01", "game.chapter": 106000, "game.busy": "", "game.loading": false}},
+    {"screenshot": "town"}
+  ]
+}

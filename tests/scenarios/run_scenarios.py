@@ -24,9 +24,12 @@ HERE = Path(__file__).resolve().parent
 
 # Names end up in paths
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+MAP = re.compile(r"(wd\d{3}|tw\d{2}|dg\d{3})_\d{2}")
 LISTENING = re.compile(r"\[test_rpc\] listening on 127\.0\.0\.1:(\d+)")
 
 DEFAULT_MIN_SSIM = 0.95
+MAX_CHAPTER = 999999
+SAVE_SLOTS = 17  # with 0, the automatic save
 DEFAULT_TIMEOUT = 300  # seconds for one command, however many frames it takes
 
 # What the player has set must not change the result
@@ -46,6 +49,12 @@ STEP_KEYS = {
     "assert": set(),
     "screenshot": {"golden", "min_ssim", "region", "timeout_frames"},
     "set_config": set(),
+    "jump": {"position", "yaw", "chapter", "timeout_frames"},
+    "set_chapter": set(),
+    "play_event": {"point", "timeout_frames"},
+    "load_save": {"slot"},
+    "new_game": set(),
+    "skip_events": set(),
 }
 SCENARIO_KEYS = {"name", "description", "config", "save", "timeout_seconds", "steps"}
 
@@ -191,6 +200,178 @@ class Session:
         reply = self.request({"cmd": "wait_until", "until": conditions, **options})
         allowed = {k: v for k, v in options.items() if k in STEP_KEYS["wait_until"]}
         self.steps.append({"wait_until": conditions, **allowed})
+        return reply
+
+    def load_save(self, slot=None):
+        """From the title: loads the save of that slot, or the one that the menu offers first, and waits until the
+        party stands on the map. Slot 0 is the automatic save."""
+        done = {"load_save": True, **({} if slot is None else {"slot": slot})}
+        self._pass_title("title_load")
+        self._press("a", "title_load")
+        self._choose_slot(slot)
+        for _ in range(10):
+            menu = self.state()["game"]["menu"]
+            if menu == "load_yes":
+                self._press("a", menu, wait=False)
+                break
+            if menu not in ("load_slots", "load_no"):
+                raise ScenarioFailure(f"the save did not load: the menu is at '{menu}'")
+            self._press("up" if menu == "load_no" else "a", menu)
+        else:
+            raise ScenarioFailure(f"the save did not load: the menu is at '{menu}'")
+        self._await_play()
+        return self._record(done)
+
+    def new_game(self):
+        """From the title: starts a new game and skips its opening, until the party stands on the first map."""
+        self._pass_title("title_new_game")
+        self._press("a", "title_new_game", wait=False)
+        self._await_play()
+        return self._record({"new_game": True})
+
+    def skip_events(self):
+        """Skips events, movies, messages and tutorials, until the party can move. Some parts cannot be skipped."""
+        self._await_play()
+        return self._record({"skip_events": True})
+
+    def _record(self, step):
+        """Instead of the presses that it took. They would not fit another run."""
+        self.steps.append(step)
+        return self.state()
+
+    def _send(self, command, **options):
+        """For steps that belong to a larger one, which records itself."""
+        return self.request({"cmd": command, **options})
+
+    def _press(self, button, menu, wait=True):
+        """Presses the button until the menu has left that place, and returns the next one."""
+        for _ in range(5):
+            self._send("step", frames=8, buttons=[button])
+            # A press can get lost while something moves
+            game = self._send("step", frames=24)["game"]
+            if game["menu"] != menu:
+                if not wait:
+                    return game["menu"]
+                return self._await_menu()
+        raise ScenarioFailure(f"the button {button} does nothing in the menu '{menu}'")
+
+    def _await_menu(self):
+        until = {"game.menu": {"ne": ""}}
+        return self._send("wait_until", until=until, timeout_frames=20000)["game"]["menu"]
+
+    def _pass_title(self, entry):
+        """Up to that entry of the title's menu."""
+        for _ in range(20):
+            menu = self._await_menu()
+            if menu == entry:
+                return
+            if menu in ("title_logo", "title_push"):
+                self._press("a", menu)
+            elif menu == "title_new_game" and self.state()["game"]["title_choice"] == 0:
+                raise ScenarioFailure("there is no save to load: the title offers a new game first")
+            elif menu in ("title_load", "title_new_game", "title_multiplayer"):
+                self._press("right", menu)
+            else:
+                break
+        raise ScenarioFailure(f"the title is at '{menu}' instead of '{entry}'")
+
+    def _choose_slot(self, slot):
+        """Puts the cursor on that slot, or on the first with a save, beginning with the one where the cursor is."""
+        if slot is None:
+            # The upper row of both pages, slot 0 on the last page, and the lower row
+            slots = [self._read_slot()["save_slot"], *range(1, 5), *range(9, 13), 0, *range(5, 9), *range(13, 17)]
+        else:
+            slots = [slot]
+        for number in slots:
+            if self._go_to_slot(number)["save_slot_used"]:
+                return
+        raise ScenarioFailure("there is no save" + ("" if slot is None else f" in slot {slot}"))
+
+    def _read_slot(self):
+        return self._send("wait_until", until={"game.menu": "load_slots"}, timeout_frames=1200)["game"]
+
+    def _go_to_slot(self, slot):
+        """Slots 1 to 16 are on two pages with two rows of four. Slot 0 is alone on the last page."""
+        def is_lower(number):
+            return number != 0 and (number - 1) % 8 >= 4
+
+        for _ in range(40):
+            game = self._read_slot()
+            current = game["save_slot"]
+            if current == slot:
+                return game
+            # Slot 0 can be reached from both rows, but leads to the upper one
+            change_row = 0 not in (slot, current) and is_lower(slot) != is_lower(current)
+            self._send("step", frames=4, buttons=["down" if change_row else "right"])
+            self._send("step", frames=20)
+        raise ScenarioFailure(f"the cursor does not get to slot {slot}")
+
+    def _await_play(self):
+        ready = 0  # the scripts of a map may start something a few frames after it is there
+        for _ in range(400):
+            game = self._send("step", frames=30)["game"]
+            ready = ready + 1 if game["busy"] == "" else 0
+            if ready == 2:
+                return
+            if game["menu"] == "load_warning":
+                raise ScenarioFailure("the game cannot load this save")
+            # The buttons of the classic controller
+            buttons = ()
+            if game["busy"] in ("event", "movie") or game["task"] == "tutorial":
+                buttons = ("a", "y")  # the first shows the hint, the second skips. Without a video "a" is enough
+            elif game["busy"] == "tutorial":
+                buttons = ("plus",)  # the small window over the play
+            elif game["busy"] in ("message", "learn_result"):
+                buttons = ("a",)
+            elif game["menu"] == "save_slots":
+                # A press that came as the event ended has opened it, if the party stands at a save point
+                buttons = ("b",)
+            for button in buttons:
+                self._send("step", frames=6, buttons=[button])
+                if self._send("step", frames=6)["game"]["busy"] != game["busy"]:
+                    break
+        raise ScenarioFailure(f"the play did not start: the game is busy with '{game['busy']}'")
+
+    def jump(self, map=None, **options):
+        """Goes to a map, named like "dg008_01", and waits until the party stands on it.
+
+        Options are position, yaw in degrees, chapter and timeout_frames. Without a position it is the place where
+        the map starts. On the same map, position and yaw only move the leader. Skips the events, messages and
+        tutorials that a map may start with.
+        """
+        if "position" in options:
+            options["position"] = list(options["position"])
+        try:
+            reply = self.request({"cmd": "jump", **({} if map is None else {"map": map}), **options})
+        except RpcError as error:
+            # The game skips what it can by itself. The rest waits for a button
+            if not re.search(r"waiting for: (event|movie|message|tutorial|learn_result)$", error.reply["error"]):
+                raise
+            self._await_play()
+            reply = self.state()
+            if map is not None and reply["game"]["map"] != map:
+                raise ScenarioFailure(f"the story of {map} went on to {reply['game']['map']}") from None
+            place = {k: v for k, v in options.items() if k in ("position", "yaw")}
+            if place:
+                reply = self._send("jump", **place)
+        allowed = {k: v for k, v in options.items() if k in STEP_KEYS["jump"]}
+        self.steps.append({"jump": reply["game"]["map"] if map is None else map, **allowed})
+        return reply
+
+    def set_chapter(self, value):
+        """Act * 100000 + chapter * 1000 + step. What is on the map already stays: use jump(chapter=...) for that."""
+        reply = self.request({"cmd": "set_chapter", "value": value})
+        self.steps.append({"set_chapter": value})
+        return reply
+
+    def play_event(self, event, **options):
+        """Plays a scene of the story, by its number or the name of its file, and waits until it starts.
+
+        The movies are such events too. Options are point, a place of the map, and timeout_frames.
+        """
+        reply = self.request({"cmd": "play_event", "event": event, **options})
+        allowed = {k: v for k, v in options.items() if k in STEP_KEYS["play_event"]}
+        self.steps.append({"play_event": event, **allowed})
         return reply
 
     def set_config(self, settings):
@@ -393,6 +574,10 @@ def is_frame_count(value):
     return isinstance(value, int) and not isinstance(value, bool) and value > 0
 
 
+def is_whole(value, least, most):
+    return isinstance(value, int) and not isinstance(value, bool) and least <= value <= most
+
+
 def validate(scenario):
     """The buttons and the names in conditions are left to the game, which knows them."""
     expect(isinstance(scenario, dict), "a scenario has to be an object")
@@ -432,6 +617,24 @@ def validate(scenario):
             expect(isinstance(region, list) and len(region) == 4 and all(map(is_number, region))
                    and 0 <= region[0] < region[2] <= 1 and 0 <= region[1] < region[3] <= 1,
                    f"{where}: region has to be [left, top, right, bottom], from 0 to 1")
+        elif kind == "jump":
+            expect(isinstance(value, str) and MAP.fullmatch(value), f"{where}: jump needs a map like dg008_01")
+            position = step.get("position", [0, 0, 0])
+            expect(isinstance(position, list) and len(position) == 3 and all(map(is_number, position)),
+                   f"{where}: position has to be [x, y, z]")
+            expect(is_number(step.get("yaw", 0)), f"{where}: bad yaw")
+            expect(is_whole(step.get("chapter", 1), 1, MAX_CHAPTER), f"{where}: bad chapter")
+        elif kind == "set_chapter":
+            expect(is_whole(value, 1, MAX_CHAPTER),
+                   f"{where}: set_chapter has to be a whole number from 1 to {MAX_CHAPTER}")
+        elif kind == "play_event":
+            expect(is_whole(value, 1, 99999) or (isinstance(value, str) and value),
+                   f"{where}: play_event needs the number or the name of an event")
+            expect(is_whole(step.get("point", 0), 0, MAX_CHAPTER), f"{where}: bad point")
+        elif kind in ("load_save", "new_game", "skip_events"):
+            expect(value is True, f"{where}: {kind} has to be true")
+            expect(is_whole(step.get("slot", 0), 0, SAVE_SLOTS - 1),
+                   f"{where}: slot has to be a whole number from 0 to {SAVE_SLOTS - 1}")
         elif kind == "set_config":
             expect(isinstance(value, dict) and value
                    and all(isinstance(setting, str) for setting in value.values()),
@@ -486,6 +689,19 @@ def run_step(game, step, scenario, args, output):
         return f"holds at frame {game.check(step['assert'])['frame']}"
     if "set_config" in step:
         return f"done at frame {game.set_config(step['set_config'])['frame']}"
+    options = {k: v for k, v in step.items() if k in ("position", "yaw", "chapter", "point", "slot", "timeout_frames")}
+    if "jump" in step:
+        return f"there at frame {game.jump(step['jump'], **options)['frame']}"
+    if "set_chapter" in step:
+        return f"done at frame {game.set_chapter(step['set_chapter'])['frame']}"
+    if "play_event" in step:
+        return f"plays at frame {game.play_event(step['play_event'], **options)['frame']}"
+    if "load_save" in step:
+        return f"loaded at frame {game.load_save(**options)['frame']}"
+    if "new_game" in step:
+        return f"started at frame {game.new_game()['frame']}"
+    if "skip_events" in step:
+        return f"over at frame {game.skip_events()['frame']}"
     return take_screenshot(game, step, scenario, args, output)
 
 
@@ -523,8 +739,8 @@ def run_scenario(scenario, args):
 def record(args):
     """Passes requests from stdin on to the game and replies to stdout, then writes the scenario.
 
-    Besides the game's own commands there is {"cmd": "assert", "that": {...}}. Only what succeeds is
-    recorded.
+    Besides the game's own commands there are {"cmd": "assert", "that": {...}}, load_save, new_game and
+    skip_events. Only what succeeds is recorded.
     """
     with Session(args.binary, args.disc, realtime=args.realtime) as game:
         print(json.dumps(game.state()), flush=True)
@@ -548,6 +764,18 @@ def record(args):
                         reply = game.check(request.pop("that"))
                     elif command == "set_config":
                         reply = game.set_config({request["key"]: request["value"]})
+                    elif command == "jump":
+                        reply = game.jump(request.pop("map", None), **request)
+                    elif command == "set_chapter":
+                        reply = game.set_chapter(request.pop("value"))
+                    elif command == "play_event":
+                        reply = game.play_event(request.pop("event"), **request)
+                    elif command == "load_save":
+                        reply = game.load_save(**request)
+                    elif command == "new_game":
+                        reply = game.new_game()
+                    elif command == "skip_events":
+                        reply = game.skip_events()
                     else:
                         reply = game.request({"cmd": command, **request})
                 except RpcError as error:

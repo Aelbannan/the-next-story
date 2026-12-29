@@ -19,7 +19,7 @@ BOOL DWCi_IsReliableQueueFree(void); // TRUE if there is room for more
 
 // Send what is queued. TRUE if the queue is empty afterwards.
 BOOL DWCi_ProcessReliableQueue(void);
-BOOL DWCi_ProcessReliableQueueEx(DWCReliableSendCallback send);
+BOOL DWCi_ProcessReliableQueueEx(DWCReliableSendCallback sendCallback);
 
 // Adds a message. FALSE if there is no memory or no room for it.
 BOOL DWCi_InsertReliableQueue(GT2Connection connection, const void* data, int size);

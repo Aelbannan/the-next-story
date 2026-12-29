@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Keeps one game open and runs pieces of Python in it, so that a new try does not need a new start.
 
-    python tests/scenarios/live.py start --binary <TheNextStory> --disc game.rvz
+    python tests/scenarios/live.py start --binary <TheNextStory> --disc game.rvz [--save <directory>]
     python tests/scenarios/live.py run <<'END'
     game.step(8, buttons=["a"])
     game.screenshot("title.png")
@@ -11,6 +11,7 @@
 `run` takes the code from stdin and prints what it prints. `game` is the Session of run_scenarios.py, and `compare`
 is below. Variables and functions stay for the next `run`. An error ends the piece of code, not the game.
 
+With --save the game loads the save and is ready on its map, otherwise it waits in the title.
 The game ends by itself after 30 minutes without a `run`.
 """
 
@@ -204,7 +205,10 @@ def serve(args):
             listener.game = game
             if listener.is_stopping.is_set():
                 return
-            game.wait_until({"game.title_screen": True}, timeout_frames=20000)
+            if args.save:
+                game.load_save()
+            else:
+                game.wait_until({"game.title_screen": True}, timeout_frames=20000)
             names = {"game": game, "compare": compare, "Path": Path, "RpcError": RpcError}
             listener.set_ready()
             idle_since = time.monotonic()
@@ -299,7 +303,7 @@ def main():
         if command in ("start", "serve"):
             options.add_argument("--binary", required=True)
             options.add_argument("--disc", default=os.environ.get("TNS_DISC_IMAGE"))
-            options.add_argument("--save", help="save directory, of which a copy is used")
+            options.add_argument("--save", help="save directory, of which a copy is loaded")
             options.add_argument("--config", action="append", default=[], metavar="KEY=VALUE")
             options.add_argument("--realtime", action="store_true", help="at the speed of the Wii")
     args = parser.parse_args()

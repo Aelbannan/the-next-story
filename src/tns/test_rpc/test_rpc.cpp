@@ -36,6 +36,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -318,6 +319,10 @@ void writeJson(std::string& out, const Json& value) {
         out += value.boolean ? "true" : "false";
         break;
     case Json::Type::Number: {
+        if (!std::isfinite(value.number)) {
+            out += "null"; // JSON has neither NaN nor infinity
+            break;
+        }
         char text[32];
         std::snprintf(text, sizeof(text), "%.15g", value.number);
         out += text;
@@ -481,8 +486,11 @@ bool takeLine(std::string& line) {
 constexpr uint32_t kMaxFrames = 1000000;
 constexpr uint32_t kDefaultWaitFrames = 3600;
 constexpr uint32_t kDefaultScreenshotFrames = 600;
+constexpr int kMaxChapter = 999999; // GameTask::SetChapterNo warns about more
+constexpr int kMaxEvent = 99999;
+constexpr double kMaxCoordinate = 100000.0;
 
-enum class Activity { None, Step, WaitUntil, Screenshot };
+enum class Activity { None, Step, WaitUntil, Screenshot, Command };
 enum class CaptureStep { Wanted, Started, Failed };
 
 Host s_hostCalls = {}; // Winsock has a macro s_host
@@ -502,6 +510,8 @@ CaptureStep s_capture = CaptureStep::Wanted;
 
 bool s_quit = false;
 
+constexpr const char* kNotStarted = "the game has not started";
+
 Json getState() {
     uint32_t width = 0, height = 0;
     s_hostCalls.getWindowSize(width, height);
@@ -517,27 +527,40 @@ Json getState() {
     game.add("title_state", Json(state.titleState));
     game.add("title_menu", Json(state.titleMenu));
     game.add("title_choice", Json(static_cast<double>(state.titleChoice)));
+    game.add("menu", Json(state.menu));
+    game.add("save_slot", Json(static_cast<double>(state.saveSlot)));
+    game.add("save_slot_used", Json(state.saveSlotUsed));
+    game.add("busy", Json(state.busy));
     game.add("task", Json(state.task));
     game.add("loading", Json(state.loading));
     game.add("map", Json(state.map));
     game.add("chapter", Json(state.chapter));
     game.add("event", Json(state.event));
+    game.add("event_name", Json(state.eventName));
     game.add("movie", Json(state.movie));
     game.add("in_battle", Json(state.inBattle));
+    const auto toArray = [](const std::vector<float>& values) {
+        Json array = Json::array();
+        for (const float value : values) {
+            array.items.emplace_back(static_cast<double>(value));
+        }
+        return array;
+    };
     Json members = Json::array();
     for (const MemberState& memberState : state.members) {
-        Json position = Json::array();
-        for (const float value : memberState.position) {
-            position.items.emplace_back(static_cast<double>(value));
-        }
         Json member = Json::object();
         member.add("id", Json(static_cast<double>(memberState.id)));
-        member.add("position", std::move(position));
+        member.add("active", Json(memberState.active));
+        member.add("position", toArray({std::begin(memberState.position), std::end(memberState.position)}));
+        member.add("yaw", Json(static_cast<double>(memberState.yaw)));
         member.add("hp", Json(static_cast<double>(memberState.hp)));
         member.add("hp_ratio", Json(static_cast<double>(memberState.hpRatio)));
         members.items.push_back(std::move(member));
     }
     game.add("members", std::move(members));
+    game.add("cameras", toArray(state.cameras));
+    game.add("enemies", Json(state.enemies));
+    game.add("nearest_enemy", toArray(state.nearestEnemy));
     Json freeMemory = Json::array();
     for (const uint32_t size : state.freeMemory) {
         freeMemory.items.push_back(Json(size));
@@ -558,6 +581,9 @@ void releaseInput() { input_aurora::setOverride({}); }
 void disconnect() {
     if (s_activity == Activity::Screenshot && s_capture == CaptureStep::Started) {
         s_hostCalls.cancelCapture();
+    }
+    if (s_activity == Activity::Command) {
+        s_game.cancel();
     }
     s_activity = Activity::None;
     releaseInput();
@@ -734,6 +760,73 @@ bool readInput(const Json& request, input_aurora::Override& out, std::string& er
            readStick(request, "rstick", out.rightStick, error);
 }
 
+bool readNumber(const Json& value, double limit, float& out) {
+    out = static_cast<float>(value.number);
+    return value.type == Json::Type::Number && std::abs(value.number) <= limit;
+}
+
+// `out` stays as it is without the value.
+bool readWhole(const Json& request, const char* name, int least, int most, int& out, std::string& error) {
+    const Json* value = request.find(name);
+    if (value == nullptr) {
+        return true;
+    }
+    if (value->type != Json::Type::Number || value->number != std::floor(value->number) || value->number < least ||
+        value->number > most) {
+        error = std::string(name) + " has to be a whole number from " + std::to_string(least) + " to " +
+                std::to_string(most);
+        return false;
+    }
+    out = static_cast<int>(value->number);
+    return true;
+}
+
+bool readJump(const Json& request, Jump& out, std::string& error) {
+    if (const Json* map = request.find("map")) {
+        if (map->type != Json::Type::String || map->string.empty()) {
+            error = "map has to be a name like dg004_01";
+            return false;
+        }
+        out.map = map->string;
+    }
+    if (const Json* position = request.find("position")) {
+        out.hasPosition = position->type == Json::Type::Array && position->items.size() == 3;
+        for (size_t i = 0; out.hasPosition && i < 3; i++) {
+            out.hasPosition = readNumber(position->items[i], kMaxCoordinate, out.position[i]);
+        }
+        if (!out.hasPosition) {
+            error = "position has to be [x, y, z]";
+            return false;
+        }
+    }
+    if (const Json* yaw = request.find("yaw")) {
+        out.hasYaw = readNumber(*yaw, 360.0, out.yaw);
+        if (!out.hasYaw) {
+            error = "yaw has to be a number of degrees";
+            return false;
+        }
+    }
+    if (out.map.empty() && !out.hasPosition && !out.hasYaw) {
+        error = "a jump needs a map, a position or a yaw";
+        return false;
+    }
+    return readWhole(request, "chapter", 1, kMaxChapter, out.chapter, error);
+}
+
+// Its number, or the name of its file
+bool readEvent(const Json& request, int& id, std::string& name, std::string& error) {
+    const Json* event = request.find("event");
+    if (event != nullptr && event->type == Json::Type::String && !event->string.empty()) {
+        name = event->string;
+        return true;
+    }
+    if (event == nullptr || event->type != Json::Type::Number) {
+        error = "event has to be a number or a name";
+        return false;
+    }
+    return readWhole(request, "event", 1, kMaxEvent, id, error);
+}
+
 void startActivity(Activity activity, uint32_t frames) {
     s_activity = activity;
     s_startFrame = s_frame;
@@ -804,6 +897,35 @@ void handle(const std::string& line) {
             }
             reply("");
         }
+    } else if (command == "jump") {
+        Jump jump;
+        if (readJump(request, jump, error) &&
+            readFrames(request, "timeout_frames", kDefaultWaitFrames, frames, error)) {
+            error = s_game.startJump != nullptr ? s_game.startJump(jump) : kNotStarted;
+            if (error.empty()) {
+                startActivity(Activity::Command, frames);
+            }
+        }
+    } else if (command == "set_chapter") {
+        int chapter = 0;
+        if (request.find("value") == nullptr) {
+            error = "value is missing";
+        } else if (readWhole(request, "value", 1, kMaxChapter, chapter, error)) {
+            error = s_game.setChapter != nullptr ? s_game.setChapter(chapter) : kNotStarted;
+            if (error.empty()) {
+                reply("");
+            }
+        }
+    } else if (command == "play_event") {
+        int id = 0, point = 0;
+        std::string name;
+        if (readEvent(request, id, name, error) && readWhole(request, "point", 0, kMaxChapter, point, error) &&
+            readFrames(request, "timeout_frames", kDefaultWaitFrames, frames, error)) {
+            error = s_game.startEvent != nullptr ? s_game.startEvent(id, name, point) : kNotStarted;
+            if (error.empty()) {
+                startActivity(Activity::Command, frames);
+            }
+        }
     } else if (command == "quit") {
         reply("");
         s_quit = true;
@@ -832,6 +954,17 @@ void updateActivity() {
             finish(error);
         } else if (isLate) {
             finish("timeout after " + std::to_string(s_frames) + " frames");
+        }
+        break;
+    }
+    case Activity::Command: {
+        std::string reason;
+        const Progress progress = s_game.getProgress(reason);
+        if (progress != Progress::Waiting) {
+            finish(progress == Progress::Done ? "" : reason);
+        } else if (isLate) {
+            s_game.cancel();
+            finish("timeout after " + std::to_string(s_frames) + " frames, waiting for: " + reason);
         }
         break;
     }
