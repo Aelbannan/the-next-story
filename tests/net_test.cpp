@@ -250,7 +250,7 @@ void testReliableChannel() {
         for (const ReliableChannel::Outgoing& outgoing : sender.collect(now)) {
             resent += outgoing.tries > 1 ? 1 : 0;
             for (int copies = random() % 10 < 3 ? 0 : 1 + random() % 2; copies > 0; copies--) {
-                there.insert({now + 20 + random() % 100, {outgoing.sequence, *outgoing.frame}});
+                there.insert({now + 20 + static_cast<int64_t>(random() % 100), {outgoing.sequence, *outgoing.frame}});
             }
         }
         while (!there.empty() && there.begin()->first <= now) {
@@ -262,7 +262,7 @@ void testReliableChannel() {
                 arrived++;
             }
             if (random() % 10 >= 3) {
-                back.insert({now + 20 + random() % 100, {receiver.getAck(), receiver.getAckBits()}});
+                back.insert({now + 20 + static_cast<int64_t>(random() % 100), {receiver.getAck(), receiver.getAckBits()}});
             }
         }
         while (!back.empty() && back.begin()->first <= now) {
