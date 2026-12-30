@@ -7,9 +7,12 @@ namespace tns_tests {
 
 inline int gFailures = 0;
 
-// Of config_test.cpp, button_glyphs_test.cpp, hud_scale_test.cpp, resolution_scale_test.cpp, save_format_test.cpp and thp_test.cpp
+// Of the files with these names, e.g. draw_distance_test.cpp
 void testConfig();
+void testDrawDistance();
+void testGraphicsPresets();
 void testHudScale();
+void testNormalizedView();
 void testButtonGlyphs();
 void testResolutionScale();
 void testSaveFormat();

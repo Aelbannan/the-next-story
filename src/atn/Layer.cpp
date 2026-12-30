@@ -39,7 +39,7 @@ void Layer3D::RenderDeferred(RenderCommand* list) {
 void Layer3D::Begin() {
     GraphicsDevice* device = GraphicsDevice::instance_;
     device->SetDefaultState();
-    device->SetProjectionMatrixPerspective(RenderManager::instance_->GetCamera().GetProjectionMtx());
+    device->SetProjectionMatrixPerspective(RenderManager::instance_->GetDrawCamera().GetProjectionMtx());
     device->SetRenderState(STATE_TYPE_CULL_BACK, 0);
     device->SetZMode(1, 2, 1);
     device->ApplyRenderStates();

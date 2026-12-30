@@ -118,6 +118,7 @@
 #include "gmk/Ocean.h"
 #include "gmk/ScriptParam.h"
 #include "gmk/WaitObject.h"
+#include "tns/draw_distance.hpp"
 
 // Argument of EventHookList::EVENT_HIT_FORCE, sizeof 0x24. The name is descriptive. The constructor (0x80151218) is
 // not declared.
@@ -4130,7 +4131,8 @@ void CharaTask::DrawRegister() {
         (atn::RenderManager::instance_->GetCamera().GetPosition() - mPosition).GetSquareLength();
     if (mCtrlMode != CONTROL_MODE_EVENT) {
         mModel.mBoundScale = 1.0f;
-        if ((IsNpc() || TownTask::instance_ != 0) && cameraSquareDistance > 360000.0f) {
+        if ((IsNpc() || TownTask::instance_ != 0) &&
+            cameraSquareDistance > tns::draw_distance::scaleSquareDistance(360000.0f)) {
             return;
         }
         if (GameTask::instance_ != 0 && GameTask::instance_->GetCamera().GetMode() != GameCamera::MODE_BIRD_VIEW) {

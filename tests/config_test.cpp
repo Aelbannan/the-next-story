@@ -57,7 +57,15 @@ bool isEqual(const Config& a, const Config& b) {
            a.windowWidth == b.windowWidth && a.windowHeight == b.windowHeight &&
            a.fpsOverlay == b.fpsOverlay && a.asyncShaders == b.asyncShaders &&
            a.hudScale == b.hudScale && a.texturePacks == b.texturePacks &&
-           a.texturePackDir == b.texturePackDir && a.buttonPrompts == b.buttonPrompts;
+           a.texturePackDir == b.texturePackDir && a.buttonPrompts == b.buttonPrompts &&
+           a.antiAliasing == b.antiAliasing && a.anisotropicFiltering == b.anisotropicFiltering &&
+           a.ambientOcclusion == b.ambientOcclusion && a.perPixelLighting == b.perPixelLighting &&
+           a.lodDistance == b.lodDistance && a.drawDistance == b.drawDistance &&
+           a.pictureFinish.glow == b.pictureFinish.glow &&
+           a.pictureFinish.sharpening == b.pictureFinish.sharpening &&
+           a.pictureFinish.brightness == b.pictureFinish.brightness &&
+           a.pictureFinish.contrast == b.pictureFinish.contrast &&
+           a.pictureFinish.saturation == b.pictureFinish.saturation;
 }
 
 Config makeUnusual() {
@@ -79,6 +87,13 @@ Config makeUnusual() {
     config.texturePacks = true;
     config.texturePackDir = "D:\\Packs #2 ; \xE3\x83\xA9";
     config.buttonPrompts = ButtonPrompts::PlayStation;
+    config.antiAliasing = AntiAliasing::Smaa;
+    config.anisotropicFiltering = AnisotropicFiltering::X8;
+    config.ambientOcclusion = AmbientOcclusion::Gtao;
+    config.perPixelLighting = true;
+    config.lodDistance = 2.25f;
+    config.drawDistance = 1.1f;
+    config.pictureFinish = {35, 40, 90, 110, 125};
     return config;
 }
 
@@ -320,6 +335,137 @@ void testPresentationSettings() {
     CHECK(parse("--hud-scale=300").error.empty()); // clamped, with a warning
 }
 
+void testGraphicsSettings() {
+    // The defaults are the picture of the Wii version
+    CHECK(Config().antiAliasing == AntiAliasing::Off);
+    CHECK(Config().anisotropicFiltering == AnisotropicFiltering::Off);
+    CHECK(Config().ambientOcclusion == AmbientOcclusion::Off);
+    CHECK(!Config().perPixelLighting);
+    CHECK(Config().lodDistance == 1.0f && Config().drawDistance == 1.0f);
+    CHECK(Config().pictureFinish.isVanilla());
+
+    CHECK(readIni("anti_aliasing = FXAA").antiAliasing == AntiAliasing::Fxaa);
+    CHECK(readIni("anti_aliasing = smaa").antiAliasing == AntiAliasing::Smaa);
+    CHECK(readIni("anti_aliasing = msaa", 1).antiAliasing == AntiAliasing::Off);
+    for (const char* name : {"8x", "8X", "x8", "8"}) {
+        Config config;
+        CHECK(applySetting(config, "anisotropic_filtering", name) == Applied::Yes);
+        CHECK(config.anisotropicFiltering == AnisotropicFiltering::X8);
+    }
+    CHECK(readIni("anisotropic_filtering = 16x").anisotropicFiltering == AnisotropicFiltering::X16);
+    CHECK(readIni("anisotropic_filtering = 4x", 1).anisotropicFiltering == AnisotropicFiltering::Off);
+    CHECK(readIni("ambient_occlusion = standard").ambientOcclusion == AmbientOcclusion::Standard);
+    CHECK(readIni("ambient_occlusion = gtao").ambientOcclusion == AmbientOcclusion::Gtao);
+    CHECK(readIni("ambient_occlusion = on", 1).ambientOcclusion == AmbientOcclusion::Off);
+    CHECK(readIni("per_pixel_lighting = yes").perPixelLighting);
+
+    // Factors
+    const struct {
+        const char* text;
+        Applied applied;
+        float value;
+    } FACTORS[] = {
+        {"1", Applied::Yes, 1.0f},       {"1.0", Applied::Yes, 1.0f},         {"2.5", Applied::Yes, 2.5f},
+        {"3.", Applied::Yes, 3.0f},      {"1.333333", Applied::Yes, 1.33f},   {"4", Applied::Yes, 4.0f},
+        {"0.5", Applied::Clamped, 1.0f}, {"0", Applied::Clamped, 1.0f},       {"-3", Applied::Clamped, 1.0f},
+        {".5", Applied::Clamped, 1.0f},  {"99999999999999999999999", Applied::Clamped, 4.0f},
+        {"4.01", Applied::Clamped, 4.0f}, {"", Applied::BadValue, 1.5f},      {".", Applied::BadValue, 1.5f},
+        {"-", Applied::BadValue, 1.5f},  {"2x", Applied::BadValue, 1.5f},     {"1,5", Applied::BadValue, 1.5f},
+        {"nan", Applied::BadValue, 1.5f}, {"inf", Applied::BadValue, 1.5f},   {"1.2.3", Applied::BadValue, 1.5f},
+        {"1e1", Applied::BadValue, 1.5f},
+    };
+    for (const auto& factor : FACTORS) {
+        Config config;
+        config.drawDistance = 1.5f; // stays for a bad value
+        CHECK(applySetting(config, "draw_distance", factor.text) == factor.applied);
+        CHECK(config.drawDistance == factor.value);
+    }
+    CHECK(readIni("lod_distance = 100", 1).lodDistance == MAX_LOD_DISTANCE);
+    for (const float value : {1.0f, 1.05f, 1.5f, 1.99f, 3.33f, 7.9f, 8.0f}) {
+        Config config;
+        config.lodDistance = value;
+        CHECK(readIni(toIni(config)).lodDistance == value);
+    }
+
+    // Percentages
+    const struct {
+        const char* key;
+        int PictureFinish::*member;
+        int min, max, vanilla;
+    } PERCENTAGES[] = {
+        {"glow", &PictureFinish::glow, 0, 100, 0},
+        {"sharpening", &PictureFinish::sharpening, 0, 100, 0},
+        {"picture_brightness", &PictureFinish::brightness, 50, 150, 100},
+        {"picture_contrast", &PictureFinish::contrast, 50, 150, 100},
+        {"picture_saturation", &PictureFinish::saturation, 50, 150, 100},
+    };
+    for (const auto& setting : PERCENTAGES) {
+        Config config;
+        CHECK(config.pictureFinish.*setting.member == setting.vanilla);
+        CHECK(applySetting(config, setting.key, "1000") == Applied::Clamped);
+        CHECK(config.pictureFinish.*setting.member == setting.max);
+        CHECK(!config.pictureFinish.isVanilla());
+        CHECK(applySetting(config, setting.key, "-1000") == Applied::Clamped);
+        CHECK(config.pictureFinish.*setting.member == setting.min);
+        CHECK(applySetting(config, setting.key, "bright") == Applied::BadValue);
+        CHECK(applySetting(config, setting.key, "60") == Applied::Yes);
+        CHECK(config.pictureFinish.*setting.member == 60);
+    }
+
+    // The warnings say what replaced a number
+    Config config;
+    Warnings warnings;
+    applyIni(config, "lod_distance = 50\nglow = 101\npicture_contrast = 1", warnings);
+    CHECK(warnings.size() == 3);
+    CHECK(warnings.size() == 3 && warnings[0].find("using 8.0") != std::string::npos &&
+          warnings[1].find("using 100") != std::string::npos && warnings[2].find("using 50") != std::string::npos);
+
+    gVariables = {{"TNS_ANTI_ALIASING", "fxaa"},       {"TNS_ANISOTROPIC_FILTERING", "16x"},
+                  {"TNS_AMBIENT_OCCLUSION", "gtao"},   {"TNS_PER_PIXEL_LIGHTING", "1"},
+                  {"TNS_LOD_DISTANCE", "3"},           {"TNS_DRAW_DISTANCE", "1.5"},
+                  {"TNS_GLOW", "10"},                  {"TNS_SHARPENING", "20"},
+                  {"TNS_PICTURE_BRIGHTNESS", "95"},    {"TNS_PICTURE_CONTRAST", "105"},
+                  {"TNS_PICTURE_SATURATION", "115"}};
+    warnings.clear();
+    Config wanted;
+    wanted.antiAliasing = AntiAliasing::Fxaa;
+    wanted.anisotropicFiltering = AnisotropicFiltering::X16;
+    wanted.ambientOcclusion = AmbientOcclusion::Gtao;
+    wanted.perPixelLighting = true;
+    wanted.lodDistance = 3.0f;
+    wanted.drawDistance = 1.5f;
+    wanted.pictureFinish = {10, 20, 95, 105, 115};
+    CHECK(isEqual(load("", {}, lookUp, warnings), wanted));
+    gVariables.clear();
+    CHECK(isEqual(load("", parse("--anti-aliasing=fxaa", "--anisotropic-filtering=16x", "--ambient-occlusion=gtao",
+                                 "--per-pixel-lighting", "--lod-distance=3", "--draw-distance=1.5", "--glow=10",
+                                 "--sharpening=20", "--picture-brightness=95", "--picture-contrast=105",
+                                 "--picture-saturation=115"),
+                       lookUp, warnings),
+                  wanted));
+    CHECK(!load("", parse("--per-pixel-lighting", "--no-per-pixel-lighting"), lookUp, warnings).perPixelLighting);
+    CHECK(warnings.empty());
+
+    // What the game reads
+    set(wanted);
+    CHECK(getAntiAliasing() == AntiAliasing::Fxaa);
+    CHECK(getAmbientOcclusion() == AmbientOcclusion::Gtao);
+    CHECK(getPerPixelLighting());
+    CHECK(getLodDistance() == 3.0f && getDrawDistance() == 1.5f);
+    CHECK(getPictureFinish().glow == 10 && getPictureFinish().sharpening == 20 &&
+          getPictureFinish().brightness == 95 && getPictureFinish().contrast == 105 &&
+          getPictureFinish().saturation == 115);
+    CHECK(!isVanilla());
+    resetToVanilla();
+    CHECK(isVanilla());
+    CHECK(getAntiAliasing() == AntiAliasing::Off && getAmbientOcclusion() == AmbientOcclusion::Off);
+    CHECK(!getPerPixelLighting() && getPictureFinish().isVanilla());
+    CHECK(getLodDistance() == 1.0f && getDrawDistance() == 1.0f);
+
+    CHECK(getDrawBufferScale(Config()) == 1);
+    CHECK(getDrawBufferScale(wanted) > 1);
+}
+
 void testCommandLine() {
     const CommandLine all =
         parse("--disc", "a b.rvz", "--data-dir=files", "--res-scale", "2", "--fullscreen",
@@ -370,7 +516,11 @@ void testCommandLine() {
                                "--no-vsync", "--window-width", "--window-height", "--fps-overlay",
                                "--async-shaders", "--no-async-shaders", "--hud-scale",
                                "--texture-packs", "--no-texture-packs", "--texture-pack-dir",
-                               "--button-prompts", "--help",
+                               "--button-prompts", "--graphics-preset", "--anti-aliasing",
+                               "--anisotropic-filtering", "--ambient-occlusion", "--per-pixel-lighting",
+                               "--no-per-pixel-lighting", "--lod-distance", "--draw-distance", "--glow",
+                               "--sharpening", "--picture-brightness", "--picture-contrast",
+                               "--picture-saturation", "--help",
                                "-h"}) {
         CHECK(std::strstr(getHelpText(), option) != nullptr);
     }
@@ -461,7 +611,7 @@ void testList() {
     const Config unusual = makeUnusual();
     Config copy;
     const auto settings = listSettings(unusual);
-    CHECK(settings.size() == 17);
+    CHECK(settings.size() == 29);
     for (const auto& [key, value] : settings) {
         CHECK(applySetting(copy, key, value) == Applied::Yes);
     }
@@ -621,6 +771,7 @@ void tns_tests::testConfig() {
     testClamping();
     testPictureSettings();
     testPresentationSettings();
+    testGraphicsSettings();
     testCommandLine();
     testPrecedence();
     testFile();

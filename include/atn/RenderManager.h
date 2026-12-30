@@ -193,10 +193,15 @@ public:
     Scene* GetMainScene() const;                 // 0x800C16B4, name descriptive: returns the main scene
 
     // Also out of line at 0x80116BD4, inlined at 0x80301B58; the name is descriptive.
-    void SetCamera(const Camera& camera) { mCamera = camera; }
+    void SetCamera(const Camera& camera);
     // inlined in LayerShadow::Prepare; the name is descriptive
     void SetShadowCamera(const Camera& camera) { mShadowCamera = camera; }
     const Camera& GetCamera() const { return mCamera; }                 // 0x800F7258, name descriptive
+    // The same camera with the far plane of the setting "draw_distance", which is that of the game by default. Only for
+    // what is drawn and how: the game itself asks GetCamera.
+    const Camera& GetDrawCamera() const { return mDrawCamera; }
+    static Camera MakeDrawCamera(const Camera& camera);
+    bool IsDrawnFurther() const { return mDrawCamera.GetFarClip() != mCamera.GetFarClip(); }
     IRenderLayer* GetLayer(int index) const { return mLayers[index]; }  // 0x804ABEEC, name descriptive
     Texture& GetFrameBuffer() { return mFrameBuffer; }  // 0x804ABF44, name descriptive
     void EnableReflectionCamera() { mUseReflectionCamera = 1; }  // 0x8052C6C4, name descriptive
@@ -251,6 +256,7 @@ public:
     // +0x104, copied member by member at 0x80301B58; the camera that is drawn. Its view matrix (+0x15C) is passed to
     // GXLoadPosMtxImm, its frustum (+0x204) is tested by Frustum::IsInside.
     Camera mCamera;
+    Camera mDrawCamera;            // not in the game, see GetDrawCamera
     int mLayerNo;                  // +0x2F8: index of the layer being drawn
     Scene* mScene;                 // +0x2FC: scene used when the model has none
     SceneCallback mSceneCallback;  // +0x300

@@ -216,6 +216,7 @@ set(TNS_PLATFORM_COMMON_SOURCES
     src/tns/mtx/mtx.cpp
     src/tns/mtx/vec_quat.cpp
     src/tns/config/config.cpp
+    src/tns/config/graphics_presets.cpp
     src/tns/fs/arc.cpp
     src/tns/fs/disc_nod.cpp
     src/tns/fs/dvd.cpp
@@ -298,7 +299,10 @@ add_executable(tns_tests EXCLUDE_FROM_ALL
     tests/main.cpp
     tests/button_glyphs_test.cpp
     tests/config_test.cpp
+    tests/draw_distance_test.cpp
+    tests/graphics_presets_test.cpp
     tests/hud_scale_test.cpp
+    tests/normalized_view_test.cpp
     tests/resolution_scale_test.cpp
     tests/save_format_test.cpp
     tests/thp_test.cpp
@@ -351,10 +355,14 @@ if (TNS_ENABLE_AURORA)
     add_library(tns_aurora_host OBJECT
         src/tns/main_aurora.cpp
         src/tns/audio/output_sdl3.cpp
+        src/tns/gfx_aurora/ambient_occlusion.cpp
         src/tns/gfx_aurora/aurora_host.cpp
         src/tns/gfx_aurora/button_prompts.cpp
+        src/tns/gfx_aurora/fxaa.cpp
         src/tns/gfx_aurora/input_aurora.cpp
+        src/tns/gfx_aurora/picture_finish.cpp
         src/tns/gfx_aurora/screenshot.cpp
+        src/tns/gfx_aurora/smaa.cpp
         src/tns/test_rpc/test_rpc.cpp
         src/tns/ui/tns_ui.cpp
         ${TNS_UI_FONT_SOURCE}

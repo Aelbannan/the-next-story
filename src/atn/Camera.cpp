@@ -121,6 +121,20 @@ void Camera::CalcMatrix() {
     }
 }
 
+void Camera::ChangeFarClip(float farClip) {
+    mFarClip = farClip;
+    switch (mProjection) {
+        case CAM_PROJECTION_PERSPECTIVE:
+            mProjectionMtx.SetPerspective(mAngleOfView, mAspectRate, mNearClip, mFarClip);
+            mFrustum.SetPerspective(mViewMtx, mAngleOfView, mAspectRate, mNearClip, mFarClip);
+            break;
+        case CAM_PROJECTION_ORTHO:
+            mProjectionMtx.SetOrtho(mTop, mBottom, mLeft, mRight, mNearClip, mFarClip);
+            mFrustum.Set(mViewMtx, 1, mTop, mBottom, mLeft, mRight, mNearClip, mFarClip, 1.0f);
+            break;
+    }
+}
+
 int Camera::PadControl(float moveSpeed, float rotateSpeed) {
     int moved = 0;
     const Vector3& up = mUpVector;

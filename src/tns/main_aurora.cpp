@@ -251,6 +251,7 @@ int main(int argc, char* argv[]) {
 #ifdef TNS_HAS_TEST_RPC
     config.allowCpuAdapter = !testRpcEndpoint.empty(); // CI machines have no other
 #endif
+    tns::aurora_host::requestShaders();
     const AuroraInfo info = aurora_initialize(argc, argv, &config);
     tns::aurora_host::start(info.windowSize.native_fb_width, info.windowSize.native_fb_height);
     tns::ui::start();

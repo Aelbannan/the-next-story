@@ -271,6 +271,8 @@ public:
     void CreateNodeBuffers();
     // 0x8008D78C, name descriptive: is it visible for the camera
     void UpdateVisible(RenderManager* render);
+    // The tests of UpdateVisible with the view volume of the game or with that of what is drawn. Not in the game.
+    bool TestVisible(RenderManager* render, const Frustum& frustum);
     void DrawMeshes(RenderManager* render);                    // 0x8008E818, name descriptive
     // 0x8008EEDC, name descriptive: adds the visible nodes to the box
     void AddVisibleNodes(const NodeChunk* node, const Matrix3x4* matrix, const Frustum* frustum, AABB* box);
@@ -480,6 +482,8 @@ public:
     signed int mSavedLodNo : 8;           // +0x20E: 0, keeps mLodNo (0x80454F08)
     signed int mOnlyOpNodes : 1;          // +0x20F: 0; only the nodes with an operation are calculated
     signed int mIsVisible : 1;            // +0x20F: visible, set
+    // Not in the game: visible, or only behind its far plane with the setting "draw_distance". The game asks mIsVisible.
+    signed int mIsDrawn : 1;
     signed int mHasShadowLod : 1;         //         clear
     signed int mUseShadowLod : 1;         //         clear
     signed int mSkipTextures : 1;         //         argument of ModelBase::LoadTexturesOrSkip

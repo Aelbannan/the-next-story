@@ -59,6 +59,15 @@ All enhancements are off by default, so the game plays like the Wii version. The
 | `fullscreen` | `--fullscreen`, `--windowed` | `TNS_FULLSCREEN` | `false`, `true` |
 | `async_shaders` | `--async-shaders`, `--no-async-shaders` | `TNS_ASYNC_SHADERS` | `true`: new objects can show up a moment late, without a stutter. `false`: the game waits for their shaders |
 | `hud_scale` | `--hud-scale` | `TNS_HUD_SCALE` | `100`: size of the displays over the field and in battles in percent, `50` to `125`. Menus keep their size |
+| `graphics_preset` | `--graphics-preset` | `TNS_GRAPHICS_PRESET` | `vanilla`, `medium`, `high`, `ultra`: sets `res_scale` and the settings from `anti_aliasing` to `draw_distance`. Each of these can still be set by itself, which wins over the preset. `custom` stands for values of no preset |
+| `anti_aliasing` | `--anti-aliasing` | `TNS_ANTI_ALIASING` | `off`, `fxaa` (fast), `smaa` (sharper): smooths the edges of the world, not of the menus |
+| `anisotropic_filtering` | `--anisotropic-filtering` | `TNS_ANISOTROPIC_FILTERING` | `off`, `8x`, `16x`: sharper textures at low angles |
+| `ambient_occlusion` | `--ambient-occlusion` | `TNS_AMBIENT_OCCLUSION` | `off`, `standard`, `gtao` (more exact): darker corners and creases |
+| `per_pixel_lighting` | `--per-pixel-lighting`, `--no-per-pixel-lighting` | `TNS_PER_PIXEL_LIGHTING` | `false`, `true`: smooth light on characters and scenery |
+| `lod_distance` | `--lod-distance` | `TNS_LOD_DISTANCE` | `1.0` to `8.0`: how much further away models stay detailed |
+| `draw_distance` | `--draw-distance` | `TNS_DRAW_DISTANCE` | `1.0` to `4.0`: how much further the world and the people in it are drawn |
+| `glow`, `sharpening` | `--glow`, `--sharpening` | `TNS_GLOW`, `TNS_SHARPENING` | `0` to `100`: of the world, in percent |
+| `picture_brightness`, `picture_contrast`, `picture_saturation` | `--picture-brightness`, ... | `TNS_PICTURE_BRIGHTNESS`, ... | `100`: colors of the world in percent, `50` to `150` |
 | `texture_packs` | `--texture-packs`, `--no-texture-packs` | `TNS_TEXTURE_PACKS` | `false`, `true`: replace textures with files from a texture pack |
 | `texture_pack_dir` | `--texture-pack-dir` | `TNS_TEXTURE_PACK_DIR` | Folder of the texture packs. Empty: `texture_packs` beside the default `tns.ini` |
 | `controller` | `--controller` | `TNS_CONTROLLER` | `classic`, `nunchuk` |
@@ -93,4 +102,4 @@ For Android see [`platforms/android/README.md`](platforms/android/README.md).
 
 ## License
 
-See [LICENSE](LICENSE) for details. The font of the settings window, `assets/fonts/texgyreheros-regular.otf`, is TeX Gyre Heros under the [GUST Font License](https://www.gust.org.pl/projects/e-foundry/licenses).
+See [LICENSE](LICENSE) for details. The font of the settings window, `assets/fonts/texgyreheros-regular.otf`, is TeX Gyre Heros under the [GUST Font License](https://www.gust.org.pl/projects/e-foundry/licenses). SMAA and its tables in `extern/smaa` are under [their own license](extern/smaa/LICENSE.txt).

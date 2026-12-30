@@ -15,6 +15,7 @@
 #include "atn/ModelChunk.h"
 #include "atn/ModelMaterialSet.h"
 #include "atn/NodeChunk.h"
+#include "atn/PictureEffects.h"
 #include "atn/RenderConfig.h"
 #include "atn/Scene.h"
 #include "atn/ShaderManager.h"
@@ -759,6 +760,7 @@ void DrawMeshCommand(const DeferredMeshCommand* command, float distance) {
     for (int i = 0; i < 10; i++) {
         loaded[i] = -1;
     }
+    SetSmoothLighting(!gIsDepthOnly && !sDepthPass);
     if (sDepthPass) {
         GraphicsDevice* device = GraphicsDevice::instance_;
         device->SetRenderState(STATE_TYPE_UPDATE, 0);
@@ -778,6 +780,7 @@ void DrawMeshCommand(const DeferredMeshCommand* command, float distance) {
             GXCallDisplayList(subMesh->mDisplayList->mData, subMesh->mDisplayList->mSize);
         }
     }
+    SetSmoothLighting(false);
     if (command->mSwapParamPack.mEndFunc != 0) {
         command->mSwapParamPack.mEndFunc(command->mSwapParamPack.mInstance, command->mSwapParamPack.mModel);
     }

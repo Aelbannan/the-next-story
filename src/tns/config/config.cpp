@@ -6,6 +6,7 @@
 #include "../fs/host_files.hpp"
 
 #include <tns/config.hpp>
+#include <tns/graphics_presets.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -19,13 +20,14 @@ namespace tns {
 namespace config {
 namespace {
 
-// Environment variables, by the setting they override.
+// Environment variables, by the setting they override. The preset is before what it sets.
 constexpr struct {
     const char* variable;
     const char* key;
 } ENVIRONMENT[] = {
     {"TNS_DISC_IMAGE", "disc"},
     {"TNS_DATA_DIR", "data_dir"},
+    {"TNS_GRAPHICS_PRESET", "graphics_preset"},
     {"TNS_RES_SCALE", "res_scale"},
     {"TNS_ASPECT", "aspect"},
     {"TNS_VSYNC", "vsync"},
@@ -34,6 +36,17 @@ constexpr struct {
     {"TNS_FPS_OVERLAY", "fps_overlay"},
     {"TNS_ASYNC_SHADERS", "async_shaders"},
     {"TNS_HUD_SCALE", "hud_scale"},
+    {"TNS_ANTI_ALIASING", "anti_aliasing"},
+    {"TNS_ANISOTROPIC_FILTERING", "anisotropic_filtering"},
+    {"TNS_AMBIENT_OCCLUSION", "ambient_occlusion"},
+    {"TNS_PER_PIXEL_LIGHTING", "per_pixel_lighting"},
+    {"TNS_LOD_DISTANCE", "lod_distance"},
+    {"TNS_DRAW_DISTANCE", "draw_distance"},
+    {"TNS_GLOW", "glow"},
+    {"TNS_SHARPENING", "sharpening"},
+    {"TNS_PICTURE_BRIGHTNESS", "picture_brightness"},
+    {"TNS_PICTURE_CONTRAST", "picture_contrast"},
+    {"TNS_PICTURE_SATURATION", "picture_saturation"},
     {"TNS_TEXTURE_PACKS", "texture_packs"},
     {"TNS_TEXTURE_PACK_DIR", "texture_pack_dir"},
     {"TNS_FULLSCREEN", "fullscreen"},
@@ -56,6 +69,17 @@ constexpr struct {
     {"--window-height", "window_height"},
     {"--fps-overlay", "fps_overlay"},
     {"--hud-scale", "hud_scale"},
+    {"--graphics-preset", "graphics_preset"},
+    {"--anti-aliasing", "anti_aliasing"},
+    {"--anisotropic-filtering", "anisotropic_filtering"},
+    {"--ambient-occlusion", "ambient_occlusion"},
+    {"--lod-distance", "lod_distance"},
+    {"--draw-distance", "draw_distance"},
+    {"--glow", "glow"},
+    {"--sharpening", "sharpening"},
+    {"--picture-brightness", "picture_brightness"},
+    {"--picture-contrast", "picture_contrast"},
+    {"--picture-saturation", "picture_saturation"},
     {"--texture-pack-dir", "texture_pack_dir"},
     {"--controller", "controller"},
     {"--button-prompts", "button_prompts"},
@@ -75,12 +99,17 @@ constexpr struct {
     {"--no-vsync", "vsync", "false"},
     {"--async-shaders", "async_shaders", "true"},
     {"--no-async-shaders", "async_shaders", "false"},
+    {"--per-pixel-lighting", "per_pixel_lighting", "true"},
+    {"--no-per-pixel-lighting", "per_pixel_lighting", "false"},
     {"--texture-packs", "texture_packs", "true"},
     {"--no-texture-packs", "texture_packs", "false"},
 };
 
 // By their values
 constexpr const char* ASPECT_NAMES[] = {"vanilla", "auto", "ultrawide", "standard"};
+constexpr const char* ANTI_ALIASING_NAMES[] = {"off", "fxaa", "smaa"};
+constexpr const char* ANISOTROPIC_FILTERING_NAMES[] = {"off", "8x", "16x"};
+constexpr const char* AMBIENT_OCCLUSION_NAMES[] = {"off", "standard", "gtao"};
 constexpr const char* CORNER_NAMES[] = {"off", "top-left", "top-right", "bottom-left",
                                         "bottom-right"};
 constexpr const char* PROMPT_NAMES[] = {"original", "auto", "xbox", "playstation", "switch",
@@ -106,15 +135,38 @@ State& state() {
     return sState.get();
 }
 
-// For getViewExtent and getHudScale, which other threads call
+// For the functions that other threads call
 std::atomic<AspectMode> gAspectMode{AspectMode::Vanilla};
 std::atomic<float> gRuntimeAspect{WII_ASPECT};
 
 std::atomic<int> gHudScale{VANILLA_HUD_SCALE};
 
+std::atomic<AntiAliasing> gAntiAliasing{AntiAliasing::Off};
+std::atomic<AmbientOcclusion> gAmbientOcclusion{AmbientOcclusion::Off};
+std::atomic<bool> gPerPixelLighting{false};
+std::atomic<float> gLodDistance{VANILLA_DISTANCE};
+std::atomic<float> gDrawDistance{VANILLA_DISTANCE};
+std::atomic<int> gGlow{0};
+std::atomic<int> gSharpening{0};
+std::atomic<int> gPictureBrightness{VANILLA_PICTURE_COLOR};
+std::atomic<int> gPictureContrast{VANILLA_PICTURE_COLOR};
+std::atomic<int> gPictureSaturation{VANILLA_PICTURE_COLOR};
+
 void publish() {
-    gAspectMode.store(state().config.aspect, std::memory_order_relaxed);
-    gHudScale.store(state().config.hudScale, std::memory_order_relaxed);
+    constexpr auto RELAXED = std::memory_order_relaxed;
+    const Config& config = state().config;
+    gAspectMode.store(config.aspect, RELAXED);
+    gHudScale.store(config.hudScale, RELAXED);
+    gAntiAliasing.store(config.antiAliasing, RELAXED);
+    gAmbientOcclusion.store(config.ambientOcclusion, RELAXED);
+    gPerPixelLighting.store(config.perPixelLighting, RELAXED);
+    gLodDistance.store(config.lodDistance, RELAXED);
+    gDrawDistance.store(config.drawDistance, RELAXED);
+    gGlow.store(config.pictureFinish.glow, RELAXED);
+    gSharpening.store(config.pictureFinish.sharpening, RELAXED);
+    gPictureBrightness.store(config.pictureFinish.brightness, RELAXED);
+    gPictureContrast.store(config.pictureFinish.contrast, RELAXED);
+    gPictureSaturation.store(config.pictureFinish.saturation, RELAXED);
 }
 
 // The defaults, with the paths of `config`.
@@ -174,6 +226,52 @@ Applied parseInt(const std::string& text, int min, int max, int& out) {
     return allowed == value ? Applied::Yes : Applied::Clamped;
 }
 
+// Hundredths, so that the file has the same number as the program.
+constexpr double FACTOR_STEPS = 100.0;
+
+// A number like 2 or 1.5, always with a point: strtod would follow the locale.
+Applied parseFactor(const std::string& text, float min, float max, float& out) {
+    const bool isNegative = !text.empty() && text[0] == '-';
+    double value = 0.0;
+    double place = 0.1; // of the next digit behind the point
+    bool hasPoint = false;
+    bool hasDigits = false;
+    for (size_t i = isNegative ? 1 : 0; i < text.size(); i++) {
+        const char c = text[i];
+        if (c == '.' && !hasPoint) {
+            hasPoint = true;
+        } else if (c < '0' || c > '9') {
+            return Applied::BadValue;
+        } else {
+            hasDigits = true;
+            if (!hasPoint) {
+                value = std::min(value * 10.0 + (c - '0'), 1.0e9);
+            } else {
+                value += (c - '0') * place;
+                place *= 0.1;
+            }
+        }
+    }
+    if (!hasDigits) {
+        return Applied::BadValue;
+    }
+    if (isNegative) {
+        value = -value;
+    }
+    const double allowed = std::clamp<double>(value, min, max);
+    out = static_cast<float>(std::round(allowed * FACTOR_STEPS) / FACTOR_STEPS);
+    return allowed == value ? Applied::Yes : Applied::Clamped;
+}
+
+std::string formatFactor(float value) {
+    const long hundredths = std::lround(static_cast<double>(value) * FACTOR_STEPS);
+    std::string text = std::to_string(hundredths / 100) + '.' + std::to_string(hundredths / 10 % 10);
+    if (hundredths % 10 != 0) {
+        text += std::to_string(hundredths % 10);
+    }
+    return text;
+}
+
 // Sets `out` to the value whose name is `text`.
 template <typename Enum, size_t N>
 Applied parseName(const std::string& text, const char* const (&names)[N], Enum& out) {
@@ -226,13 +324,14 @@ const char* getControllerName(Controller controller) {
     return controller == Controller::Nunchuk ? "nunchuk" : "classic";
 }
 
-// The number that a setting has now, to show what replaced one that is out of range.
-std::string getNumber(const Config& config, const std::string& key) {
-    return std::to_string(key == "volume"          ? config.volume
-                          : key == "hud_scale"     ? config.hudScale
-                          : key == "window_width"  ? config.windowWidth
-                          : key == "window_height" ? config.windowHeight
-                                                   : config.resScale);
+// What a setting has now, to show what replaced a number that is out of range.
+std::string getValue(const Config& config, const std::string& key) {
+    for (const auto& setting : listSettings(config)) {
+        if (setting.first == key) {
+            return setting.second;
+        }
+    }
+    return "";
 }
 
 // Applies a setting and tells of any problem. `source` is where it comes from.
@@ -243,7 +342,7 @@ void applyOrWarn(Config& config, const std::string& key, const std::string& valu
         break;
     case Applied::Clamped:
         warnings.push_back(source + ": " + value + " is out of range, using " +
-                           getNumber(config, key));
+                           getValue(config, key));
         break;
     case Applied::BadValue:
         warnings.push_back(source + " ignored: " + key + " does not take '" + value + "'");
@@ -314,6 +413,51 @@ Applied applySetting(Config& config, const std::string& key, const std::string& 
     if (key == "hud_scale") {
         return parseInt(value, MIN_HUD_SCALE, MAX_HUD_SCALE, config.hudScale);
     }
+    if (key == GRAPHICS_PRESET_KEY) {
+        const std::string name = toLower(value);
+        if (name == CUSTOM_PRESET_NAME) {
+            return Applied::Yes; // the settings themselves say what it is
+        }
+        const int preset = findGraphicsPreset(name);
+        return preset >= 0 && applyGraphicsPreset(config, preset) ? Applied::Yes : Applied::BadValue;
+    }
+    if (key == "anti_aliasing") {
+        return parseName(value, ANTI_ALIASING_NAMES, config.antiAliasing);
+    }
+    if (key == "anisotropic_filtering") {
+        const std::string name = toLower(value);
+        return parseName(name == "8" || name == "16" || name == "x8" || name == "x16"
+                             ? (name.back() == '8' ? "8x" : "16x")
+                             : name,
+                         ANISOTROPIC_FILTERING_NAMES, config.anisotropicFiltering);
+    }
+    if (key == "ambient_occlusion") {
+        return parseName(value, AMBIENT_OCCLUSION_NAMES, config.ambientOcclusion);
+    }
+    if (key == "per_pixel_lighting") {
+        return parseBool(value, config.perPixelLighting);
+    }
+    if (key == "lod_distance") {
+        return parseFactor(value, VANILLA_DISTANCE, MAX_LOD_DISTANCE, config.lodDistance);
+    }
+    if (key == "draw_distance") {
+        return parseFactor(value, VANILLA_DISTANCE, MAX_DRAW_DISTANCE, config.drawDistance);
+    }
+    if (key == "glow") {
+        return parseInt(value, 0, MAX_GLOW, config.pictureFinish.glow);
+    }
+    if (key == "sharpening") {
+        return parseInt(value, 0, MAX_SHARPENING, config.pictureFinish.sharpening);
+    }
+    if (key == "picture_brightness") {
+        return parseInt(value, MIN_PICTURE_COLOR, MAX_PICTURE_COLOR, config.pictureFinish.brightness);
+    }
+    if (key == "picture_contrast") {
+        return parseInt(value, MIN_PICTURE_COLOR, MAX_PICTURE_COLOR, config.pictureFinish.contrast);
+    }
+    if (key == "picture_saturation") {
+        return parseInt(value, MIN_PICTURE_COLOR, MAX_PICTURE_COLOR, config.pictureFinish.saturation);
+    }
     if (key == "texture_packs") {
         return parseBool(value, config.texturePacks);
     }
@@ -347,7 +491,10 @@ Applied applySetting(Config& config, const std::string& key, const std::string& 
     return Applied::UnknownKey;
 }
 
-void applyIni(Config& config, const std::string& text, Warnings& warnings) {
+namespace {
+
+// A preset sets many settings, so it comes before all others of the same source: those are for the exceptions.
+void applyIniLines(Config& config, const std::string& text, bool presets, Warnings& warnings) {
     // Some Windows editors start a file with a byte order mark
     size_t pos = text.compare(0, 3, "\xEF\xBB\xBF") == 0 ? 3 : 0;
 
@@ -363,12 +510,23 @@ void applyIni(Config& config, const std::string& text, Warnings& warnings) {
         const std::string source = "line " + std::to_string(number);
         const size_t equals = line.find('=');
         if (equals == std::string::npos) {
-            warnings.push_back(source + " ignored: " + line);
+            if (!presets) {
+                warnings.push_back(source + " ignored: " + line);
+            }
             continue;
         }
         const std::string key = toLower(trim(line.substr(0, equals)));
-        applyOrWarn(config, key, parseValue(key, trim(line.substr(equals + 1))), source, warnings);
+        if ((key == GRAPHICS_PRESET_KEY) == presets) {
+            applyOrWarn(config, key, parseValue(key, trim(line.substr(equals + 1))), source, warnings);
+        }
     }
+}
+
+} // namespace
+
+void applyIni(Config& config, const std::string& text, Warnings& warnings) {
+    applyIniLines(config, text, true, warnings);
+    applyIniLines(config, text, false, warnings);
 }
 
 void applyEnvironment(Config& config, EnvLookup lookup, Warnings& warnings) {
@@ -454,8 +612,12 @@ void applyCommandLine(Config& config, const CommandLine& commandLine, Warnings& 
             config.discPath.clear();
         }
     }
-    for (const CommandLine::Setting& setting : commandLine.settings) {
-        applyOrWarn(config, setting.key, setting.value, "command line", warnings);
+    for (const bool presets : {true, false}) { // as in applyIniLines
+        for (const CommandLine::Setting& setting : commandLine.settings) {
+            if ((setting.key == GRAPHICS_PRESET_KEY) == presets) {
+                applyOrWarn(config, setting.key, setting.value, "command line", warnings);
+            }
+        }
     }
 }
 
@@ -483,6 +645,26 @@ const char* getHelpText() {
            "                                  compile (default), or the game waits for them\n"
            "  --hud-scale <50..125>           size of the displays over the field in percent\n"
            "                                  (default: 100)\n"
+           "  --graphics-preset <vanilla|medium|high|ultra>\n"
+           "                                  sets the resolution and the options from here to\n"
+           "                                  --draw-distance; the options themselves override it\n"
+           "  --anti-aliasing <off|fxaa|smaa> smooths the edges of the world (default: off)\n"
+           "  --anisotropic-filtering <off|8x|16x>\n"
+           "                                  sharper textures at low angles (default: off)\n"
+           "  --ambient-occlusion <off|standard|gtao>\n"
+           "                                  darker corners and creases (default: off)\n"
+           "  --per-pixel-lighting, --no-per-pixel-lighting\n"
+           "                                  whether light is smooth on large triangles (default:\n"
+           "                                  not)\n"
+           "  --lod-distance <1..8>           how much further away models stay detailed\n"
+           "                                  (default: 1)\n"
+           "  --draw-distance <1..4>          how much further the world and its people are drawn\n"
+           "                                  (default: 1)\n"
+           "  --glow <0..100>                 glow around lights in percent (default: 0)\n"
+           "  --sharpening <0..100>           in percent (default: 0)\n"
+           "  --picture-brightness <50..150>  colors of the world in percent (default: 100)\n"
+           "  --picture-contrast <50..150>\n"
+           "  --picture-saturation <50..150>\n"
            "  --texture-packs, --no-texture-packs\n"
            "                                  whether to replace textures with .png and .dds files\n"
            "                                  that are named as in Dolphin (default: not)\n"
@@ -498,8 +680,12 @@ const char* getHelpText() {
            "\n"
            "Environment variables: TNS_DISC_IMAGE, TNS_DATA_DIR, TNS_RES_SCALE, TNS_ASPECT,\n"
            "TNS_FULLSCREEN, TNS_WINDOW_WIDTH, TNS_WINDOW_HEIGHT, TNS_VSYNC, TNS_FPS_OVERLAY,\n"
-           "TNS_ASYNC_SHADERS, TNS_HUD_SCALE, TNS_TEXTURE_PACKS, TNS_TEXTURE_PACK_DIR,\n"
-           "TNS_CONTROLLER, TNS_BUTTON_PROMPTS, TNS_VOLUME and TNS_MUTE.\n"
+           "TNS_ASYNC_SHADERS, TNS_HUD_SCALE, TNS_GRAPHICS_PRESET, TNS_ANTI_ALIASING,\n"
+           "TNS_ANISOTROPIC_FILTERING, TNS_AMBIENT_OCCLUSION, TNS_PER_PIXEL_LIGHTING,\n"
+           "TNS_LOD_DISTANCE, TNS_DRAW_DISTANCE, TNS_GLOW, TNS_SHARPENING,\n"
+           "TNS_PICTURE_BRIGHTNESS, TNS_PICTURE_CONTRAST, TNS_PICTURE_SATURATION,\n"
+           "TNS_TEXTURE_PACKS, TNS_TEXTURE_PACK_DIR, TNS_CONTROLLER, TNS_BUTTON_PROMPTS,\n"
+           "TNS_VOLUME and TNS_MUTE.\n"
            "\n"
            "Options override environment variables, which override tns.ini.\n"
            "\n"
@@ -507,8 +693,14 @@ const char* getHelpText() {
            "screenshot.\n";
 }
 
-std::string toIni(const Config& config) {
+namespace {
+
+// With a `preset` its settings are only comments: a line of their own would override another preset.
+std::string writeSettings(const Config& config, int preset) {
     std::string text;
+    const auto writeGraphics = [&](const char* key, const std::string& value) {
+        text += (preset >= 0 && isInGraphicsPresets(key) ? std::string("; ") : std::string()) + key + " = " + value + "\n";
+    };
     text += "; Settings of The Next Story. The defaults play like the Wii version, but for async_shaders.\n"
             "; Delete this file to get the defaults back.\n"
             "\n"
@@ -519,11 +711,14 @@ std::string toIni(const Config& config) {
     text += "data_dir = " + quotePath(config.dataDir) + "\n";
     text += "\n"
             "[video]\n"
-            "; Internal resolution, in multiples of the window's: 1 (default), 2, 3, 4, or auto for\n"
+            "; Graphics settings to choose with one line: vanilla (default), medium, high or ultra. Its settings\n"
+            "; are below as comments. To change one, remove the ';' before it: such a line overrides the preset.\n"
+            "; custom: all of them have lines of their own.\n";
+    text += std::string(GRAPHICS_PRESET_KEY) + " = " + getGraphicsPresetKey(preset) + "\n";
+    text += "; Internal resolution, in multiples of the window's: 1 (default), 2, 3, 4, or auto for\n"
             "; as much as fits into about 4K.\n";
-    text += "res_scale = " +
-            (config.resScale == AUTO_RESOLUTION_SCALE ? "auto" : std::to_string(config.resScale)) +
-            "\n";
+    writeGraphics("res_scale",
+                  config.resScale == AUTO_RESOLUTION_SCALE ? "auto" : std::to_string(config.resScale));
     text += "; Shape of the picture: vanilla (16:9, default), auto for that of the window, ultrawide (21:9)\n"
             "; or standard (4:3, squeezed). auto and ultrawide show more of the world.\n";
     text += std::string("aspect = ") + ASPECT_NAMES[static_cast<size_t>(config.aspect)] + "\n";
@@ -542,6 +737,26 @@ std::string toIni(const Config& config) {
     text += std::string("async_shaders = ") + getBoolName(config.asyncShaders) + "\n";
     text += "; Size of the displays over the field and the battle in percent: 50 to 125 (default: 100).\n";
     text += "hud_scale = " + std::to_string(config.hudScale) + "\n";
+    text += "; Smooth the edges of the world, not of the menus: off (default), fxaa (fast) or smaa (sharper).\n";
+    writeGraphics("anti_aliasing", ANTI_ALIASING_NAMES[static_cast<size_t>(config.antiAliasing)]);
+    text += "; Sharper textures on floors and walls seen at a low angle: off (default), 8x or 16x.\n";
+    writeGraphics("anisotropic_filtering",
+                  ANISOTROPIC_FILTERING_NAMES[static_cast<size_t>(config.anisotropicFiltering)]);
+    text += "; Darker corners and creases: off (default), standard, or gtao, which is more exact.\n";
+    writeGraphics("ambient_occlusion", AMBIENT_OCCLUSION_NAMES[static_cast<size_t>(config.ambientOcclusion)]);
+    text += "; Light each pixel of the world instead of each corner of its triangles: true or false (default).\n";
+    writeGraphics("per_pixel_lighting", getBoolName(config.perPixelLighting));
+    text += "; How much further away than on the Wii models stay detailed: 1.0 (default) to 8.0.\n";
+    writeGraphics("lod_distance", formatFactor(config.lodDistance));
+    text += "; How much further the world and the people in it are drawn: 1.0 (default) to 4.0.\n";
+    writeGraphics("draw_distance", formatFactor(config.drawDistance));
+    text += "; Soft glow around lights in dark places, and sharpening, in percent: 0 (default) to 100.\n";
+    text += "glow = " + std::to_string(config.pictureFinish.glow) + "\n";
+    text += "sharpening = " + std::to_string(config.pictureFinish.sharpening) + "\n";
+    text += "; Colors of the world, not of the menus, in percent: 50 to 150 (default: 100).\n";
+    text += "picture_brightness = " + std::to_string(config.pictureFinish.brightness) + "\n";
+    text += "picture_contrast = " + std::to_string(config.pictureFinish.contrast) + "\n";
+    text += "picture_saturation = " + std::to_string(config.pictureFinish.saturation) + "\n";
     text += "; Replace textures with .png and .dds files named as in Dolphin: true or false (default).\n";
     text += std::string("texture_packs = ") + getBoolName(config.texturePacks) + "\n";
     text += "; Directory of those files. Empty: texture_packs, beside the default tns.ini.\n";
@@ -562,6 +777,12 @@ std::string toIni(const Config& config) {
     text += std::string("mute = ") + getBoolName(config.mute) + "\n";
     return text;
 }
+
+} // namespace
+
+bool hasSameSettings(const Config& a, const Config& b) { return writeSettings(a, -1) == writeSettings(b, -1); }
+
+std::string toIni(const Config& config) { return writeSettings(config, findGraphicsPreset(config)); }
 
 bool saveIni(const std::string& path, const Config& config) {
     const HostString file = toHost(path);
@@ -648,11 +869,11 @@ void resetToVanilla() {
     state().isUnsaved = true;
 }
 
-bool isVanilla() { return toIni(get()) == toIni(makeVanilla(get())); }
+bool isVanilla() { return hasSameSettings(get(), makeVanilla(get())); }
 
 std::vector<std::pair<std::string, std::string>> listSettings(const Config& config) {
     std::vector<std::pair<std::string, std::string>> settings;
-    const std::string text = toIni(config);
+    const std::string text = writeSettings(config, -1);
     for (size_t pos = 0; pos < text.size();) {
         const size_t end = std::min(text.find('\n', pos), text.size());
         const std::string line = text.substr(pos, end - pos);
@@ -662,7 +883,9 @@ std::vector<std::pair<std::string, std::string>> listSettings(const Config& conf
             continue;
         }
         const std::string key = line.substr(0, equals);
-        settings.emplace_back(key, parseValue(key, trim(line.substr(equals + 2))));
+        settings.emplace_back(key, key == GRAPHICS_PRESET_KEY
+                                       ? getGraphicsPresetKey(findGraphicsPreset(config))
+                                       : parseValue(key, trim(line.substr(equals + 2))));
     }
     return settings;
 }
@@ -696,6 +919,32 @@ int getResolutionScale(int resScale, int windowWidth, int windowHeight) {
 }
 
 float getHudScale() { return static_cast<float>(gHudScale.load(std::memory_order_relaxed)) / 100.0f; }
+
+AntiAliasing getAntiAliasing() { return gAntiAliasing.load(std::memory_order_relaxed); }
+
+AmbientOcclusion getAmbientOcclusion() { return gAmbientOcclusion.load(std::memory_order_relaxed); }
+
+bool getPerPixelLighting() { return gPerPixelLighting.load(std::memory_order_relaxed); }
+
+PictureFinish getPictureFinish() {
+    PictureFinish finish;
+    finish.glow = gGlow.load(std::memory_order_relaxed);
+    finish.sharpening = gSharpening.load(std::memory_order_relaxed);
+    finish.brightness = gPictureBrightness.load(std::memory_order_relaxed);
+    finish.contrast = gPictureContrast.load(std::memory_order_relaxed);
+    finish.saturation = gPictureSaturation.load(std::memory_order_relaxed);
+    return finish;
+}
+
+float getLodDistance() { return gLodDistance.load(std::memory_order_relaxed); }
+
+float getDrawDistance() { return gDrawDistance.load(std::memory_order_relaxed); }
+
+int getDrawBufferScale(const Config& config) {
+    // With both settings at their maximum the towns and the ship need up to a tenth of this. But too little ends the
+    // game, and Aurora only makes the buffers larger between frames
+    return config.lodDistance > VANILLA_DISTANCE || config.drawDistance > VANILLA_DISTANCE ? 2 : 1;
+}
 
 void setRuntimeAspect(float aspect) {
     if (std::isfinite(aspect) && aspect > 0.0f) {

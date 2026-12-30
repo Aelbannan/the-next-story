@@ -221,7 +221,7 @@ void DialogHead::Render(atn::RenderManager* render) {
     atn::GraphicsDevice::instance_->SetLight(0, 0);
     atn::Camera camera = render->GetCamera();
     render->SetCamera(mCamera);
-    atn::GraphicsDevice::instance_->SetProjectionMatrixPerspective(mCamera.GetProjectionMtx());
+    atn::GraphicsDevice::instance_->SetProjectionMatrixPerspective(render->GetDrawCamera().GetProjectionMtx());
     float x = GetSettings().mViewPos.x, y = GetSettings().mViewPos.y;
     float width = GetSettings().mViewSize.x, height = GetSettings().mViewSize.y;
     tns::widescreen::toFrameBuffer(x, y, width, height, atn::GraphicsDevice::instance_->GetWidth(),
@@ -241,7 +241,7 @@ void DialogHead::Render(atn::RenderManager* render) {
     }
     atn::GraphicsDevice::instance_->ResetScissor();
     render->SetCamera(camera);
-    atn::GraphicsDevice::instance_->SetProjectionMatrixPerspective(camera.GetProjectionMtx());
+    atn::GraphicsDevice::instance_->SetProjectionMatrixPerspective(render->GetDrawCamera().GetProjectionMtx());
 }
 
 // Inlined in Event::DialogHead::SetFace, where the text is destroyed before the number is used.

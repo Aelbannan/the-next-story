@@ -2,7 +2,7 @@
 
 // The settings window, its menu bar and the frame rate display, over the game's picture. F1, or the
 // Home button of a gamepad, opens and closes the settings. TNS_SHOW_UI=1 opens them at the start, for
-// tests, and 2 to 4 open them at one of the other tabs.
+// tests, and 2 to 5 open them at one of the other tabs.
 //
 // In plain types: Aurora's headers and the game's SDK headers must not meet. Everything here is for the
 // thread that runs the window, except isOpen().

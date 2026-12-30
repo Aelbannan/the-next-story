@@ -114,8 +114,8 @@ static inline float GetDepth(float distance, float nearClip, float farClip) {
 }
 
 void PostFxDof::UpdateDepthTexture() {
-    float nearClip = RenderManager::instance_->GetCamera().GetNearClip();
-    float farClip = RenderManager::instance_->GetCamera().GetFarClip();
+    float nearClip = RenderManager::instance_->GetDrawCamera().GetNearClip();
+    float farClip = RenderManager::instance_->GetDrawCamera().GetFarClip();
     float depth0 = GetDepth(RenderConfig::instance_->GetDof().mStart, nearClip, farClip);
     float depth1 = GetDepth(RenderConfig::instance_->GetDof().mEnd, nearClip, farClip);
     float depth2 = GetDepth(RenderConfig::instance_->GetDof().mNearStart, nearClip, farClip);

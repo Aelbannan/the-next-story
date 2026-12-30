@@ -24,12 +24,14 @@
 #include "atn/MemoryManager.h"
 #include "atn/ModelDraw.h"
 #include "atn/MindowsFolder.h"
+#include "atn/PictureEffects.h"
 #include "atn/PostFxManager.h"
 #include "atn/RenderConfig.h"
 #include "atn/Scene.h"
 #include "atn/ShaderManager.h"
 #include "atn/SimpleVector.h"
 #include "atn/TextureMatrix.h"
+#include "tns/draw_distance.hpp"
 #include "tns/endian.hpp"
 #include "tns/widescreen.hpp"
 
@@ -303,6 +305,33 @@ void RadixSort(T* keys, unsigned int count) {
     RadixSortPass(24, buffer, keys, count);
 }
 
+// Whether a list has a model, and not only effects.
+static bool HasModel(const RenderCommand* list) {
+    const int EFFECT_RENDER_TYPE = 2;  // IRender::GetRenderType
+    for (const RenderCommand* command = list; command != 0; command = command->mNext) {
+        if (command->mRender != 0 && command->mRender->GetRenderType() != EFFECT_RENDER_TYPE) {
+            return true;
+        }
+    }
+    return false;
+}
+
+Camera RenderManager::MakeDrawCamera(const Camera& camera) {
+    Camera result(camera);
+    if (camera.mProjection == Camera::CAM_PROJECTION_PERSPECTIVE) {
+        const float farClip = tns::draw_distance::scaleFarClip(camera.GetFarClip());
+        if (farClip != camera.GetFarClip()) {
+            result.ChangeFarClip(farClip);
+        }
+    }
+    return result;
+}
+
+void RenderManager::SetCamera(const Camera& camera) {
+    mCamera = camera;
+    mDrawCamera = MakeDrawCamera(camera);
+}
+
 void RenderManager::Render() {
     GraphicsDevice* device = GraphicsDevice::Order();
 
@@ -372,6 +401,10 @@ void RenderManager::Render() {
 
     CalcTextureMatrices();
 
+    // Menus and movies without the world behind them get no effects
+    const bool hasWorld = mLayers[LAYER_3D_OBJECT] != 0 && mLayers[LAYER_3D_OBJECT]->IsEnabled() &&
+                          HasModel(mLists[LAYER_3D_OBJECT]);
+
     LCEnable();
     for (int i = 0; i < LAYER_NUM; i++) {
         mIsFogSet = 0;
@@ -395,6 +428,16 @@ void RenderManager::Render() {
             }
             mLayers[i]->RenderDeferred(mLists[i]);
             mLayers[i]->End();
+        }
+        if (hasWorld) {
+            if (i == LAYER_3D_OBJECT) {
+                DrawPictureEffect(gHostDrawAmbientOcclusion, mDrawCamera);
+            } else if (i == LAYER_EFFECT) {
+                DrawPictureEffect(gHostAntiAlias, mDrawCamera);
+            } else if (i == LAYER_POST_FX) {
+                // Before the resolves, so that a fade starts with the picture that the player saw
+                DrawPictureEffect(gHostFinishPicture, mDrawCamera);
+            }
         }
         for (unsigned int j = 0; j < mResolveCommands.size(); j++) {
             if (i == mResolveCommands[j].mLayer) {
@@ -555,14 +598,14 @@ void RenderManager::SetFog(const FogSettings& fog) {
         type = GX_FOG_PERSP_REVEXP2;
         break;
     }
-    GXSetFog(type, mFog.mStart, mFog.mEnd, mCamera.GetNearClip(), mCamera.GetFarClip(), mFog.mColor);
+    GXSetFog(type, mFog.mStart, mFog.mEnd, mDrawCamera.GetNearClip(), mDrawCamera.GetFarClip(), mFog.mColor);
 }
 
 void RenderManager::ClearFog() {
     if (mIsFogSet != 0) {
         mIsFogSet = 0;
         GXColor color = {0};
-        GXSetFog(GX_FOG_NONE, 0.0f, 0.0f, mCamera.GetNearClip(), mCamera.GetFarClip(), color);
+        GXSetFog(GX_FOG_NONE, 0.0f, 0.0f, mDrawCamera.GetNearClip(), mDrawCamera.GetFarClip(), color);
     }
 }
 

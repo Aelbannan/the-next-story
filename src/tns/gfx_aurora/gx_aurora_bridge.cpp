@@ -7,6 +7,9 @@
 #include "aurora_host.hpp"
 #include "vi_aurora.hpp"
 
+#include <atn/Camera.h>
+#include <atn/GraphicsDevice.h>
+#include <atn/PictureEffects.h>
 #include <atn/VertexArray.h>
 #include <revolution/VI.h>
 
@@ -182,6 +185,33 @@ static void setVertexArray(GXAttr attr, const void* base, u32 size, u8 stride) {
 }
 
 static const atn::SetVertexArrayFn s_setVertexArray = atn::gHostSetVertexArray = setVertexArray;
+
+// The picture of the world fills the frame buffer.
+static host::View getView(const atn::Camera& camera) {
+    const atn::Matrix4x4& projection = camera.GetProjectionMtx();
+    const atn::GraphicsDevice* device = atn::GraphicsDevice::instance_;
+    return {{projection.m[0][0], projection.m[1][1], projection.m[2][2], projection.m[2][3]},
+            0.0f,
+            0.0f,
+            static_cast<float>(device->GetWidth()),
+            static_cast<float>(device->GetHeight())};
+}
+
+static void drawAmbientOcclusion(const atn::Camera& camera) {
+    if (camera.GetProjectionMtx().m[3][2] != 0.0f) { // its distances are those of a perspective projection
+        host::drawAmbientOcclusion(getView(camera));
+    }
+}
+static void antiAlias(const atn::Camera& camera) { host::antiAlias(getView(camera)); }
+static void finishPicture(const atn::Camera& camera) { host::finishPicture(getView(camera)); }
+
+static const bool s_hasEffects = [] {
+    atn::gHostDrawAmbientOcclusion = drawAmbientOcclusion;
+    atn::gHostAntiAlias = antiAlias;
+    atn::gHostFinishPicture = finishPicture;
+    atn::gHostSetSmoothLighting = host::setSmoothLighting;
+    return true;
+}();
 
 void GXDrawSphere(u32 stacks, u32 sectors) {
     host::drawSphere(static_cast<u8>(std::min(stacks, 255u)), static_cast<u8>(std::min(sectors, 255u)));

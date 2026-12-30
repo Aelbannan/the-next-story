@@ -8,6 +8,7 @@
 #include "atn/RenderConfig.h"
 #include "atn/RenderManager.h"
 #include "atn/Scene.h"
+#include "tns/draw_distance.hpp"
 
 atn::Matrix3x4* gSavedNodeMtx;  // 0x8087EF40: 256 matrices, shared by all instances
 
@@ -43,7 +44,7 @@ void ModelInstance::AddRender(int drawFlag) {
     mEntry->mModel.SetAttribute(mAttributes);
 
     mFlag.mInView = 1;
-    if (!RenderManager::instance_->GetCamera().GetFrustum().IsInside(sphere)) {
+    if (!RenderManager::instance_->GetDrawCamera().GetFrustum().IsInside(sphere)) {
         mFlag.mInView = 0;
     }
 
@@ -54,7 +55,7 @@ void ModelInstance::AddRender(int drawFlag) {
         if (entry->mModel.IsReflected() && entry->mModel.TestAttribute(ModelBase::ATTRIBUTE_REFLECT)) {
             reflected.mCenter = sphere.mCenter * entry->mModel.GetScene()->mReflectMatrix;
             reflected.mRadius = sphere.mRadius;
-            if (RenderManager::instance_->GetCamera().GetFrustum().IsInside(reflected)) {
+            if (RenderManager::instance_->GetDrawCamera().GetFrustum().IsInside(reflected)) {
                 mFlag.mReflectionInView = 1;
             }
         }
@@ -119,7 +120,7 @@ void ModelInstance::UpdateLod() {
             if (fabsf(lodDistance) < FLT_EPSILON) {
                 lodDistance = RenderConfig::instance_->mLodDistance[mLodNo - 1];
             }
-            if (lodDistance <= distance) {
+            if (tns::draw_distance::scaleLodDistance(lodDistance) <= distance) {
                 break;
             }
         }

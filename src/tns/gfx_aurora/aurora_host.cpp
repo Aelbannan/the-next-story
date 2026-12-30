@@ -3,11 +3,16 @@
 #include "aurora_host.hpp"
 #include "../../../include/tns/config.hpp"
 #include "../audio/audio_output.hpp"
+#include "ambient_occlusion.hpp"
 #include "aurora_abi.hpp"
 #include "button_prompts.hpp"
+#include "fxaa.hpp"
 #include "input_aurora.hpp"
+#include "overlay_pipeline.hpp"
+#include "picture_finish.hpp"
 #include "resolution_scale.hpp"
 #include "screenshot.hpp"
+#include "smaa.hpp"
 #include "../ui/tns_ui.hpp"
 #ifdef TNS_HAS_TEST_RPC
 #include "../test_rpc/test_rpc.hpp"
@@ -40,6 +45,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 TNS_CHECK_SHARED_ABI();
@@ -74,6 +80,7 @@ struct TlutSlot {
 
 // Direct-mapped: a collision only costs a new object
 TextureSlot s_textures[4096];
+bool s_samplersChanged = false; // since the last texture was loaded
 TlutSlot s_tluts[256];
 
 uint32_t s_frame = 0; // finished frames, only for the display thread
@@ -136,6 +143,8 @@ struct Applied {
     int windowHeight;
     bool texturePacks;
     std::string texturePackDir;
+    config::AnisotropicFiltering anisotropicFiltering;
+    int drawBufferScale;
 };
 std::optional<Applied> s_applied;
 
@@ -171,7 +180,8 @@ void applySettings() {
     const config::Config& config = config::get();
     const Applied wanted = {config.resScale,  config.vsync && s_vsyncAllowed, config.volume,
                             config.mute,      config.windowWidth,             config.windowHeight,
-                            config.texturePacks, getTexturePackDir()};
+                            config.texturePacks, getTexturePackDir(), config.anisotropicFiltering,
+                            config::getDrawBufferScale(config)};
 
     if (s_window.width != 0 && s_window.height != 0) {
         config::setRuntimeAspect(static_cast<float>(s_window.width) /
@@ -191,6 +201,12 @@ void applySettings() {
     }
     if (!s_applied || s_applied->volume != wanted.volume || s_applied->mute != wanted.mute) {
         audio::updateOutputVolume();
+    }
+    if (s_applied && s_applied->anisotropicFiltering != wanted.anisotropicFiltering) {
+        s_samplersChanged = true;
+    }
+    if (!s_applied || s_applied->drawBufferScale != wanted.drawBufferScale) {
+        aurora_reserve_draw_buffers(static_cast<uint32_t>(wanted.drawBufferScale));
     }
     // Between frames, so that no picture is drawn with half of them
     const bool hadTexturePacks = s_applied && s_applied->texturePacks;
@@ -280,57 +296,9 @@ struct Vertex { @builtin(position) position: vec4f, @location(0) uv: vec2f }
 }
 )";
 
-// A pipeline that draws a shader over the whole picture. Its entry points are `vs` and `fs`. Colors are
-// premultiplied, and the frame buffer keeps its alpha and its depth.
-wgpu::RenderPipeline createOverlayPipeline(const gfx::DrawContext& context, const char* label,
-                                           const char* code) {
-    wgpu::ShaderSourceWGSL source;
-    source.code = code;
-    wgpu::ShaderModuleDescriptor shaderDescriptor;
-    shaderDescriptor.nextInChain = &source;
-    const wgpu::ShaderModule shader = context.device.CreateShaderModule(&shaderDescriptor);
-
-    wgpu::BlendState blend;
-    blend.color = {wgpu::BlendOperation::Add, wgpu::BlendFactor::One,
-                   wgpu::BlendFactor::OneMinusSrcAlpha};
-    blend.alpha = {wgpu::BlendOperation::Add, wgpu::BlendFactor::Zero, wgpu::BlendFactor::One};
-
-    std::array<wgpu::ColorTargetState, gfx::MaxColorAttachments> targets{};
-    for (uint32_t i = 0; i < context.layout.colorAttachmentCount; i++) {
-        targets[i].format = context.layout.colorAttachments[i].format;
-        targets[i].writeMask = wgpu::ColorWriteMask::None;
-    }
-    wgpu::ColorTargetState& scene = targets[gfx::SceneColorAttachmentIndex];
-    scene.blend = &blend;
-    scene.writeMask =
-        wgpu::ColorWriteMask::Red | wgpu::ColorWriteMask::Green | wgpu::ColorWriteMask::Blue;
-
-    wgpu::FragmentState fragment;
-    fragment.module = shader;
-    fragment.entryPoint = "fs";
-    fragment.targetCount = context.layout.colorAttachmentCount;
-    fragment.targets = targets.data();
-
-    wgpu::DepthStencilState depth;
-    depth.format = context.layout.depthStencilFormat;
-    depth.depthWriteEnabled = wgpu::OptionalBool::False;
-    depth.depthCompare = wgpu::CompareFunction::Always;
-
-    wgpu::RenderPipelineDescriptor descriptor;
-    descriptor.label = label;
-    descriptor.vertex.module = shader;
-    descriptor.vertex.entryPoint = "vs";
-    descriptor.fragment = &fragment;
-    if (depth.format != wgpu::TextureFormat::Undefined) {
-        descriptor.depthStencil = &depth;
-    }
-    descriptor.multisample.count = context.layout.sampleCount;
-    return context.device.CreateRenderPipeline(&descriptor);
-}
-
 void createBlitPipeline(const gfx::DrawContext& context) {
     s_blitPipeline.pipeline =
-        createOverlayPipeline(context, "Picture blit", kBlitShader);
+        host::createOverlayPipeline(context, "Picture blit", kBlitShader, "fs");
     s_blitPipeline.layoutKey = context.layout.key;
 
     wgpu::SamplerDescriptor samplerDescriptor;
@@ -497,6 +465,10 @@ void start(uint32_t windowWidth, uint32_t windowHeight) {
     uiDescriptor.label = "User interface for a screenshot";
     uiDescriptor.callback = &drawUiImage;
     s_uiImageTask = gfx::register_encoder_task_type(uiDescriptor);
+    ambient_occlusion::start();
+    fxaa::start();
+    smaa::start();
+    picture_finish::start();
 
     applySettings();
 }
@@ -520,7 +492,15 @@ bool pollEvents() {
     return open && !ui::wantsQuit();
 }
 
+static uint8_t getLightOptions() { return config::getPerPixelLighting() ? AURORA_LIGHT_PER_PIXEL : 0; }
+
+void requestShaders() {
+    const uint8_t options = getLightOptions();
+    AuroraPrecompileLightOptions(options, options);
+}
+
 bool beginFrame() {
+    requestShaders(); // before the frame, which is where Aurora looks at it
     if (!aurora_begin_frame()) {
         return false;
     }
@@ -575,6 +555,10 @@ void shutdown() {
     gfx::synchronize();
     gfx::unregister_draw_type(s_blitType);
     gfx::unregister_encoder_task_type(s_uiImageTask);
+    ambient_occlusion::shutdown();
+    fxaa::shutdown();
+    smaa::shutdown();
+    picture_finish::shutdown();
     s_blits = {};
     s_uiImages = {};
     s_blitPipeline = {};
@@ -671,11 +655,89 @@ void setArray(uint32_t attr, const void* data, uint32_t size, uint8_t stride, bo
 }
 
 // ---------------------------------------------------------------------------
+// Effects
+// ---------------------------------------------------------------------------
+
+namespace {
+
+host::NormalizedView normalizeView(const View& view) {
+    const float width = static_cast<float>(s_renderMode.width);
+    const float height = static_cast<float>(s_renderMode.height);
+    return {view.projection[0], view.projection[1], view.projection[2], view.projection[3],
+            view.x / width,     view.y / height,    view.width / width, view.height / height};
+}
+
+} // namespace
+
+void drawAmbientOcclusion(const View& view) {
+    // A resolve would close an offscreen pass
+    if (config::getAmbientOcclusion() == config::AmbientOcclusion::Off || gfx::is_offscreen()) {
+        return;
+    }
+    const auto normalized = normalizeView(view);
+    if (normalized.isEmpty()) {
+        return;
+    }
+    GXFlush();
+    gfx::ResolvedTargets scene;
+    if (gfx::resolve_pass({.color = false, .depth = true}, scene) && scene.depth != nullptr) {
+        ambient_occlusion::draw(normalized, scene);
+    }
+}
+
+void antiAlias(const View& view) {
+    switch (config::getAntiAliasing()) {
+    case config::AntiAliasing::Off:
+        break;
+    case config::AntiAliasing::Fxaa:
+        fxaa::draw(normalizeView(view));
+        break;
+    case config::AntiAliasing::Smaa:
+        smaa::draw(normalizeView(view));
+        break;
+    }
+}
+
+void finishPicture(const View& view) { picture_finish::draw(normalizeView(view)); }
+
+void setSmoothLighting(bool smooth) {
+    static uint8_t s_lightOptions = 0; // Aurora's default
+    const uint8_t options = smooth ? getLightOptions() : 0;
+    if (options != s_lightOptions) {
+        AuroraSetLightOptions(options);
+        s_lightOptions = options;
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Textures
 // ---------------------------------------------------------------------------
 
+namespace {
+
+// Aurora takes 8 samples for GX_ANISO_2 and 16 for GX_ANISO_4, and has no use for them without mipmaps.
+GXAnisotropy getAnisotropy(const Texture& texture) {
+    const auto own = static_cast<GXAnisotropy>(texture.anisotropy);
+    switch (config::get().anisotropicFiltering) {
+    case config::AnisotropicFiltering::Off:
+        break;
+    case config::AnisotropicFiltering::X8:
+        return std::max(own, GX_ANISO_2);
+    case config::AnisotropicFiltering::X16:
+        return GX_ANISO_4;
+    }
+    return own;
+}
+
+} // namespace
+
 void loadTexture(const uint32_t (&key)[kTextureKeySize], uint64_t version, const Texture& texture,
                  uint32_t map) {
+    if (std::exchange(s_samplersChanged, false)) {
+        for (TextureSlot& slot : s_textures) {
+            std::memset(slot.key, 0, sizeof(slot.key));
+        }
+    }
     TextureSlot& slot = s_textures[hashBytes(key, sizeof(key)) % std::size(s_textures)];
 
     // No key is all zeros, as an unused slot is: it contains the address
@@ -695,7 +757,7 @@ void loadTexture(const uint32_t (&key)[kTextureKeySize], uint64_t version, const
         GXInitTexObjLOD(&slot.obj, static_cast<GXTexFilter>(texture.minFilter),
                         static_cast<GXTexFilter>(texture.magFilter), texture.minLod, texture.maxLod,
                         texture.lodBias, texture.biasClamp, texture.edgeLod,
-                        static_cast<GXAnisotropy>(texture.anisotropy));
+                        getAnisotropy(texture));
 
         std::memcpy(slot.key, key, sizeof(key));
         slot.version = version;

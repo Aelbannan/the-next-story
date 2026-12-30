@@ -32,6 +32,8 @@ public:
     ~Camera();  // 0x8004B338
 
     void CalcMatrix();  // 0x8004B378, matrices and frustum from the values above them
+    // Not in the game: moves only the far plane of a calculated camera, whose view stays as it is.
+    void ChangeFarClip(float farClip);
     // 0x8004BF64: moves the camera with the controller and calculates the matrices.
     // True if a stick or trigger was used.
     int PadControl(float moveSpeed, float rotateSpeed);

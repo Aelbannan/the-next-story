@@ -33,6 +33,7 @@
 
 #include "Random.h"
 #include "std/map.h"
+#include "tns/draw_distance.hpp"
 
 namespace atn {
 
@@ -163,8 +164,8 @@ ModelBase::ModelBase(unsigned int attributes)
     : mAttributes(attributes), mScale(1.0f), mDrawMtx(0), mCacheLodNo(0), mUnk094(6), mPriority(0.0f), mUnk134(0),
       mCurrentMaterialSet(0), mOutlineColor(1.0f, 1.0f, 0.0f, 1.0f), mOutlineMaterialSet(0),
       mOutlineColorMaterialSet(0), mScene(0), mLightCoverage(0), mTreeHandle(0, 0), mLoadStep(0), mLodNum(1),
-      mSavedLodNo(0), mOnlyOpNodes(0), mIsVisible(1), mHasShadowLod(0), mUseShadowLod(0), mSkipTextures(0),
-      mReloadTextures(0), mKeepFirstLod(0), mHasMaterialAnimation(0) {
+      mSavedLodNo(0), mOnlyOpNodes(0), mIsVisible(1), mIsDrawn(1), mHasShadowLod(0), mUseShadowLod(0),
+      mSkipTextures(0), mReloadTextures(0), mKeepFirstLod(0), mHasMaterialAnimation(0) {
     mBoundCenter.Set(0.0f, 0.0f, 0.0f);
     mBoundRadius = 0.0f;
     mBoundScale = 1.0f;
@@ -672,7 +673,7 @@ void ModelBase::DrawRegister() {
 void ModelBase::Prerender(RenderManager* render) {
     if (mLoadStep == 8) {
         UpdateVisible(render);
-        if (mIsVisible) {
+        if (mIsDrawn) {
             CalcDrawMatrices(render->GetCamera().mViewMtx, mLod[GetPose().mLodNo].mNodeRemap.GetData());
         }
         if (mHasMaterialAnimation) {
@@ -681,19 +682,20 @@ void ModelBase::Prerender(RenderManager* render) {
     }
 }
 
-void ModelBase::UpdateVisible(RenderManager* render) {
+bool ModelBase::TestVisible(RenderManager* render, const Frustum& frustum) {
     Sphere sphere = GetBoundSphere();
-    mIsVisible = mTreeHandle.mTree != 0 && mTreeHandle.mNode != 0 ? mTreeHandle.mTree->IsVisible(mTreeHandle.mNode) : 1;
-    if (mIsVisible && !render->GetCamera().GetFrustum().IsInside(sphere)) {
-        mIsVisible = 0;
+    int isVisible =
+        mTreeHandle.mTree != 0 && mTreeHandle.mNode != 0 ? mTreeHandle.mTree->IsVisible(mTreeHandle.mNode) : 1;
+    if (isVisible && !frustum.IsInside(sphere)) {
+        isVisible = 0;
         if (mHasShadowLod && mUseShadowLod) {
             Sphere shadowSphere = GetShadowSphere();
-            if (render->GetCamera().GetFrustum().IsInside(shadowSphere)) {
-                mIsVisible = 1;
+            if (frustum.IsInside(shadowSphere)) {
+                isVisible = 1;
             }
         }
     }
-    if (mIsVisible && !IsAnyOccluder()) {
+    if (isVisible && !IsAnyOccluder()) {
         if (RenderConfig::instance_->mOcclusionEnabled != 0 &&
             render->GetLayerNo() != RenderManager::LAYER_OCCLUSION_CPU &&
             (mAttributes & ATTRIBUTE_NO_OCCLUSION) != ATTRIBUTE_NO_OCCLUSION) {
@@ -704,35 +706,46 @@ void ModelBase::UpdateVisible(RenderManager* render) {
             } else {
                 box = GetBoundBox();
             }
-            mIsVisible = RenderManager::instance_->IsBoxVisible(box);
+            isVisible = RenderManager::instance_->IsBoxVisible(box);
         }
-    } else if (mIsVisible && IsAnyOccluder()) {
+    } else if (isVisible && IsAnyOccluder()) {
         if (render->GetCamera().GetPosition().GetDistance(sphere.mCenter) - sphere.mRadius >
             RenderConfig::instance_->mOcclusionCullDist) {
-            mIsVisible = 0;
+            isVisible = 0;
         } else {
             AABB screen = GetBoundBox().ProjectWorldToScreen();
             float minArea = RenderConfig::instance_->mOcclusionCullArea * RenderConfig::instance_->mOcclusionCullArea;
             float width = screen.mMax.x - screen.mMin.x;
             float height = screen.mMax.y - screen.mMin.y;
             if (width * height < minArea) {
-                mIsVisible = 0;
+                isVisible = 0;
             }
         }
     }
-    if (!mIsVisible && IsReflected() && TestAttribute(ATTRIBUTE_REFLECT)) {
+    if (!isVisible && IsReflected() && TestAttribute(ATTRIBUTE_REFLECT)) {
         Sphere reflected;
         reflected.mCenter = sphere.mCenter * GetScene()->mReflectMatrix;
         reflected.mRadius = sphere.mRadius;
-        if (render->GetCamera().GetFrustum().IsInside(reflected)) {
-            mIsVisible = 1;
+        if (frustum.IsInside(reflected)) {
+            isVisible = 1;
         }
     }
-    if (mIsVisible && TestAttribute(ATTRIBUTE_USE_REFLECTION)) {
+    return isVisible != 0;
+}
+
+void ModelBase::UpdateVisible(RenderManager* render) {
+    mIsVisible = TestVisible(render, render->GetCamera().GetFrustum()) ? 1 : 0;
+    mIsDrawn = mIsVisible;
+    // A model whose motion waits until the game sees it has no pose to draw
+    if (!mIsVisible && render->IsDrawnFurther() && !TestAttribute(ATTRIBUTE_SKIP_HIDDEN_MOTION)) {
+        mIsDrawn = TestVisible(render, render->GetDrawCamera().GetFrustum()) ? 1 : 0;
+    }
+    if (mIsDrawn && TestAttribute(ATTRIBUTE_USE_REFLECTION)) {
         render->mReflectionEnabled = 1;
     }
     if (TestAttribute(ATTRIBUTE_400000)) {
         mIsVisible = 1;
+        mIsDrawn = 1;
     }
 }
 
@@ -763,7 +776,7 @@ inline void ModelBase::RenderVisible(RenderManager* render) {
 }
 
 void ModelBase::Render(RenderManager* render) {
-    if (mLoadStep == 8 && mIsVisible) {
+    if (mLoadStep == 8 && mIsDrawn) {
         RenderVisible(render);
     }
 }
@@ -1161,7 +1174,7 @@ void ModelBase::UpdateLod() {
             if (fabsf(lodDistance) < FLT_EPSILON) {
                 lodDistance = RenderConfig::instance_->mLodDistance[mPose.mLodNo - 1];
             }
-            if (lodDistance <= distance) {
+            if (tns::draw_distance::scaleLodDistance(lodDistance) <= distance) {
                 break;
             }
         }

@@ -68,6 +68,24 @@ void copyDisplay(void* xfb, bool clear);
 uint32_t getNumXfbLines(uint16_t efbHeight, float scaleY);
 void drawSphere(uint8_t stacks, uint8_t sectors);
 
+// --- Effects over what is drawn so far, by the settings. Only for the game's thread, and nothing while they are off. ---
+
+// Of a GX perspective projection: [0][0], [1][1], [2][2] and [2][3]. The viewport is that of GXSetViewport.
+struct View {
+    float projection[4];
+    float x, y, width, height;
+};
+// Needs the depth of what it darkens.
+void drawAmbientOcclusion(const View& view);
+void antiAlias(const View& view);
+void finishPicture(const View& view);
+
+// Whether the lighting of the draws from now on follows the setting "per_pixel_lighting", or is that of the Wii.
+void setSmoothLighting(bool smooth);
+// Tells Aurora which shaders the settings need. Once before aurora_initialize, so that it compiles them before the
+// first frame.
+void requestShaders();
+
 void setArray(uint32_t attr, const void* data, uint32_t size, uint8_t stride, bool littleEndian);
 
 // --- Textures ---

@@ -7,6 +7,7 @@
 #include "ui_font.hpp"
 
 #include "../../../include/tns/config.hpp"
+#include "../../../include/tns/graphics_presets.hpp"
 #include "../gfx_aurora/aurora_host.hpp"
 #include "../gfx_aurora/screenshot.hpp"
 
@@ -594,7 +595,7 @@ void drawDisplay(const config::Config& c) {
     toggleRow("VSync", "Shows each picture with a refresh of the display. Avoids tearing.", "vsync", c.vsync,
               true);
 
-    heading("Graphics");
+    heading("Shaders and Textures");
     toggleRow("Async Shaders",
               "New objects can show up a moment late, but do not make the game stutter. Off waits for them, so "
               "that none is ever missing from the picture.",
@@ -620,6 +621,75 @@ void drawDisplay(const config::Config& c) {
                c.hudScale, config::MAX_HUD_SCALE, config::MIN_HUD_SCALE, config::VANILLA_HUD_SCALE);
     cycleRow("FPS Overlay", "Shows how many pictures the game finishes per second.", "fps_overlay", kCorners,
              static_cast<int>(c.fpsOverlay));
+}
+
+constexpr Choice kAntiAliasing[] = {{"Off (Vanilla)", "off"}, {"FXAA", "fxaa"}, {"SMAA", "smaa"}};
+constexpr Choice kAnisotropicFiltering[] = {{"Off (Vanilla)", "off"}, {"8x", "8x"}, {"16x", "16x"}};
+constexpr Choice kAmbientOcclusion[] = {{"Off (Vanilla)", "off"}, {"Standard", "standard"}, {"GTAO", "gtao"}};
+constexpr Choice kLodDistances[] = {{"1x (Vanilla)", "1.0"}, {"1.5x", "1.5"}, {"2x", "2.0"},
+                                    {"3x", "3.0"},           {"4x", "4.0"},   {"8x", "8.0"}};
+constexpr Choice kDrawDistances[] = {
+    {"1x (Vanilla)", "1.0"}, {"1.5x", "1.5"}, {"2x", "2.0"}, {"3x", "3.0"}, {"4x", "4.0"}};
+
+// -1 for a factor that is only in the file.
+template <size_t COUNT>
+int findFactor(const Choice (&choices)[COUNT], float value) {
+    for (size_t i = 0; i < COUNT; i++) {
+        // Digits, a point and a digit
+        const int tenths = (choices[i].value[0] - '0') * 10 + (choices[i].value[2] - '0');
+        if (std::abs(value * 10.0f - static_cast<float>(tenths)) < 0.05f) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+void presetRow(const config::Config& c) {
+    Choice choices[config::GRAPHICS_PRESET_COUNT];
+    for (int i = 0; i < config::GRAPHICS_PRESET_COUNT; i++) {
+        choices[i] = {config::getGraphicsPresetName(i), config::getGraphicsPresetKey(i)};
+    }
+    cycleRow("Graphics Preset",
+             "Sets the resolution scale and what is under Quality and Distance. Custom: they fit no preset.",
+             config::GRAPHICS_PRESET_KEY, choices, config::findGraphicsPreset(c));
+}
+
+void drawGraphics(const config::Config& c) {
+    heading("Preset");
+    presetRow(c);
+
+    heading("Quality");
+    cycleRow("Anti-Aliasing",
+             "Smooths the edges of the world, not of the menus. FXAA is fast and a little soft, SMAA keeps more detail.",
+             "anti_aliasing", kAntiAliasing, static_cast<int>(c.antiAliasing));
+    cycleRow("Anisotropic Filtering", "Keeps floors and walls sharp that you see at a low angle.",
+             "anisotropic_filtering", kAnisotropicFiltering, static_cast<int>(c.anisotropicFiltering));
+    cycleRow("Ambient Occlusion",
+             "Darkens corners, creases and the ground under things. GTAO is more exact and takes more power.",
+             "ambient_occlusion", kAmbientOcclusion, static_cast<int>(c.ambientOcclusion));
+    toggleRow("Per-Pixel Lighting",
+              "Lights each pixel of characters and scenery, instead of only the corners of their triangles.",
+              "per_pixel_lighting", c.perPixelLighting, false);
+
+    heading("Distance");
+    cycleRow("Model Detail", "How much further away models change to simpler ones.", "lod_distance", kLodDistances,
+             findFactor(kLodDistances, c.lodDistance));
+    cycleRow("Draw Distance", "How much further the world and the people in it are drawn. Fog stays where it is.",
+             "draw_distance", kDrawDistances, findFactor(kDrawDistances, c.drawDistance));
+
+    heading("Picture Finish");
+    const config::PictureFinish& finish = c.pictureFinish;
+    percentRow("Glow", "A soft glow around lamps, flames and other lights in dark places.", "glow", finish.glow,
+               config::MAX_GLOW);
+    percentRow("Sharpening", "Of the world, not of the menus.", "sharpening", finish.sharpening,
+               config::MAX_SHARPENING);
+    const auto colorRow = [](const char* label, const char* help, const char* key, int value) {
+        percentRow(label, help, key, value, config::MAX_PICTURE_COLOR, config::MIN_PICTURE_COLOR,
+                   config::VANILLA_PICTURE_COLOR);
+    };
+    colorRow("Brightness", "Of the world, not of the menus.", "picture_brightness", finish.brightness);
+    colorRow("Contrast", "Of the world, not of the menus.", "picture_contrast", finish.contrast);
+    colorRow("Saturation", "How strong the colors of the world are.", "picture_saturation", finish.saturation);
 }
 
 struct Mapping {
@@ -736,6 +806,7 @@ struct TabDef {
 
 constexpr TabDef kTabs[] = {
     {"Display", &drawDisplay},
+    {"Graphics", &drawGraphics},
     {"Input", &drawInput},
     {"Audio", &drawAudio},
     {"Actions", &drawActions},

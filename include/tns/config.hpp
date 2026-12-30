@@ -32,6 +32,14 @@ enum class ButtonPrompts {
     Keyboard,
 };
 
+// How sharp textures stay that are seen at a low angle, like floors.
+enum class AnisotropicFiltering { Off, X8, X16 };
+
+enum class AntiAliasing { Off, Fxaa, Smaa };
+
+// Darker corners and creases in the world.
+enum class AmbientOcclusion { Off, Standard, Gtao };
+
 enum class OverlayCorner { Off, TopLeft, TopRight, BottomLeft, BottomRight };
 
 // The largest multiple that is no larger than about 4K
@@ -42,8 +50,31 @@ constexpr int MAX_VOLUME = 100;
 constexpr int MIN_HUD_SCALE = 50;
 constexpr int MAX_HUD_SCALE = 125;
 constexpr int VANILLA_HUD_SCALE = 100;
+constexpr int MAX_GLOW = 100;
+constexpr int MAX_SHARPENING = 100;
+constexpr int MIN_PICTURE_COLOR = 50; // of brightness, contrast and saturation
+constexpr int MAX_PICTURE_COLOR = 150;
+constexpr int VANILLA_PICTURE_COLOR = 100;
+// Factors. Less than the Wii version makes no sense.
+constexpr float VANILLA_DISTANCE = 1.0f;
+constexpr float MAX_LOD_DISTANCE = 8.0f;
+constexpr float MAX_DRAW_DISTANCE = 4.0f;
 constexpr int MIN_WINDOW_SIZE = 320;
 constexpr int MAX_WINDOW_SIZE = 16384;
+
+// The last changes to the picture of the world, before the displays and menus are drawn over it. All in percent.
+struct PictureFinish {
+    int glow = 0;
+    int sharpening = 0;
+    int brightness = VANILLA_PICTURE_COLOR;
+    int contrast = VANILLA_PICTURE_COLOR;
+    int saturation = VANILLA_PICTURE_COLOR;
+
+    bool isVanilla() const {
+        return glow == 0 && sharpening == 0 && brightness == VANILLA_PICTURE_COLOR &&
+               contrast == VANILLA_PICTURE_COLOR && saturation == VANILLA_PICTURE_COLOR;
+    }
+};
 
 struct Config {
     // Where the game's files are: a disc image, and a directory that is used if there is no image.
@@ -66,6 +97,18 @@ struct Config {
     bool asyncShaders = true;
     // Size of the displays over the field and the battle, in percent
     int hudScale = VANILLA_HUD_SCALE;
+
+    // Sets of these are in tns/graphics_presets.hpp
+    AntiAliasing antiAliasing = AntiAliasing::Off;
+    AnisotropicFiltering anisotropicFiltering = AnisotropicFiltering::Off;
+    AmbientOcclusion ambientOcclusion = AmbientOcclusion::Off;
+    // Lights models and scenery for each pixel instead of each corner of their triangles
+    bool perPixelLighting = false;
+    // How much further away than on the Wii models change to simpler ones,
+    float lodDistance = VANILLA_DISTANCE;
+    // and how much further the world and the people in it are drawn. Neither changes how anything moves.
+    float drawDistance = VANILLA_DISTANCE;
+    PictureFinish pictureFinish;
 
     // Whether textures are replaced by .png and .dds files with the names that Dolphin gives them, and the
     // folder of those. Empty: "texture_packs" in the folder of the user's data.
@@ -114,7 +157,8 @@ CommandLine parseCommandLine(int argc, const char* const* argv);
 void applyCommandLine(Config& config, const CommandLine& commandLine, Warnings& warnings);
 const char* getHelpText();
 
-// A commented INI file with these values.
+// A commented INI file with these values. With the values of a graphics preset it has the name of the preset, and those
+// settings only as comments: so whoever edits the file can change either.
 std::string toIni(const Config& config);
 // Replaces the file by that of toIni. Creates its directory.
 bool saveIni(const std::string& path, const Config& config);
@@ -128,8 +172,8 @@ Config load(const std::string& path, const CommandLine& commandLine, EnvLookup l
 std::string getEnvironment(const char* name);
 
 // The settings of this process: the defaults until set() is called, which has to happen before the
-// game starts its threads. Only for the thread that runs the window, but for getViewExtent() and
-// getHudScale().
+// game starts its threads. Only for the thread that runs the window: the game has the functions at the
+// end of this file, which say so.
 const Config& get();
 void set(const Config& config);
 
@@ -147,7 +191,11 @@ bool change(const std::string& key, const std::string& value);
 void resetToVanilla();
 bool isVanilla();
 
+// Whether all settings have the same values.
+bool hasSameSettings(const Config& a, const Config& b);
+
 // Every setting by its name in tns.ini, with its value as change() takes it.
+// `graphics_preset` too, which is "custom" for the values of no preset.
 std::vector<std::pair<std::string, std::string>> listSettings(const Config& config);
 
 bool hasUnsavedChanges();
@@ -172,6 +220,18 @@ ViewExtent getViewExtent();
 
 // The setting `hudScale` as a factor: exactly 1 for the size of the Wii version. For any thread.
 float getHudScale();
+
+// The settings of these names. For any thread.
+AntiAliasing getAntiAliasing();
+AmbientOcclusion getAmbientOcclusion();
+bool getPerPixelLighting();
+PictureFinish getPictureFinish();
+// Both are exactly 1 for the distances of the Wii version, and never less.
+float getLodDistance();
+float getDrawDistance();
+
+// How much room the graphics settings need for what is drawn, in multiples of Aurora's own size.
+int getDrawBufferScale(const Config& config);
 
 } // namespace config
 } // namespace tns

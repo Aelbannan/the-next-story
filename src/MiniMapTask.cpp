@@ -499,7 +499,7 @@ void MiniMapTask::Render(atn::RenderManager* render) {
     atn::GraphicsDevice::Order()->SetDefaultState();
     layer->SetPassMask(flags);
     render->SetCamera(camera);
-    atn::GraphicsDevice::Order()->SetProjectionMatrixPerspective(camera.GetProjectionMtx());
+    atn::GraphicsDevice::Order()->SetProjectionMatrixPerspective(render->GetDrawCamera().GetProjectionMtx());
 }
 
 void MiniMapTask::RenderWholeMap(atn::RenderManager* manager) {
@@ -563,7 +563,7 @@ void MiniMapTask::RenderWholeMap(atn::RenderManager* manager) {
     atn::GraphicsDevice::Order()->ResetScissor();
     layer->SetPassMask(flags);
     manager->SetCamera(oldCamera);
-    atn::GraphicsDevice::Order()->SetProjectionMatrixPerspective(oldCamera.GetProjectionMtx());
+    atn::GraphicsDevice::Order()->SetProjectionMatrixPerspective(manager->GetDrawCamera().GetProjectionMtx());
 }
 
 int MiniMapTask::GetRenderType() {
