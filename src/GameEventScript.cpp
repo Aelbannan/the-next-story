@@ -6914,6 +6914,10 @@ void GameEventScript::ShowMarks(Manager* manager, const atn::SimpleArray<gs::Npc
 template <typename T>
 int GameEventScript::CountPlaces(const atn::SimpleArray<T>& places, atn::SimpleArray<EventPageInfo>& infos,
                                  PlayerTask* player, const atn::Vector3& position, int ignore, float length) {
+    // The game bar still counts while the next scene waits to start, before CreateLists().
+    if (infos.size() < places.size()) {
+        return 0;
+    }
     int count = 0;
     for (unsigned int i = 0; i < places.size(); i++) {
         const T& place = places[i];
@@ -6946,6 +6950,10 @@ int GameEventScript::CountPlaces(const atn::SimpleArray<T>& places, atn::SimpleA
 template <typename T>
 int GameEventScript::CountCharas(const atn::SimpleArray<T>& points, atn::SimpleArray<EventPageInfo>& infos, int type,
                                  PlayerTask* player, const atn::Vector3& position, int ignore, float length) {
+    // The game bar still counts while the next scene waits to start, before CreateLists().
+    if (infos.size() < points.size()) {
+        return 0;
+    }
     int count = 0;
     for (unsigned int i = 0; i < points.size(); i++) {
         const T& point = points[i];

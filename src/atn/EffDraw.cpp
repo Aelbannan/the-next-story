@@ -97,7 +97,9 @@ void SortByDepth(DrawItem** buckets, T* items, int num, int bucketNum, float max
             index = 0;
         } else {
             float rate = (items[i].mDepth - min) / range;
-            if (rate < 0.0f) {
+            if (rate != rate) {
+                rate = 1.0f;  // not a number: list 1, so that the index stays in bounds
+            } else if (rate < 0.0f) {
                 rate = 0.0f;
             } else if (rate > 1.0f) {
                 rate = 1.0f;

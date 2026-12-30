@@ -16,6 +16,7 @@ int main(int argc, char** argv) {
     tns_tests::testConfig();
     tns_tests::testCoop();
     tns_tests::testDrawDistance();
+    tns_tests::testEffectLocator();
     tns_tests::testFrameRate();
     tns_tests::testGraphicsPresets();
     tns_tests::testHudScale();

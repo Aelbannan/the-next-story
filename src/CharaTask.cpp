@@ -9266,6 +9266,10 @@ void CharaTask::UpdateSurrounded() {
         if (chara == 0 || !chara->IsLiving() || chara == this) {
             continue;
         }
+        // The second player may be a character without an AI table, like the guests in the castle.
+        if (chara->mAITable == 0) {
+            continue;
+        }
         bool attack = false;
         if (chara->mType == TYPE_PLAYER) {
             if (chara->mLookTarget == this) {

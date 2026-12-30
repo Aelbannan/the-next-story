@@ -4,7 +4,7 @@
     run_scenarios.py --binary <TheNextStory> --disc <game.rvz> [scenario.json ...]
     run_scenarios.py --binary <TheNextStory> --disc <game.rvz> --record new_scenario.json
 
-Needs Python 3.9. Comparing pictures also needs numpy and Pillow.
+Needs Python 3.9. Comparing or checking pictures also needs numpy and Pillow.
 Exit code: 0 if everything passed, 1 if a scenario failed, 2 for wrong usage.
 """
 
@@ -52,7 +52,7 @@ STEP_KEYS = {
     "step": INPUT_KEYS | {"player2"},
     "wait_until": {"timeout_frames"},
     "assert": set(),
-    "screenshot": {"golden", "min_ssim", "region", "timeout_frames"},
+    "screenshot": {"golden", "max_black", "min_ssim", "region", "timeout_frames"},
     "set_config": set(),
     "jump": {"position", "yaw", "chapter", "timeout_frames"},
     "set_chapter": set(),
@@ -548,7 +548,7 @@ def import_image_modules():
         import numpy
         from PIL import Image
     except ImportError as error:
-        raise ScenarioFailure(f"comparing pictures needs numpy and Pillow: {error}") from None
+        raise ScenarioFailure(f"comparing or checking pictures (golden, max_black) needs numpy and Pillow: {error}") from None
     return numpy, Image
 
 
@@ -594,6 +594,19 @@ def compare_pictures(actual_path, golden_path, diff_path, min_ssim, region=(0, 0
         Image.fromarray(diff).save(diff_path)
         raise ScenarioFailure(f"SSIM {ssim:.4f} < {min_ssim} for {actual_path}; see {diff_path}")
     return ssim
+
+
+def compute_black(path, region=(0, 0, 1, 1)):
+    """How much of the region is black, from 0 to 1: what nothing is drawn on."""
+    np, Image = import_image_modules()
+    with Image.open(path) as image:
+        picture = np.asarray(image.convert("RGB"))
+    height, width = picture.shape[:2]
+    left, top, right, bottom = region
+    crop = picture[round(top * height):round(bottom * height), round(left * width):round(right * width)]
+    if crop.size == 0:
+        raise ScenarioFailure(f"the region {list(region)} is empty")
+    return float((crop.max(axis=2) == 0).mean())
 
 
 # ---------------------------------------------------------------------------
@@ -659,6 +672,8 @@ def validate(scenario):
             screenshots.add(value)
             expect(isinstance(step.get("golden", False), bool), f"{where}: golden is true or false")
             expect(is_number(step.get("min_ssim", 1)), f"{where}: bad min_ssim")
+            black = step.get("max_black", 1)
+            expect(is_number(black) and 0 <= black <= 1, f"{where}: max_black has to be from 0 to 1")
             region = step.get("region", [0, 0, 1, 1])
             expect(isinstance(region, list) and len(region) == 4 and all(map(is_number, region))
                    and 0 <= region[0] < region[2] <= 1 and 0 <= region[1] < region[3] <= 1,
@@ -722,6 +737,10 @@ def take_screenshot(game, step, scenario, args, output):
     path = output / f"{name}.png"
     options = {"timeout_frames": step["timeout_frames"]} if "timeout_frames" in step else {}
     game.screenshot(path, **options)
+    if "max_black" in step:
+        black = compute_black(path, step.get("region", (0, 0, 1, 1)))
+        if black > step["max_black"]:
+            raise ScenarioFailure(f"{black:.1%} of the region of {path} are black, more than {step['max_black']:.1%}")
     if not step.get("golden"):
         return f"saved {path}"
     if args.goldens is None:

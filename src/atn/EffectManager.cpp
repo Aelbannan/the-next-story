@@ -410,7 +410,7 @@ void EffectManager::UpdateEfpInfo(const void* key, int group, int kind) {
                     const void* source = info->mModel;
                     if (source != 0) {
                         if ((info->mFlags & FLAG_INSTANCE) == FLAG_INSTANCE) {
-                            if (type == eff::Locator::TYPE_NODE) {
+                            if (type == eff::Locator::TYPE_MODEL) {
                                 source = &info->mInstance->mMtx;
                                 type = eff::Locator::TYPE_MATRIX;
                             } else if (type == eff::Locator::TYPE_KEEP) {

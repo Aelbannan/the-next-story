@@ -1,0 +1,52 @@
+{
+  "name": "soak_late_game",
+  "description": "Visits the maps and bosses of the last chapters and the town after the end, and plays a scene without its character.",
+  "config": {"async_shaders": "false"},
+  "steps": [
+    {"new_game": true},
+
+    {"jump": "dg022_01", "chapter": 402000},
+    {"step": 40, "lstick": [0, 1]},
+    {"screenshot": "tower"},
+    {"jump": "dg036_01", "chapter": 505000},
+    {"step": 40, "lstick": [0, 1]},
+    {"screenshot": "outsider"},
+
+    {"skip_events": true},
+    {"jump": "dg039_08", "chapter": 507000},
+    {"wait_until": {"game.map": "dg039_08", "game.in_battle": true, "game.enemies": 1}, "timeout_frames": 900},
+    {"step": 60},
+    {"screenshot": "last_cocoon", "region": [0, 0.1, 1, 0.4], "max_black": 0.1},
+    {"step": 60, "buttons": ["zl"]},
+    {"step": 60, "lstick": [0, 1], "buttons": ["a"]},
+    {"assert": {"game.map": "dg039_08", "game.members.0.id": 1}},
+
+    {"skip_events": true},
+    {"jump": "dg040_01", "chapter": 508000},
+    {"step": 40, "lstick": [0, 1]},
+    {"screenshot": "last_world"},
+    {"skip_events": true},
+    {"jump": "dg040_08", "chapter": 508000},
+    {"wait_until": {"game.map": "dg040_08", "game.in_battle": true, "game.enemies": 1}, "timeout_frames": 900},
+    {"step": 60, "buttons": ["zr"]},
+    {"screenshot": "dagran"},
+
+    {"skip_events": true},
+    {"jump": "dg041_07", "chapter": 601000},
+    {"assert": {"game.map": "dg041_07", "game.chapter": 601000, "game.busy": ""}},
+    {"screenshot": "after_the_end"},
+    {"jump": "dg053_01", "chapter": 601000},
+    {"step": 40, "rstick": [1, 0]},
+    {"screenshot": "epilogue"},
+    {"jump": "tw04_01", "chapter": 601000},
+    {"step": 40, "lstick": [0, 1]},
+    {"screenshot": "city"},
+
+    {"jump": "dg035_07", "chapter": 504000},
+    {"play_event": 3504, "comment": "Its Dagran is not on the map. That crashed"},
+    {"step": 240},
+    {"screenshot": "event_3504"},
+    {"skip_events": true},
+    {"assert": {"game.busy": "", "game.free_memory.0": {"ge": 60000}, "game.free_memory.1": {"ge": 100000}}}
+  ]
+}

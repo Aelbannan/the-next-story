@@ -1145,6 +1145,10 @@ int Actor::HasEquipment(int category, int number) const {
     if (category == -1 || number == -1) {
         return 0;
     }
+    // The original reads from address 0 here if the map does not have the character of the scene.
+    if (GetChara() == 0) {
+        return 0;
+    }
     atn::static_vector<Arms*, 8>& arms = mData.mCharaPuppeteer->GetObject()->GetArmsList();
     for (int i = 0; i < (int)arms.size(); i++) {
         // BUG: the number is not compared.

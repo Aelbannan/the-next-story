@@ -1,0 +1,43 @@
+{
+  "name": "soak_enhancements",
+  "description": "Plays with the improved picture, frame rate, displays and buttons in a town, a battle, the menu and a movie, and goes back to vanilla.",
+  "config": {"graphics_preset": "ultra", "frame_rate": "60", "aspect": "auto", "hud_scale": "85", "button_prompts": "xbox",
+             "async_shaders": "false"},
+  "steps": [
+    {"new_game": true},
+    {"jump": "tw03_01", "chapter": 107000},
+    {"step": 60, "lstick": [0, 1]},
+    {"screenshot": "town"},
+
+    {"jump": "dg008_01", "chapter": 102000},
+    {"step": 8, "buttons": ["x"]},
+    {"wait_until": {"game.busy": "camp_menu"}, "timeout_frames": 300},
+    {"step": 60},
+    {"screenshot": "menu"},
+    {"step": 8, "buttons": ["b"]},
+    {"wait_until": {"game.busy": ""}, "timeout_frames": 300},
+
+    {"play_event": 507},
+    {"wait_until": {"game.movie": true}, "timeout_frames": 2400},
+    {"step": 240},
+    {"screenshot": "movie"},
+    {"skip_events": true},
+
+    {"jump": "dg039_08", "chapter": 507000},
+    {"wait_until": {"game.in_battle": true, "game.enemies": 1}, "timeout_frames": 900},
+    {"step": 60, "buttons": ["zl"]},
+    {"step": 60, "lstick": [0, 1], "buttons": ["a"]},
+    {"screenshot": "battle", "region": [0, 0.1, 1, 0.4], "max_black": 0.1},
+
+    {"set_config": {"graphics_preset": "vanilla", "frame_rate": "vanilla", "aspect": "vanilla", "hud_scale": "100",
+                    "button_prompts": "original"}, "comment": "While the game runs"},
+    {"step": 60},
+    {"wait_until": {"game.in_battle": true, "game.busy": ""}, "timeout_frames": 900},
+    {"screenshot": "vanilla", "region": [0, 0.1, 1, 0.4], "max_black": 0.1},
+    {"skip_events": true},
+    {"jump": "dg042_01", "chapter": 601000},
+    {"step": 40, "lstick": [0, 1]},
+    {"screenshot": "vanilla_map"},
+    {"assert": {"game.map": "dg042_01", "game.free_memory.0": {"ge": 60000}, "game.free_memory.1": {"ge": 100000}}}
+  ]
+}

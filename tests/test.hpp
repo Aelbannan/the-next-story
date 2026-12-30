@@ -11,6 +11,7 @@ inline int gFailures = 0;
 void testConfig();
 void testCoop();
 void testDrawDistance();
+void testEffectLocator();
 void testFrameRate();
 void testGraphicsPresets();
 void testHudScale();

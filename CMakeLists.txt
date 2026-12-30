@@ -315,6 +315,7 @@ add_executable(tns_tests EXCLUDE_FROM_ALL
     tests/config_test.cpp
     tests/coop_test.cpp
     tests/draw_distance_test.cpp
+    tests/effect_locator_test.cpp
     tests/frame_rate_test.cpp
     tests/graphics_presets_test.cpp
     tests/hud_scale_test.cpp

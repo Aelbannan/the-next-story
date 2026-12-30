@@ -9,7 +9,7 @@ python tests/scenarios/run_scenarios.py \
 ```
 
 - Without file names it runs every `*.json` in this directory. `--check` only validates them.
-- It needs Python 3.9, and numpy and Pillow (`pip install numpy Pillow`) to compare pictures.
+- It needs Python 3.9, and numpy and Pillow (`pip install numpy Pillow`) to compare pictures or check them with `max_black`.
 - The binary has to be built with `TNS_HAS_TEST_RPC=1`, as `TheNextStory` is. The headless one has no pictures and no RPC.
 - Each run has its own settings file and an empty save directory. Your own ones are not touched.
 - The game runs as fast as it can. `--realtime` gives it the speed of the Wii.
@@ -40,7 +40,7 @@ material. Keep them in a directory outside of it.
 | `step` | Lets that many frames pass. `buttons`, `lstick` and `rstick` are held meanwhile. `player2` is an object with the same three for the second player of `coop`. |
 | `wait_until` | Lets frames pass until all conditions hold. Fails after `timeout_frames` (3600). |
 | `assert` | Fails unless all conditions hold now. |
-| `screenshot` | Saves the game's next picture. With `"golden": true` it is compared with `<goldens>/<scenario>/<screenshot>.png`. `min_ssim` is 0.95 by default. `region` is the part to compare, `[left, top, right, bottom]` from 0 to 1. |
+| `screenshot` | Saves the game's next picture. With `"golden": true` it is compared with `<goldens>/<scenario>/<screenshot>.png`. `min_ssim` is 0.95 by default. `region` is the part to compare, `[left, top, right, bottom]` from 0 to 1. `max_black` fails if more of the region than that, from 0 to 1, is pure black, which is how a missing sky or wall looks: set `"async_shaders": "false"` in `config`, or new objects are missing for a moment. |
 | `set_config` | Changes settings while the game runs, e.g. `{"aspect": "auto"}`. |
 | `new_game` | `true`: from the title, starts a new game and skips its opening. |
 | `load_save` | `true`: from the title, loads the save that the menu offers first, or that of `slot`. 0 is the automatic save. |

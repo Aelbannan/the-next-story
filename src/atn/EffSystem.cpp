@@ -106,7 +106,7 @@ int IsDrawn(const NB_EMIT* emitter, int drawGroup);  // 0x8022D328, name descrip
 // 0x8022D790, name descriptive
 int CalcTextureAnimation(Vector4* rect, const EffectEntry* entry, int time, int life, int* randomFrame, int frame);
 void DrawParticle(NB_EMIT* emitter, NB_PTCL* particle, const Matrix3x4* view, const Matrix3x4* inverseView,
-                  Scene* scene);  // 0x8022DD1C, name descriptive
+                  Scene* scene, const Matrix3x4* move);  // 0x8022DD1C, name descriptive
 // 0x80230780, name descriptive
 int InitParticle(const NB_EFF* sub, NB_EMIT* emitter, const EffectParam* param, NB_PTCL* particle, float share);
 void ExtendRadius(NB_EMIT* emitter, const NB_PTCL* particle);  // 0x80230F3C, name descriptive
@@ -320,13 +320,13 @@ void CalcLocatorMatrix(const Locator* locator, const Matrix3x4* local, Matrix3x4
             *matrix = base * *local;
             break;
         }
-        case Locator::TYPE_NODE: {
+        case Locator::TYPE_MODEL: {
             if ((locator->mFlags & Locator::FLAG_POSITION_ONLY) != 0) {
                 Matrix3x4 base =
-                    TransMatrix(GetTranslation(static_cast<const LocatorNode*>(locator->mSource)->mMatrix));
+                    TransMatrix(GetTranslation(static_cast<const ModelBase*>(locator->mSource)->GetPose().mMtx));
                 *matrix = base * *local;
             } else {
-                *matrix = static_cast<const LocatorNode*>(locator->mSource)->mMatrix * *local;
+                *matrix = static_cast<const ModelBase*>(locator->mSource)->GetPose().mMtx * *local;
             }
             break;
         }
@@ -467,6 +467,30 @@ int IsDrawn(const NB_EMIT* emitter, int drawGroup) {
     return 1;
 }
 
+// Effects at a camera, like the sky of the Last Cocoon, are at that of the first player. The picture of the second one
+// shows them where they are for the first one, but seen from the other camera. Sets the matrix from the camera of the
+// first player to that of the second one. false if the emitter stays in its place.
+static bool GetCameraMove(const NB_EMIT* emitter, Matrix3x4* move) {
+    const RenderManager* render = RenderManager::instance_;
+    if (!render->mIsSecondPicture || emitter->mLocator.mType != Locator::TYPE_CAMERA) {
+        return false;
+    }
+    const Camera& camera = render->GetCamera();
+    const Camera& first = render->GetOtherCamera();
+    if ((emitter->mLocator.mFlags & Locator::FLAG_POSITION_ONLY) == 0) {
+        *move = camera.mInverseViewMtx * first.mViewMtx;
+    } else {
+        *move = TransMatrix(camera.GetPosition() - first.GetPosition());
+    }
+    return true;
+}
+
+static void MoveVertices(const Matrix3x4& move, Vertex* vertices, int num) {
+    for (int i = 0; i < num; i++) {
+        vertices[i].mPosition.Transform(move);
+    }
+}
+
 // 0x8022D478
 void NB_EFF_DIRECTOR::DrawParticles(int drawGroup) {
     const Camera& camera = RenderManager::instance_->GetCamera();
@@ -483,6 +507,11 @@ void NB_EFF_DIRECTOR::DrawParticles(int drawGroup) {
         Sphere sphere;
         sphere.mCenter = emitter->mPosition;
         sphere.mRadius = emitter->mRadius;
+        Matrix3x4 move;
+        const bool isMoved = GetCameraMove(emitter, &move);
+        if (isMoved) {
+            sphere.mCenter.Transform(move);
+        }
         Scene* scene = RenderManager::instance_->GetScene();
         Sphere sceneSphere;
         if (RenderManager::instance_->GetLayerNo() == RenderManager::LAYER_REFLECT) {
@@ -508,10 +537,11 @@ void NB_EFF_DIRECTOR::DrawParticles(int drawGroup) {
             }
         }
         emitter->mFlags |= NB_EMIT::FLAG_SEEN;
+        const Matrix3x4 viewerMatrix = isMoved ? GetInverse(move) * inverseView : inverseView;
         for (NB_PTCL* particle = static_cast<NB_PTCL*>(emitter->mParticles); particle != 0;
              particle = static_cast<NB_PTCL*>(particle->mNext)) {
             if ((particle->mFlags & NB_PTCL::FLAG_READY) == NB_PTCL::FLAG_READY) {
-                DrawParticle(emitter, particle, &view, &inverseView, scene);
+                DrawParticle(emitter, particle, &view, &viewerMatrix, scene, isMoved ? &move : 0);
             }
         }
     }
@@ -614,8 +644,9 @@ NB_PTCL* NB_EFF_DIRECTOR::CreateParticle(const NB_EFF* sub, NB_EMIT* emitter, co
 
 // 0x8022DD1C: puts a particle into the drawing lists.
 void DrawParticle(NB_EMIT* emitter, NB_PTCL* particle, const Matrix3x4* view, const Matrix3x4* inverseView,
-                  Scene* scene) {
+                  Scene* scene, const Matrix3x4* move) {
     const EffectParam* param = emitter->mParam;
+    bool applyMove = move != 0;
     if ((param->mDistanceFlags & EffectParam::DISTANCE_FLAG_HIDE) != 0) {
         Vector3 distance = GetTranslation(*inverseView) - particle->mPosition;
         if (distance.GetLength() > param->mDistanceStart + param->mDistanceRange) {
@@ -683,6 +714,11 @@ void DrawParticle(NB_EMIT* emitter, NB_PTCL* particle, const Matrix3x4* view, co
         centerX = 1.0f - centerX;
     } else if ((param->mFlags & EffectParam::FLAG_UPRIGHT) != 0) {
         matrix = EulerMatrixYXZ(0.0f, RenderManager::instance_->GetCamera().GetRotation().y, -particle->mRotation.z);
+        if (applyMove) {
+            // Only the place moves: the rotation of the move would tilt it by the pitch of the cameras.
+            position.Transform(*move);
+            applyMove = false;
+        }
         rect.x += rect.z;
         rect.z = -rect.z;
         matrix.SetTranslation(position.x, position.y, position.z);
@@ -717,6 +753,9 @@ void DrawParticle(NB_EMIT* emitter, NB_PTCL* particle, const Matrix3x4* view, co
         matrix.ClearTranslation();
         matrix.Scale(particle->mScale * entry->mRadius);
         matrix.SetTranslation(position.x, position.y, position.z);
+        if (applyMove) {
+            matrix = *move * matrix;
+        }
         AddModel(&matrix, particle->mModel, &color, particle->mDrawFlags, &particle->mTextureTransU, view, scene);
     } else if ((param->mFlags & EffectParam::FLAG_TRAIL) == EffectParam::FLAG_TRAIL) {
         if (particle->mTrail.mCount > 1) {
@@ -798,6 +837,9 @@ void DrawParticle(NB_EMIT* emitter, NB_PTCL* particle, const Matrix3x4* view, co
                     }
                     u += uStep;
                 }
+                if (move != 0) {
+                    MoveVertices(*move, vertices, num);
+                }
                 AddStrip(num, vertices, particle->mTexture, particle->mTexture2, &color, particle->mDrawFlags,
                          param->mUnk68, 1, view, scene);
             }
@@ -826,6 +868,9 @@ void DrawParticle(NB_EMIT* emitter, NB_PTCL* particle, const Matrix3x4* view, co
             vertices[1].mPosition.Transform(matrix);
             vertices[2].mPosition.Transform(matrix);
             vertices[3].mPosition.Transform(matrix);
+            if (applyMove) {
+                MoveVertices(*move, vertices, 4);
+            }
             AddStrip(4, vertices, particle->mTexture, particle->mTexture2, &color, particle->mDrawFlags, param->mUnk68,
                      billboard, view, scene);
         }
@@ -1203,11 +1248,11 @@ void ExtendRadius(NB_EMIT* emitter, const NB_PTCL* particle) {
         float size = scale * model->mBoundRadius;
         size += scale * model->mBoundCenter.GetLength();
         switch (emitter->mLocator.mType) {
-            case Locator::TYPE_NODE:
+            case Locator::TYPE_MODEL:
                 if ((emitter->mLocator.mFlags & Locator::FLAG_POSITION_ONLY) != Locator::FLAG_POSITION_ONLY) {
-                    const LocatorNode* node = static_cast<const LocatorNode*>(emitter->mLocator.mSource);
-                    Vector3 nodeScale = GetScale(node->mMatrix);
-                    size *= MAX(1.0f, EFF_MAX_ABS(nodeScale));
+                    const ModelBase* source = static_cast<const ModelBase*>(emitter->mLocator.mSource);
+                    Vector3 sourceScale = GetScale(source->GetPose().mMtx);
+                    size *= MAX(1.0f, EFF_MAX_ABS(sourceScale));
                 }
                 break;
             case Locator::TYPE_MATRIX:

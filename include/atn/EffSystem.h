@@ -36,12 +36,6 @@ struct NB_LINK {
     NB_LINK* mNext;  // +0x04
 };
 
-// Source of a locator of type 3; the name of the class is descriptive.
-struct LocatorNode {
-    unsigned char mUnk00[8];  // +0x00: never used
-    Matrix3x4 mMatrix;        // +0x08, 0x8022CCE4
-};
-
 // What an effect is attached to. sizeof 0x10, copied as a whole at 0x802383D8.
 struct Locator {
     // Bits of mFlags. Names descriptive.
@@ -52,7 +46,7 @@ struct Locator {
     enum Type {
         TYPE_NONE = 0,
         TYPE_CAMERA = 1,
-        TYPE_NODE = 3,  // a LocatorNode
+        TYPE_MODEL = 3,          // the matrix of a ModelBase
         TYPE_KEEP = 4,           // leaves the matrix as it is
         TYPE_MATRIX = 5,
         TYPE_POSITION = 6
