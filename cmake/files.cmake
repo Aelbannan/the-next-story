@@ -317,6 +317,7 @@ set(TNS_ATN_SOURCES
     src/atn/net/PacketPack.cpp
     src/atn/net/Profiler.cpp
     src/atn/net/UserData.cpp
+    src/atn/net/WireFormat.cpp
 )
 
 set(TNS_GAME_SOURCES

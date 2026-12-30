@@ -26,6 +26,8 @@ int main(int argc, char** argv) {
     tns_tests::testSaveFormat();
     tns_tests::testThp();
     tns_tests::testUpdateChecker();
+    tns_tests::testWfc();
+    tns_tests::testWire();
     for (int i = 1; i < argc; i++) {
         tns_tests::testMovie(argv[i]);
     }

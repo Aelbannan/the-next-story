@@ -458,7 +458,7 @@ BOOL DWC_ConnectToGameServerAsync(int type, int serverIndex, DWCMatchedSCCallbac
                  DWCReservationCallback attemptCallback, const u8* userData, void* attemptParam) {
     GPBuddyStatus status;
     int buddyIndex = -1;
-    char number[4];
+    char number[4] = { 0 };
     int profileId;
     int error;
 
@@ -494,9 +494,9 @@ BOOL DWC_ConnectToGameServerAsync(int type, int serverIndex, DWCMatchedSCCallbac
                 u8 maxNum;
                 u8 num;
 
-                DWC_GetCommonValueString(DWC_GP_SSTR_KEY_MATCH_SC_MAX, number, status.statusString, '/');
+                DWC_GetCommonValueString(DWC_GP_SSTR_KEY_MATCH_SC_MAX, number, sizeof(number), status.statusString, '/');
                 maxNum = strtoul(number, NULL, 10);
-                DWC_GetCommonValueString(DWC_GP_SSTR_KEY_MATCH_SC_NUM, number, status.statusString, '/');
+                DWC_GetCommonValueString(DWC_GP_SSTR_KEY_MATCH_SC_NUM, number, sizeof(number), status.statusString, '/');
                 num = strtoul(number, NULL, 10);
                 if (num == maxNum) {
                     DWC_Printf(DWC_REPORTFLAG_ERROR, "pid %d is fully occupied.\n", profileId);
@@ -1229,23 +1229,27 @@ static void DWCi_GPErrorCallback(GPConnection* connection, GPErrorArg* arg, void
 static void DWCi_GPRecvBuddyMessageCallback(GPConnection* connection, GPRecvBuddyMessageArg* arg, void* param) {
     char version[12] = { 0 };
     char* message = arg->message;
+    const char* versionEnd;
     u32 length;
 
-    if (memcmp(message, DWC_GP_COMMAND_STRING, strlen(DWC_GP_COMMAND_STRING)) != 0) {
+    if (strncmp(message, DWC_GP_COMMAND_STRING, strlen(DWC_GP_COMMAND_STRING)) != 0) {
         DWC_Printf(DWC_REPORTFLAG_WARNING, "Received undefined buddy message. '%s'\n", message);
         return;
     }
 
     message += strlen(DWC_GP_COMMAND_STRING);
-    length = strchr(message, 'v') - message;
-    strncpy(version, message, length);
-    if (length > 10 || strtoul(version, NULL, 10) != DWC_MATCHING_VERSION) {
+    versionEnd = strchr(message, 'v');
+    length = versionEnd != NULL ? versionEnd - message : 0;
+    if (versionEnd != NULL && length <= 10) {
+        strncpy(version, message, length);
+    }
+    if (versionEnd == NULL || length > 10 || strtoul(version, NULL, 10) != DWC_MATCHING_VERSION) {
         DWC_Printf(DWC_REPORTFLAG_WARNING, "Received different version buddy message command. '%s'\n", message);
         return;
     }
 
     message += length + 1;
-    if (memcmp(message, DWC_GP_COMMAND_MATCH_STRING, strlen(DWC_GP_COMMAND_MATCH_STRING)) == 0) {
+    if (strncmp(message, DWC_GP_COMMAND_MATCH_STRING, strlen(DWC_GP_COMMAND_MATCH_STRING)) == 0) {
         if (stpDwcCnt->state == DWC_STATE_MATCHING ||
             (stpDwcCnt->state == DWC_STATE_CONNECTED &&
              (stpDwcCnt->matchcnt.matchType == DWC_MATCH_TYPE_SC_SV ||
@@ -1326,7 +1330,7 @@ void DWCi_GT2ClosedProcess(GT2Connection connection, GT2CloseReason reason, BOOL
         }
 
         if (profileId == 0) {
-            profileId = ((DWCConnectionInfo*)gt2GetConnectionData(DWCi_GetGT2Connection(aid)))->profileID;
+            profileId = pseud ? 0 : info->profileID;
             DWC_Printf(DWC_REPORTFLAG_DEBUG, "**** pid(%u) is not in node info.****\n", profileId);
         }
 

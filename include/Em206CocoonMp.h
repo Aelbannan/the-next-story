@@ -58,6 +58,7 @@ public:
     virtual void UpdateAction();                          // slot 64 0x802BBCD8
     virtual void GetSyncState(SyncState* state);          // slot 66 0x802C07BC
     virtual void SetSyncState(const SyncState* state);    // slot 67 0x802C07F8
+    virtual const char* GetSyncLayout() const { return "w2 h2 b2 h1"; }
 
     // Written by GetSyncState and read by SetSyncState, sizeof 0x10. The name is descriptive.
     struct CocoonSyncState : public SyncState {

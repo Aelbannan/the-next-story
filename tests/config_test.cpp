@@ -69,7 +69,8 @@ bool isEqual(const Config& a, const Config& b) {
            a.pictureFinish.contrast == b.pictureFinish.contrast &&
            a.pictureFinish.saturation == b.pictureFinish.saturation &&
            a.multiplayer.mode == b.multiplayer.mode && a.multiplayer.host == b.multiplayer.host &&
-           a.multiplayer.port == b.multiplayer.port;
+           a.multiplayer.port == b.multiplayer.port && a.multiplayer.wfcServer == b.multiplayer.wfcServer &&
+           a.multiplayer.wfcNandDir == b.multiplayer.wfcNandDir;
 }
 
 Config makeUnusual() {
@@ -102,7 +103,8 @@ Config makeUnusual() {
     config.lodDistance = 2.25f;
     config.drawDistance = 1.1f;
     config.pictureFinish = {35, 40, 90, 110, 125};
-    config.multiplayer = {MultiplayerMode::Direct, "story.example-2.org", 5000};
+    config.multiplayer = {MultiplayerMode::Wiimmfi, "story.example-2.org", 5000, "wfc.example.org",
+                          "D:\\Dolphin #1 ; \xC3\xA9\\Wii"};
     return config;
 }
 
@@ -152,6 +154,7 @@ void testDefaults() {
     CHECK(config.multiplayer.mode == MultiplayerMode::Off);
     CHECK(config.multiplayer.host.empty());
     CHECK(config.multiplayer.port == 45200);
+    CHECK(config.multiplayer.wfcServer.empty() && config.multiplayer.wfcNandDir.empty());
     CHECK(config.windowWidth == 1280);
     CHECK(config.windowHeight == 720);
     CHECK(config.fpsOverlay == OverlayCorner::Off);
@@ -486,6 +489,8 @@ void testMultiplayerSettings() {
     CHECK(readIni("multiplayer_mode = lan").multiplayer.mode == MultiplayerMode::Lan);
     CHECK(readIni("multiplayer_mode = Direct").multiplayer.mode == MultiplayerMode::Direct);
     CHECK(readIni("multiplayer_mode = direct\nmultiplayer_mode = off").multiplayer.mode == MultiplayerMode::Off);
+    CHECK(readIni("multiplayer_mode = wfc").multiplayer.mode == MultiplayerMode::Wfc);
+    CHECK(readIni("multiplayer_mode = wiimmfi").multiplayer.mode == MultiplayerMode::Wiimmfi);
     CHECK(readIni("multiplayer_mode = online", 1).multiplayer.mode == MultiplayerMode::Off);
     CHECK(readIni("multiplayer_port = 1024").multiplayer.port == 1024);
     CHECK(readIni("multiplayer_port = 1023", 1).multiplayer.port == 1024);
@@ -504,6 +509,23 @@ void testMultiplayerSettings() {
         CHECK(config.multiplayer.host == "old");
     }
     CHECK(applySetting(config, "multiplayer_host", std::string(253, 'a')) == Applied::Yes);
+
+    config.multiplayer.wfcServer = "old";
+    for (const char* server : {"a b", "http://a", "a:80", "a/b", "a\r", "\n", "a\nmute = true", "\xC3\xA9"}) {
+        CHECK(applySetting(config, "wfc_server", server) == Applied::BadValue);
+        CHECK(config.multiplayer.wfcServer == "old");
+    }
+    gVariables = {{"TNS_MULTIPLAYER_MODE", "wfc"}, {"TNS_WFC_SERVER", "10.0.0.2"}, {"TNS_WFC_NAND_DIR", "/a b/Wii"}};
+    {
+        Warnings warnings;
+        config = load("", {}, lookUp, warnings);
+        CHECK(config.multiplayer.mode == MultiplayerMode::Wfc && config.multiplayer.wfcServer == "10.0.0.2");
+        CHECK(config.multiplayer.wfcNandDir == "/a b/Wii");
+        config = load("", parse("--mp-mode=wiimmfi", "--wfc-server", "example.org", "--wfc-nand-dir=x"), lookUp, warnings);
+        CHECK(config.multiplayer.mode == MultiplayerMode::Wiimmfi && config.multiplayer.wfcServer == "example.org");
+        CHECK(config.multiplayer.wfcNandDir == "x");
+        CHECK(warnings.empty());
+    }
 
     // The command line wins over the environment
     gVariables = {{"TNS_MULTIPLAYER_MODE", "lan"}, {"TNS_MULTIPLAYER_HOST", "env"}, {"TNS_MULTIPLAYER_PORT", "2000"}};
@@ -684,7 +706,7 @@ void testList() {
     const Config unusual = makeUnusual();
     Config copy;
     const auto settings = listSettings(unusual);
-    CHECK(settings.size() == 36);
+    CHECK(settings.size() == 38);
     for (const auto& [key, value] : settings) {
         CHECK(applySetting(copy, key, value) == Applied::Yes);
     }
@@ -693,7 +715,7 @@ void testList() {
 
 // A line break in a path would add settings to the file.
 void testLineBreaks() {
-    for (const char* key : {"disc", "data_dir", "texture_pack_dir"}) {
+    for (const char* key : {"disc", "data_dir", "texture_pack_dir", "wfc_nand_dir"}) {
         Config config;
         for (const char* value : {"a\nvolume = 3", "a\r\nmute = true", "a\r", "\n"}) {
             CHECK(applySetting(config, key, value) == Applied::BadValue);

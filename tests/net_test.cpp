@@ -112,7 +112,7 @@ void testPackets() {
 
     // The bytes are the same on all hosts
     CHECK(data[0] == 'T' && data[1] == 'N' && data[2] == 'M' && data[3] == 'P');
-    CHECK(data[4] == VERSION && data[6] == 0x11);
+    CHECK(data[4] == VERSION && data[6] == 0x88);
 }
 
 void testMalformedPackets() {
@@ -161,7 +161,7 @@ void testMalformedPackets() {
     CHECK(!change(Type::Advert, room + 12, 2));               // less than there are
     CHECK(!change(Type::Advert, room + 13, 255));             // length of the name
     CHECK(!change(Type::Advert, room + 13, 5));
-    CHECK(!change(Type::Advert, room + 14, '\n'));
+    CHECK(!change(Type::Advert, room + 15, '\n'));
     CHECK(!change(Type::Advert, room + 14 + 8, 255)); // number of keys
     const size_t accept = 6 + 8 + 8;
     CHECK(!change(Type::Accept, accept, MAX_MEMBERS));      // aid

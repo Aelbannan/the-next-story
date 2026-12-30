@@ -806,7 +806,8 @@ struct CharaData : atn::net::FuncMessagePayload {
 struct EnemyData : atn::net::FuncMessagePayload {
     CharaPacket mChara;        // +0x00
     unsigned char mId;         // +0x14
-    unsigned char mSync[16];   // +0x15, written by SpecialEnemyBase::GetSyncState
+    unsigned char mSync[16];   // +0x15, written by SpecialEnemyBase::GetSyncState, already
+                               // big-endian
 };
 
 // MESSAGE_PLAYER_UPDATE_LOC_MOT1 (own player) and MESSAGE_ENEMY_UPDATE_LOC_MOT1 (computer player or enemy).
@@ -1749,7 +1750,8 @@ void Manager2::Execute() {
             } else if (state == PendingMessage::ANSWERED) {
                 s64 now = GetCurrentTime();
                 s64 delay = (now - mClockRequestTime) / 2;
-                s64 time = *(s64*)GetPendingData(mClockSequence);
+                const int* answer = GetPendingData(mClockSequence);
+                s64 time = (s64)((u64)(u32)answer[0] << 32 | (u32)answer[1]);
                 mStartTime = now - (time + delay);
                 MP::Manager2::Instance()->ReleasePending(mClockSequence);
                 mClockSynced = 1;
@@ -4311,7 +4313,11 @@ void Manager2::SendCharaData() {
             data->mId = i;
             MakeCharaPacket(&data->mChara, entry->mChara);
             data->mChara.mIsEntry = 1;
-            ((SpecialEnemyBase*)chara)->GetSyncState((SpecialEnemyBase::SyncState*)data->mSync);
+            SpecialEnemyBase* special = (SpecialEnemyBase*)chara;
+            // Its layout depends on the enemy, so func_enemy_status_sp cannot convert it.
+            ALIGN(8) char state[sizeof(data->mSync)] = {};
+            special->GetSyncState((SpecialEnemyBase::SyncState*)state);
+            atn::net::ToWire(special->GetSyncLayout(), data->mSync, state);
             ManagerMP::Instance()->GetPacketPack()->AddMessage(-1, MESSAGE_ENEMY_STATUS_SP, data, 0);
             break;
         }
@@ -5975,15 +5981,6 @@ struct ReceivedResultItem {
     int mItem;       // +0x04
 };
 
-#pragma pack(push, 1)
-
-struct TimeAnswerData : atn::net::FuncMessagePayload {
-    unsigned char mSequence;  // +0x00
-    s64 mTime;                // +0x01
-};
-
-#pragma pack(pop)
-
 // MESSAGE_PLAYER_INFO_FOR_HOST: the state of a player, the teams and characters of all.
 struct LobbyStateData : PlayerStateData {
     unsigned char mTeams[8];  // +0x20
@@ -6732,7 +6729,10 @@ void OnEnemyStatus(unsigned char type) {
                 case SpecialEnemyBase::TYPE_EM306:
                 case SpecialEnemyBase::TYPE_EM309_SIMPLE: {
                     const EnemyData* enemy = (const EnemyData*)ManagerMP::Instance()->GetPacketPack()->GetBuffer();
-                    ((SpecialEnemyBase*)chara)->SetSyncState((const SpecialEnemyBase::SyncState*)enemy->mSync);
+                    SpecialEnemyBase* special = (SpecialEnemyBase*)chara;
+                    ALIGN(8) char state[sizeof(enemy->mSync)] = {};
+                    atn::net::FromWire(special->GetSyncLayout(), state, enemy->mSync);
+                    special->SetSyncState((const SpecialEnemyBase::SyncState*)state);
                     break;
                 }
                 }
@@ -7300,9 +7300,11 @@ void OnTimeRequest(unsigned int id) {
     }
     const SequenceData* data = (const SequenceData*)ManagerMP::Instance()->GetPacketPack()->GetBuffer();
     s64 time = OSGetTime() - Manager2::instance_->mStartTime;
-    atn::net::Packet<TimeAnswerData> packet(MESSAGE_ACK);
-    TimeAnswerData* answer = packet.GetData();
-    answer->mTime = time;
+    atn::net::Packet<AnswerData> packet(MESSAGE_ACK);
+    AnswerData* answer = packet.GetData();
+    // The high half comes first, as in an s64 of the Wii.
+    answer->mValues[0] = (int)(u32)((u64)time >> 32);
+    answer->mValues[1] = (int)(u32)time;
     answer->mSequence = data->mSequence;
     ManagerMP::Instance()->GetPacketPack()->AddMessage(id, MESSAGE_ACK, answer, 1);
 }
@@ -7316,7 +7318,7 @@ static_assert(sizeof(HitData) == 140 && sizeof(GimmickData) == 31 && sizeof(Dama
 static_assert(sizeof(BulletData) == 38 && sizeof(HomingBulletData) == 68, "message size");
 static_assert(sizeof(SkillEffectData) == 31 && sizeof(EnemyHitData) == 15, "message size");
 static_assert(sizeof(RuleData) == 60 && sizeof(SlotData) == 16 && sizeof(ScoreData) == 20, "message size");
-static_assert(sizeof(AnswerData) == 9 && sizeof(TimeAnswerData) == 9 && sizeof(TeamData) == 2, "message size");
+static_assert(sizeof(AnswerData) == 9 && sizeof(TeamData) == 2, "message size");
 static_assert(sizeof(VoiceData) == 8 && sizeof(VoiceNoData) == 4 && sizeof(ResultItemData) == 8, "message size");
 static_assert(sizeof(PlayerFlagData) == 2 && sizeof(PlayerLifeData) == 3 && sizeof(DamagedData) == 2, "message size");
 static_assert(sizeof(SpecialArmsData) == 5, "message size");

@@ -61,6 +61,8 @@ constexpr struct {
     {"TNS_MULTIPLAYER_MODE", "multiplayer_mode"},
     {"TNS_MULTIPLAYER_HOST", "multiplayer_host"},
     {"TNS_MULTIPLAYER_PORT", "multiplayer_port"},
+    {"TNS_WFC_SERVER", "wfc_server"},
+    {"TNS_WFC_NAND_DIR", "wfc_nand_dir"},
     {"TNS_CHECK_FOR_UPDATES", "check_for_updates"},
 };
 
@@ -98,6 +100,8 @@ constexpr struct {
     {"--mp-mode", "multiplayer_mode"},
     {"--mp-host", "multiplayer_host"},
     {"--mp-port", "multiplayer_port"},
+    {"--wfc-server", "wfc_server"},
+    {"--wfc-nand-dir", "wfc_nand_dir"},
 };
 
 // Options without one.
@@ -125,7 +129,7 @@ constexpr struct {
 constexpr const char* ASPECT_NAMES[] = {"vanilla", "auto", "ultrawide", "standard"};
 constexpr const char* FRAME_RATE_NAMES[] = {"vanilla", "60", "uncapped"};
 constexpr const char* RECORDING_QUALITY_NAMES[] = {"normal", "high"};
-constexpr const char* MULTIPLAYER_MODE_NAMES[] = {"off", "lan", "direct"};
+constexpr const char* MULTIPLAYER_MODE_NAMES[] = {"off", "lan", "direct", "wfc", "wiimmfi"};
 constexpr const char* ANTI_ALIASING_NAMES[] = {"off", "fxaa", "smaa"};
 constexpr const char* ANISOTROPIC_FILTERING_NAMES[] = {"off", "8x", "16x"};
 constexpr const char* AMBIENT_OCCLUSION_NAMES[] = {"off", "standard", "gtao"};
@@ -330,7 +334,7 @@ Applied parseName(const std::string& text, const char* const (&names)[N], Enum& 
 // The game has the files of these open
 bool isGamePath(const std::string& key) { return key == "disc" || key == "data_dir"; }
 
-bool isPath(const std::string& key) { return isGamePath(key) || key == "texture_pack_dir"; }
+bool isPath(const std::string& key) { return isGamePath(key) || key == "texture_pack_dir" || key == "wfc_nand_dir"; }
 
 bool startsComment(char c) { return c == ';' || c == '#'; }
 
@@ -414,7 +418,7 @@ bool readFile(const std::string& path, std::string& text) {
 
 Applied applySetting(Config& config, const std::string& key, const std::string& value) {
     // A line break would add settings to the file
-    if (isPath(key) && value.find_first_of("\r\n") != std::string::npos) {
+    if ((isPath(key) || key == "wfc_server") && value.find_first_of("\r\n") != std::string::npos) {
         return Applied::BadValue;
     }
     if (key == "disc") {
@@ -559,6 +563,18 @@ Applied applySetting(Config& config, const std::string& key, const std::string& 
     }
     if (key == "multiplayer_port") {
         return parseInt(value, MIN_MULTIPLAYER_PORT, MAX_MULTIPLAYER_PORT, config.multiplayer.port);
+    }
+    if (key == "wfc_server") {
+        const std::string server = trim(value);
+        if (!isHostName(server)) {
+            return Applied::BadValue;
+        }
+        config.multiplayer.wfcServer = server;
+        return Applied::Yes;
+    }
+    if (key == "wfc_nand_dir") {
+        config.multiplayer.wfcNandDir = value;
+        return Applied::Yes;
     }
     if (key == "check_for_updates") {
         return parseBool(value, config.checkForUpdates);
@@ -762,11 +778,16 @@ const char* getHelpText() {
            "                                  lines of the videos that F9 records (default: 1080)\n"
            "  --recording-quality <normal|high>\n"
            "                                  high makes files twice as large (default: normal)\n"
-           "  --mp-mode <off|lan|direct>      multiplayer without Nintendo's servers (default: off):\n"
+           "  --mp-mode <off|lan|direct|wfc|wiimmfi>\n"
+           "                                  multiplayer without Nintendo's servers (default: off):\n"
            "                                  lan finds rooms in the local network, direct the one\n"
-           "                                  at --mp-host\n"
+           "                                  at --mp-host; wfc uses the server --wfc-server, wiimmfi\n"
+           "                                  that of Wiimmfi\n"
            "  --mp-host <address>             IPv4 address or name of the player with the room\n"
            "  --mp-port <1024..65535>         UDP port of the rooms (default: 45200)\n"
+           "  --wfc-server <address>          IPv4 address or name of a server for Nintendo WFC\n"
+           "  --wfc-nand-dir <path>           folder Wii of Dolphin, whose console the server is to\n"
+           "                                  see (default: a console of its own)\n"
            "  --check-for-updates, --no-check-for-updates\n"
            "                                  whether to ask GitHub for a newer release at the start\n"
            "                                  (default: not); nothing is downloaded or installed\n"
@@ -782,7 +803,8 @@ const char* getHelpText() {
            "TNS_PICTURE_BRIGHTNESS, TNS_PICTURE_CONTRAST, TNS_PICTURE_SATURATION,\n"
            "TNS_TEXTURE_PACKS, TNS_TEXTURE_PACK_DIR, TNS_CONTROLLER, TNS_BUTTON_PROMPTS,\n"
            "TNS_VOLUME, TNS_MUTE, TNS_MULTIPLAYER_MODE, TNS_MULTIPLAYER_HOST,\n"
-           "TNS_MULTIPLAYER_PORT and TNS_CHECK_FOR_UPDATES.\n"
+           "TNS_MULTIPLAYER_PORT, TNS_WFC_SERVER, TNS_WFC_NAND_DIR and\n"
+           "TNS_CHECK_FOR_UPDATES.\n"
            "\n"
            "Options override environment variables, which override tns.ini.\n"
            "\n"
@@ -887,13 +909,20 @@ std::string writeSettings(const Config& config, int preset) {
             "[multiplayer]\n"
             "; Play the matches of the \"Network\" menu without Nintendo's servers, which are gone:\n"
             "; off (default) never uses the network, lan finds the rooms in the local network by itself,\n"
-            "; direct looks for the one at multiplayer_host. Used from the next login in that menu on.\n";
+            "; direct looks for the one at multiplayer_host, wfc logs in to the server wfc_server, wiimmfi to\n"
+            "; that of Wiimmfi. Used from the next login in that menu on.\n";
     text += std::string("multiplayer_mode = ") + MULTIPLAYER_MODE_NAMES[static_cast<size_t>(config.multiplayer.mode)] +
             "\n";
     text += "; IPv4 address or name of the player with the room, for direct. The one with the room leaves it empty.\n";
     text += "multiplayer_host = " + config.multiplayer.host + "\n";
     text += "; UDP port of the rooms: 1024 to 65535 (default: 45200). The same for all players.\n";
     text += "multiplayer_port = " + std::to_string(config.multiplayer.port) + "\n";
+    text += "; IPv4 address or name of a server for Nintendo WFC, for wfc. For wiimmfi empty is wiimmfi.de.\n"
+            "; The connection to it is not encrypted.\n";
+    text += "wfc_server = " + config.multiplayer.wfcServer + "\n";
+    text += "; The folder Wii of the user's data of Dolphin, to be the same console there. It is only read.\n"
+            "; Empty (default): a console of its own, made at random.\n";
+    text += "wfc_nand_dir = " + quotePath(config.multiplayer.wfcNandDir) + "\n";
     text += "\n"
             "[updates]\n"
             "; Ask GitHub for a newer release at every start: true or false (default). Nothing is downloaded\n"

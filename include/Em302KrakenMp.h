@@ -92,6 +92,7 @@ public:
     virtual void UpdateAction();                          // slot 64 0x802DF968
     virtual void GetSyncState(SyncState* state);          // slot 66 0x802E1A88
     virtual void SetSyncState(const SyncState* state);    // slot 67 0x802E1ACC
+    virtual const char* GetSyncLayout() const { return "w2 h2 b4"; }
 
     void UpdatePhase();          // 0x802E03F0, name descriptive: carries out mBattleState
     int UpdateHiddenWait();      // 0x802E0890, name descriptive: waits while it is hidden; 0 when the state ends

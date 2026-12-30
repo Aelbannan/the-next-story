@@ -15,15 +15,15 @@ struct EnemyStatusSpPayload : atn::net::FuncMessagePayload {
 class func_enemy_status_sp : public atn::net::FuncMessage {
 public:
     virtual bool IsReplacing() const { return true; }
-    virtual bool IsSameKey(const atn::net::FuncMessageRecord* record,
+    virtual bool IsSameKey(const atn::net::FuncMessagePayload* waiting,
                            const atn::net::FuncMessagePayload* payload) const {
-        const EnemyStatusSpPayload& a =
-            static_cast<const atn::net::FuncMessageRecordOf<EnemyStatusSpPayload>*>(record)->mPayload;
+        const EnemyStatusSpPayload& a = *static_cast<const EnemyStatusSpPayload*>(waiting);
         const EnemyStatusSpPayload& b = *static_cast<const EnemyStatusSpPayload*>(payload);
         return a.mId == b.mId;
     }
     virtual int GetMessageIndex() const { return 26; }
     virtual int GetPayloadSize() const { return sizeof(EnemyStatusSpPayload); }
+    virtual const char* GetWireLayout() const { return WIRE_CHARA_DATA " b16"; }
 };
 
 }  // namespace MP

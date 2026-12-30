@@ -36,6 +36,7 @@ public:
     virtual void UpdateAction() {}                      // slot 64 0x802EE600
     virtual void GetSyncState(SyncState* state);        // slot 66 0x802EDFB0
     virtual void SetSyncState(const SyncState* state);  // slot 67 0x802EDFE4
+    virtual const char* GetSyncLayout() const { return "w2 h1 b2 w1"; }
     virtual void SelectAction();                        // slot 69 0x802EE20C
 
     // One skill for each range of the hit points (0x802ED574): from 80 %, from 50 % and below.

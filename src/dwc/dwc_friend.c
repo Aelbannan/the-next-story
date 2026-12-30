@@ -129,14 +129,16 @@ u8 DWC_GetFriendStatusSC(const DWCAccount* account, u8* maxEntry, u8* numEntry, 
 
         if (buddyStatus.status == 6) {
             if (maxEntry != NULL) {
-                if (DWC_GetCommonValueString(DWC_GP_SSTR_KEY_MATCH_SC_MAX, text, buddyStatus.statusString, '/') > 0) {
+                if (DWC_GetCommonValueString(DWC_GP_SSTR_KEY_MATCH_SC_MAX, text, sizeof(text), buddyStatus.statusString,
+                                             '/') > 0) {
                     *maxEntry = (u8)strtoul(text, NULL, 10);
                 } else {
                     *maxEntry = 0;
                 }
             }
             if (numEntry != NULL) {
-                if (DWC_GetCommonValueString(DWC_GP_SSTR_KEY_MATCH_SC_NUM, text, buddyStatus.statusString, '/') > 0) {
+                if (DWC_GetCommonValueString(DWC_GP_SSTR_KEY_MATCH_SC_NUM, text, sizeof(text), buddyStatus.statusString,
+                                             '/') > 0) {
                     *numEntry = (u8)strtoul(text, NULL, 10);
                 } else {
                     *numEntry = 0;

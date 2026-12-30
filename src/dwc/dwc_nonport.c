@@ -5,6 +5,7 @@
 #include "dwc/dwc_report.h"
 
 #include "revoex/NWC24UserId.h"
+#include "tns/wfc.h"
 
 #include <revolution/OS.h>
 #include <revolution/VF/VFInternal.h>
@@ -281,6 +282,10 @@ u64 DWCi_Np_GetConsoleId(void) {
     int state;
     void* buffer;
     void* work;
+
+    if (tnsWfcIsActive()) {
+        return tnsWfcGetFriendCode();
+    }
 
     if (!dwci_np_try_get_consoleid) {
         state = VFIsAvailable();  // 1 if the game has started the library already

@@ -608,7 +608,7 @@ GPResult gpiProcessRecvBlockedList(GPConnection* connection, const char* input) 
     if (i == 0) {
       // Manually grab first profile in list - comma delimiter
       ////////////////////////////////////////////////////////
-      for (j = 0; (j < sizeof(buffer)) && ((c = str[j]) != '\0') && (c != ',');
+      for (j = 0; (j < sizeof(buffer) - 1) && ((c = str[j]) != '\0') && (c != ',');
            j++) {
         buffer[j] = c;
       }

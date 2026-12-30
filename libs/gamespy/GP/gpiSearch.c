@@ -1403,6 +1403,9 @@ static GPResult gpiProcessSearch(GPConnection* connection,
               CallbackFatalError(connection, GP_NETWORK_ERROR, GP_PARSE,
                                  "Error reading from the search server.");
             arg->numSuggestedNicks = atoi(value);
+            if (arg->numSuggestedNicks < 0 || arg->numSuggestedNicks > 0xFFFF)
+              CallbackFatalError(connection, GP_NETWORK_ERROR, GP_PARSE,
+                                 "Error reading from the search server.");
 
             // Allocate memory for the nick array.
             //////////////////////////////////////
@@ -1417,7 +1420,7 @@ static GPResult gpiProcessSearch(GPConnection* connection,
             do {
               CHECK_RESULT(gpiReadKeyAndValue(
                   connection, data->inputBuffer.buffer, &index, key, value));
-              if (strcmp(key, "nick") == 0) {
+              if (strcmp(key, "nick") == 0 && count < arg->numSuggestedNicks) {
                 // Add it.
                 //////////
                 arg->suggestedNicks[count] = gsimalloc(GP_UNIQUENICK_LEN);
@@ -1428,7 +1431,6 @@ static GPResult gpiProcessSearch(GPConnection* connection,
               } else if (strcmp(key, "usdone") == 0) {
                 // Check that the header matches the actual number of nicks.
                 ////////////////////////////////////////////////////////////
-                assert(count == arg->numSuggestedNicks);
                 arg->numSuggestedNicks = count;
 
                 // Done.
@@ -1449,6 +1451,7 @@ static GPResult gpiProcessSearch(GPConnection* connection,
           callback = operation->callback;
           if (callback.callback != NULL) {
             GPProfileListResponseArg* arg;
+            int maxProfiles = 0; // that fit into the list
 
             arg =
                 (GPProfileListResponseArg*)gsimalloc(sizeof(GPProfileListResponseArg));
@@ -1478,13 +1481,15 @@ static GPResult gpiProcessSearch(GPConnection* connection,
                 done = GPITrue;
               } else if (strcmp(key, "count") == 0) {
                 int count = atoi(value);
-                if (count > 0) {
+                if (count > 0 && count <= 0xFFFF && arg->profiles == NULL) {
                   tempPtr = gsimalloc(sizeof(int) * count);
                   if (tempPtr == NULL)
                     Error(connection, GP_MEMORY_ERROR, "Out of memory.");
                   arg->profiles = (int*)tempPtr;
+                  maxProfiles = count;
                 }
-              } else if (strcmp(key, "o") == 0) {
+              } else if (strcmp(key, "o") == 0 &&
+                         arg->numProfiles < maxProfiles) {
                 arg->profiles[arg->numProfiles] = atoi(value);
                 arg->numProfiles++;
               } else {

@@ -210,7 +210,7 @@ static void DWCi_EncSessionCompleteCallback(char* buf, int len, int result, void
                     DWCi_EncSessionSetError();
                     return;
                 }
-                if (g_session.callback != NULL && !g_session.callback((u32*)buf, len)) {
+                if (g_session.callback != NULL && !g_session.callback((u32*)buf, len - (int)DWCi_ENC_HASH_LENGTH)) {
                     DWCi_GsFree(buf);
                     DWCi_EncSessionSetError();
                     return;
@@ -406,8 +406,8 @@ static DWCiRankingSessionResult DWCi_EncSessionGetAsyncEx(const char* url, s32 p
     g_session.data = g_session.request + strlen(g_session.request);
     g_session.hash = g_session.data - strlen("&data=") - DWCi_ENC_HASH_LENGTH;
 
-    putheader.pid = DWCi_RankingByteSwap32(pid);
-    putheader.size = DWCi_RankingByteSwap32(size);
+    putheader.pid = DWCi_RankingLittleEndian32(pid);
+    putheader.size = DWCi_RankingLittleEndian32(size);
     res = DWCi_EncSessionEncrypt((u8*)g_session.data, (const u8*)&putheader, sizeof(putheader), data, size);
     if (res == DWCi_ENC_SESSION_ERROR_NOMEMORY) {
         DWC_Free(DWC_ALLOCTYPE_ENC, g_session.request, 0);

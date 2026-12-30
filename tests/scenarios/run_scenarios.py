@@ -42,6 +42,8 @@ DEFAULT_CONFIG = {
     "mute": "true",
     "check_for_updates": "false",
     "multiplayer_mode": "off",
+    "wfc_server": "",
+    "wfc_nand_dir": "",
 }
 
 INPUT_KEYS = {"buttons", "lstick", "rstick"}

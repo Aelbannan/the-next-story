@@ -1,5 +1,7 @@
 #include "revoex/net_aes.h"
 
+#include "tns/endian_c.h"
+
 #include <revolution/OS.h>
 #include <string.h>
 
@@ -249,10 +251,14 @@ BOOL NETAESCreateEx(AESContext* context, const void* key, u32 keySize, const voi
         context->isEncryptKey = 1;
         context->rounds = keySize * 8 / 32 + 6;
         context->mode = mode;
-        memcpy(context->iv, iv, sizeof(context->iv));
+        for (i = 0; i < 4; i++) {
+            context->iv[i] = tns_load_be32((const u8*)iv + i * 4);
+        }
         keys = context->key;
         words = keySize / 4;
-        memcpy(keys, key, keySize);
+        for (i = 0; i < words; i++) {
+            keys[i] = tns_load_be32((const u8*)key + i * 4);
+        }
         next = keys + words;
         temp = next[-1];
         for (i = words; i < (context->rounds + 1) * 4; i++) {
@@ -324,31 +330,30 @@ BOOL NETAESDecrypt(AESContext* context, u32* out, const u32* in, u32 size) {
 static void NETiAESEncryptoBlock(AESContext* context, u32* out, const u32* in) {
     u32 block[4];
 
-    block[0] = in[0] ^ context->iv[0];
-    block[1] = in[1] ^ context->iv[1];
-    block[2] = in[2] ^ context->iv[2];
-    block[3] = in[3] ^ context->iv[3];
-    AESiEncryptBlock(context, out, block);
-    context->iv[0] = out[0];
-    context->iv[1] = out[1];
-    context->iv[2] = out[2];
-    context->iv[3] = out[3];
+    u32 i;
+
+    // The cipher works with big-endian words, the data are bytes.
+    for (i = 0; i < 4; i++) {
+        block[i] = tns_load_be32(&in[i]) ^ context->iv[i];
+    }
+    AESiEncryptBlock(context, context->iv, block);
+    for (i = 0; i < 4; i++) {
+        tns_store_be32(&out[i], context->iv[i]);
+    }
 }
 
 // 0x8069A03C
 static void NETiAESDecryptoBlock(AESContext* context, u32* out, const u32* in) {
-    u32 iv0 = context->iv[0];
-    u32 iv1 = context->iv[1];
-    u32 iv2 = context->iv[2];
-    u32 iv3 = context->iv[3];
+    u32 block[4];
+    u32 plain[4];
+    u32 i;
 
-    context->iv[0] = in[0];
-    context->iv[1] = in[1];
-    context->iv[2] = in[2];
-    context->iv[3] = in[3];
-    AESiDecryptBlock(context, out, in);
-    out[0] ^= iv0;
-    out[1] ^= iv1;
-    out[2] ^= iv2;
-    out[3] ^= iv3;
+    for (i = 0; i < 4; i++) {
+        block[i] = tns_load_be32(&in[i]);
+    }
+    AESiDecryptBlock(context, plain, block);
+    for (i = 0; i < 4; i++) {
+        tns_store_be32(&out[i], plain[i] ^ context->iv[i]);
+        context->iv[i] = block[i];
+    }
 }

@@ -7,9 +7,8 @@
 
 #include <types.h>
 
-#define DWCi_RankingByteSwap32(value)                                                      \
-    ((((u32)(value) << 24) & 0xFF000000) | (((u32)(value) << 8) & 0x00FF0000) |           \
-     (((u32)(value) >> 8) & 0x0000FF00) | (((u32)(value) >> 24) & 0x000000FF))
+// The server has little-endian numbers, as all hosts do. The console swaps their bytes here.
+#define DWCi_RankingLittleEndian32(value) ((u32)(value))
 
 #ifdef __cplusplus
 extern "C" {

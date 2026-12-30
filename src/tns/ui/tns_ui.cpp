@@ -576,7 +576,8 @@ constexpr Choice kAspects[] = {{"Vanilla (16:9)", "vanilla"},
 constexpr Choice kFrameRates[] = {{"Vanilla (30)", "vanilla"}, {"60", "60"}, {"Uncapped", "uncapped"}};
 constexpr Choice kRecordingHeights[] = {{"720p", "720"}, {"1080p", "1080"}, {"1440p", "1440"}};
 constexpr Choice kRecordingQualities[] = {{"Normal", "normal"}, {"High", "high"}};
-constexpr Choice kMultiplayerModes[] = {{"Off (Vanilla)", "off"}, {"Local Network", "lan"}, {"Direct", "direct"}};
+constexpr Choice kMultiplayerModes[] = {{"Off (Vanilla)", "off"}, {"Local Network", "lan"}, {"Direct", "direct"},
+                                           {"WFC Server", "wfc"}, {"Wiimmfi", "wiimmfi"}};
 constexpr Choice kCorners[] = {{"Off", "off"},
                                {"Top Left", "top-left"},
                                {"Top Right", "top-right"},
@@ -877,7 +878,8 @@ void drawMultiplayer(const config::Config& c) {
     heading("Connection");
     cycleRow("Multiplayer",
              "Plays the matches of \"Nintendo Wi-Fi Connection\" without Nintendo's servers. Local Network finds rooms by "
-             "itself, Direct uses the address below. Counts from the next login in that menu on.",
+             "itself, Direct uses the address below. WFC Server and Wiimmfi log in to a server that players run, also "
+             "together with Wii consoles. Counts from the next login in that menu on.",
              "multiplayer_mode", kMultiplayerModes, static_cast<int>(c.multiplayer.mode));
     textRow("Host Address",
             "IPv4 address or name of the player with the room, also in a VPN. The player with the room leaves it empty.",
@@ -887,7 +889,18 @@ void drawMultiplayer(const config::Config& c) {
                     "the player with the room has to forward it.",
             "multiplayer_port", std::to_string(c.multiplayer.port), "",
             c.multiplayer.port != config::DEFAULT_MULTIPLAYER_PORT, ImGuiInputTextFlags_CharsDecimal,
-            c.multiplayer.mode == config::MultiplayerMode::Off);
+            c.multiplayer.mode != config::MultiplayerMode::Lan && c.multiplayer.mode != config::MultiplayerMode::Direct);
+    const bool usesServer =
+        c.multiplayer.mode == config::MultiplayerMode::Wfc || c.multiplayer.mode == config::MultiplayerMode::Wiimmfi;
+    textRow("WFC Server",
+            "IPv4 address or name of a server for Nintendo WFC. The connection to it is not encrypted. Wiimmfi only needs "
+            "it to use another address.",
+            "wfc_server", c.multiplayer.wfcServer, c.multiplayer.mode == config::MultiplayerMode::Wiimmfi ? "wiimmfi.de" : "None",
+            !c.multiplayer.wfcServer.empty(), ImGuiInputTextFlags_CharsNoBlank, !usesServer);
+    textRow("Wii Folder of Dolphin",
+            "The folder \"Wii\" of the user's data of Dolphin, for a server that is to see the same console. It is only read. "
+            "Without it the game makes up a console of its own.",
+            "wfc_nand_dir", c.multiplayer.wfcNandDir, "None", !c.multiplayer.wfcNandDir.empty(), 0, !usesServer);
 
     heading("Status");
     const net::NetStatus status = net::getStatus();
@@ -914,6 +927,10 @@ void drawMultiplayer(const config::Config& c) {
         break;
     case State::Connected:
         std::snprintf(text, sizeof(text), "In a room, %d of 6 players", status.members);
+        color = kLimeGlow;
+        break;
+    case State::Online:
+        std::snprintf(text, sizeof(text), "Uses the server");
         color = kLimeGlow;
         break;
     }

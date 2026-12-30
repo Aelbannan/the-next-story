@@ -11,6 +11,7 @@ public:
     virtual bool IsReplacing() const { return true; }
     virtual int GetMessageIndex() const { return 33; }
     virtual int GetPayloadSize() const { return WIRE_SIZE; }
+    virtual const char* GetWireLayout() const { return "b4 w2 " WIRE_NET_PLAYER_FLAGS " h16 w1"; }
 
     // The contents are an atn::net::Manager::Player with a name of 16-bit characters. wchar_t has 32 bits on some
     // hosts, so the structure itself cannot be sent.
@@ -30,13 +31,15 @@ public:
             memcpy(out + 16 + i * 2, &code, 2);
         }
         memcpy(out + 48, &player.mExp, 4);
+        atn::net::ToWire(GetWireLayout(), out, out);
     }
     virtual int Deserialize(atn::net::FuncMessagePayload* dst, unsigned int size, char** cursor, unsigned int mode) {
         if (cursor == 0 || *cursor == 0) {
             return WIRE_SIZE;
         }
         if (mode == 1 && dst != 0 && size >= WIRE_SIZE) {
-            const char* in = *cursor;
+            char in[WIRE_SIZE];
+            atn::net::FromWire(GetWireLayout(), in, *cursor);
             atn::net::Manager::Player& player = *static_cast<atn::net::Manager::Player*>(dst);
             player.mId = in[0];
             memcpy(&player.mProfile, in + 4, 4);

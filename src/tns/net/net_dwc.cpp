@@ -4,12 +4,14 @@
 // the consoles of the room never change while the game works with them. The game calls these functions from two threads
 // (atn::net::SessionThread), but callbacks run without the lock.
 
+#include "host_socket.hpp"
 #include "secure_random.hpp"
 #include "session.hpp"
 
 #include <tns/config.hpp>
 #include <tns/net_dwc.hpp>
 #include <tns/net_status.hpp>
+#include <tns/wfc.h>
 
 #include "dwc/dwc_nastime.h"
 
@@ -384,7 +386,9 @@ bool send(u8 aid, const void* buffer, int size, bool isReliable) {
 
 bool start() {
     stop();
-    getState().isActive = config::getMultiplayer().mode != config::MultiplayerMode::Off;
+    // The other modes run the code of the console, see tns/wfc.h
+    const config::MultiplayerMode mode = config::getMultiplayer().mode;
+    getState().isActive = mode == config::MultiplayerMode::Lan || mode == config::MultiplayerMode::Direct;
     return isActive();
 }
 
@@ -903,6 +907,20 @@ namespace net {
 NetStatus getStatus() {
     dwc::State& state = dwc::getState();
     NetStatus status;
+    const config::MultiplayerMode mode = config::getMultiplayer().mode;
+    if (tnsWfcIsActive()) {
+        const host_socket::Counters counters = host_socket::getCounters();
+        status.state = NetStatus::State::Online;
+        status.sockets = counters.open;
+        status.sent = counters.sentPackets;
+        status.received = counters.receivedPackets;
+        status.error = wfc::getError();
+        return status;
+    }
+    if (mode == config::MultiplayerMode::Wfc || mode == config::MultiplayerMode::Wiimmfi) {
+        status.error = wfc::getError();
+        return status;
+    }
     const Session::Stats stats = state.session.getStats();
     std::lock_guard<std::mutex> lock(state.mutex);
     status.error = state.error;
@@ -940,11 +958,16 @@ const char* getStateName(NetStatus::State state) {
         return "hosting";
     case NetStatus::State::Connected:
         return "connected";
+    case NetStatus::State::Online:
+        return "online";
     }
     return "";
 }
 
-void shutdown() { dwc::stop(); }
+void shutdown() {
+    dwc::stop();
+    tnsWfcStop();
+}
 
 } // namespace net
 } // namespace tns

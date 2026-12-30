@@ -18,10 +18,9 @@ struct EnemyStatusPayload : atn::net::FuncMessagePayload {
 class func_enemy_status : public atn::net::FuncMessage {
 public:
     virtual bool IsReplacing() const { return true; }
-    virtual bool IsSameKey(const atn::net::FuncMessageRecord* record,
+    virtual bool IsSameKey(const atn::net::FuncMessagePayload* waiting,
                            const atn::net::FuncMessagePayload* payload) const {
-        const EnemyStatusPayload& a =
-            static_cast<const atn::net::FuncMessageRecordOf<EnemyStatusPayload>*>(record)->mPayload;
+        const EnemyStatusPayload& a = *static_cast<const EnemyStatusPayload*>(waiting);
         const EnemyStatusPayload& b = *static_cast<const EnemyStatusPayload*>(payload);
         if (a.mIsEntry != b.mIsEntry) {
             return false;
@@ -30,6 +29,7 @@ public:
     }
     virtual int GetMessageIndex() const { return 25; }
     virtual int GetPayloadSize() const { return sizeof(EnemyStatusPayload); }
+    virtual const char* GetWireLayout() const { return WIRE_CHARA_DATA; }
 };
 
 }  // namespace MP

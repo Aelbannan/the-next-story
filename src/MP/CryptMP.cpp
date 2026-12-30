@@ -7,6 +7,7 @@
 #include "atn/MemoryManager.h"
 
 #include <revolution/os/OSCrc.h>
+#include <tns/endian.hpp>
 #include <string.h>
 
 namespace MP {
@@ -33,9 +34,9 @@ const char* CryptMP::GetKey() {
 
     unsigned int key = tns::dwc::GetLastMatchingType();
     for (int i = 0; i < GetKeySize() / 4; i++, offset += 4) {
-        unsigned int* block = (unsigned int*)(mKey + offset);
-        *block ^= key;
-        key = *block;
+        key ^= tns::be_load<unsigned int>(mKey + offset);
+        const unsigned int block = tns::be_swap(key);
+        memcpy(mKey + offset, &block, sizeof(block));
     }
     return mKey;
 }
@@ -59,7 +60,7 @@ char* CryptMP::GetInitVector(unsigned int mode, char* buffer, int size) {
 }
 
 int CryptMP::AddChecksum(char* dest, unsigned int destSize, const char* data, unsigned int dataSize) {
-    unsigned short checksum = OSCalcCRC16((const u8*)data, dataSize);
+    tns::be_u16 checksum = OSCalcCRC16((const u8*)data, dataSize);
     if (dataSize + 2 > destSize) {
         return 0;
     }
@@ -89,7 +90,7 @@ int CryptMP::VerifyChecksum(char* buffer, int size) {
     }
     cursor++;
     unsigned short checksum = OSCalcCRC16((const u8*)buffer, cursor - buffer);
-    unsigned short stored;
+    tns::be_u16 stored;
     memcpy(&stored, cursor, 2);
     return checksum == stored;
 }

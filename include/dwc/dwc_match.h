@@ -371,8 +371,8 @@ void DWCi_CloseMatch(void);
 BOOL DWCi_IsLockedBuddyStatus(const GPBuddyStatus* status);
 
 // Data and unreliable commands of the library from another console
-void DWCi_ProcessMatchSynPacket(u8 aid, u16 type, u32* message);
-void DWCi_ProcessMatchSynPacketSub_Hybrid(u8 aid, u16 type, u32* message);
+void DWCi_ProcessMatchSynPacket(u8 aid, u16 type, const void* message, int size);
+void DWCi_ProcessMatchSynPacketSub_Hybrid(u8 aid, u16 type, const u32* message, int wordNum);
 void DWCi_HandleGT2UnreliableMatchCommandMessage(const u8* message, u32 size);
 
 BOOL DWCi_IsBackupMine(void); // TRUE if this console is the backup of the server

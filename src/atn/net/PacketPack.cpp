@@ -3,6 +3,8 @@
 #include "MP/ManagerMP.h"
 #include "atn/net/Crypt.h"
 
+#include <stddef.h>
+
 int gPPDATARType = 5;
 int gPPDATAUType = 3;
 
@@ -126,6 +128,9 @@ void PacketPack::UpdateUsers() {
     }
 }
 
+// Of a message in the byte order of the host. The largest is func_apply_skill.
+enum { MAX_PAYLOAD_SIZE = 256 };
+
 // Looks for a message of the same kind that the new one replaces. Returns its place, -1 if there is none.
 inline int PacketPack::FindMessage(PPDATA* data, int size, FuncMessage* message, const FuncMessagePayload* payload) {
     int messageIndex = message->GetRecordId();
@@ -140,10 +145,18 @@ inline int PacketPack::FindMessage(PPDATA* data, int size, FuncMessage* message,
         if (id == MP::ManagerMP::Instance()->GetPacketPack()->GetEndId()) {
             break;
         }
-        if (id == messageIndex && message->IsSameKey((const FuncMessageRecord*)current, payload) == 1) {
-            found = 1;
-            cursor = current;
-            break;
+        if (id == messageIndex) {
+            // What waits is in the byte order of the wire already.
+            ALIGN(8) char waiting[MAX_PAYLOAD_SIZE];
+            char* contents = current + sizeof(FuncMessageRecord);
+            if (message->GetPayloadSize() <= (int)sizeof(waiting)) {
+                message->Deserialize((FuncMessagePayload*)waiting, sizeof(waiting), &contents, 1);
+                if (message->IsSameKey((const FuncMessagePayload*)waiting, payload) == 1) {
+                    found = 1;
+                    cursor = current;
+                    break;
+                }
+            }
         }
     }
     if (found == 0) {
@@ -178,6 +191,7 @@ int PacketPack::AddMessage(int id, int messageId, const FuncMessagePayload* payl
             }
             char* dest = data->GetBuffer() + size;
             memset(dest, message->GetRecordId(), 1);
+            dest[1] = 0;
             // BUG: memset writes the low byte twice, so the number starts at 0 again after 256 messages.
             memset(dest + 2, sequence, 2);
             message->Serialize((FuncMessagePayload*)(dest + 4), payload);
@@ -225,11 +239,12 @@ char* PacketPack::Decrypt(const unsigned char* data, int size) {
 }
 
 bool PacketPack::IsOldMessage(unsigned int id, const char* data) {
-    const FuncMessageRecord* record = (const FuncMessageRecord*)data;
+    // The message may lie at an odd address.
+    const unsigned char recordId = tns::load_unaligned<unsigned char>(data + offsetof(FuncMessageRecord, mId));
+    const unsigned short sequence = tns::be_load<unsigned short>(data + offsetof(FuncMessageRecord, mSequence));
     for (std::list<PacketPackEntry>::iterator it = mEntries.begin(); it != mEntries.end(); ++it) {
         if (it->mValid == 1 && id == it->mId) {
-            unsigned short sequence = record->mSequence;
-            unsigned short& newest = it->mReceiveSequence[record->mId];
+            unsigned short& newest = it->mReceiveSequence[recordId];
             if (newest <= sequence) {
                 newest = sequence;
                 break;

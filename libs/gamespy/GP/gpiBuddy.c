@@ -583,7 +583,7 @@ GPResult gpiProcessRecvBuddyList(GPConnection* connection, const char* input) {
     if (i == 0) {
       // Manually grab first profile in list - comma delimiter
       ////////////////////////////////////////////////////////
-      for (j = 0; (j < sizeof(buffer)) && ((c = str[j]) != '\0') && (c != ',');
+      for (j = 0; (j < sizeof(buffer) - 1) && ((c = str[j]) != '\0') && (c != ',');
            j++) {
         buffer[j] = c;
       }
@@ -798,6 +798,11 @@ GPResult gpiBuddyHandleKeyReply(GPConnection* connection, GPIPeer* peer,
                     "Error reading keys reply message");
 
     numKeys = atoi(keyVal);
+
+    // every key takes at least two characters of the message
+    if (numKeys < 0 || (size_t)numKeys > strlen(buffer) / 2)
+      CallbackError(connection, GP_NETWORK_ERROR, GP_PARSE,
+                    "Error reading keys reply message");
 
     if (numKeys == 0) {
       GPIPeerOp* anIterator;

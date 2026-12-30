@@ -51,10 +51,10 @@ DWCiRankingSessionResult DWCi_RankingSessionPutAsync(u32 category, s32 pid, DWCR
     DWCiRankingSessionResult res;
     u8* tmpbuf;
 
-    putheader.region = DWCi_RankingByteSwap32(region);
-    putheader.category = DWCi_RankingByteSwap32(category);
-    putheader.score = DWCi_RankingByteSwap32(score);
-    putheader.size = DWCi_RankingByteSwap32(size);
+    putheader.region = DWCi_RankingLittleEndian32(region);
+    putheader.category = DWCi_RankingLittleEndian32(category);
+    putheader.score = DWCi_RankingLittleEndian32(score);
+    putheader.size = DWCi_RankingLittleEndian32(size);
 
     tmpbuf = DWC_Alloc(DWC_ALLOCTYPE_RANKING, size + sizeof(putheader));
     if (tmpbuf == NULL) {
@@ -78,14 +78,14 @@ DWCiRankingSessionResult DWCi_RankingSessionGetAsync(DWCRnkGetMode mode, u32 cat
     u32* ptr;
 
     paramcopy = *param;
-    getheader.region = DWCi_RankingByteSwap32(region);
-    getheader.category = DWCi_RankingByteSwap32(category);
-    getheader.mode = DWCi_RankingByteSwap32(mode);
-    getheader.size = DWCi_RankingByteSwap32(paramcopy.size);
+    getheader.region = DWCi_RankingLittleEndian32(region);
+    getheader.category = DWCi_RankingLittleEndian32(category);
+    getheader.mode = DWCi_RankingLittleEndian32(mode);
+    getheader.size = DWCi_RankingLittleEndian32(paramcopy.size);
 
     ptr = &paramcopy.data;
     for (i = 0; i < paramcopy.size / sizeof(u32); i++) {
-        ptr[i] = DWCi_RankingByteSwap32(ptr[i]);
+        ptr[i] = DWCi_RankingLittleEndian32(ptr[i]);
     }
 
     tmpbuf = DWC_Alloc(DWC_ALLOCTYPE_RANKING, paramcopy.size + sizeof(getheader));
@@ -105,45 +105,55 @@ DWCiRankingSessionResult DWCi_RankingSessionGetAsync(DWCRnkGetMode mode, u32 cat
 static BOOL DWCi_RankingSessionVaridateResponse(u32* buf, int len) {
     u32* ptr;
     int offset;
-    int i;
+    u32 i;
+    int num;
 
     if (len > 0) {
+        if (len < (int)(3 * sizeof(u32))) {
+            return FALSE;
+        }
+        num = len / (int)sizeof(u32);
         ptr = buf;
-        ptr[0] = DWCi_RankingByteSwap32(ptr[0]);
+        ptr[0] = DWCi_RankingLittleEndian32(ptr[0]);
 
         switch (ptr[0]) {
             case DWC_RNK_GET_MODE_ORDER:
-                ptr[1] = DWCi_RankingByteSwap32(ptr[1]);
-                ptr[2] = DWCi_RankingByteSwap32(ptr[2]);
+                ptr[1] = DWCi_RankingLittleEndian32(ptr[1]);
+                ptr[2] = DWCi_RankingLittleEndian32(ptr[2]);
                 break;
             case DWC_RNK_GET_MODE_TOPLIST:
             case DWC_RNK_GET_MODE_NEAR:
             case DWC_RNK_GET_MODE_FRIENDS:
             case DWC_RNK_GET_MODE_NEAR_HI:
             case DWC_RNK_GET_MODE_NEAR_LOW:
-                ptr[1] = DWCi_RankingByteSwap32(ptr[1]);
-                ptr[2] = DWCi_RankingByteSwap32(ptr[2]);
+                ptr[1] = DWCi_RankingLittleEndian32(ptr[1]);
+                ptr[2] = DWCi_RankingLittleEndian32(ptr[2]);
                 offset = 3;
 
                 for (i = 0; i < ptr[1]; i++) {
-                    if ((u8*)&ptr[offset + 5] > (u8*)buf + len) {
+                    if (offset > num - 6) {
                         DWC_Printf(DWC_REPORTFLAG_ERROR, "memory access over\n");
                         return FALSE;
                     }
 
                     ((DWCRnkData*)&ptr[offset])->order =
-                        DWCi_RankingByteSwap32(((DWCRnkData*)&ptr[offset])->order);
+                        DWCi_RankingLittleEndian32(((DWCRnkData*)&ptr[offset])->order);
                     ((DWCRnkData*)&ptr[offset])->pid =
-                        DWCi_RankingByteSwap32(((DWCRnkData*)&ptr[offset])->pid);
+                        DWCi_RankingLittleEndian32(((DWCRnkData*)&ptr[offset])->pid);
                     ((DWCRnkData*)&ptr[offset])->score =
-                        DWCi_RankingByteSwap32(((DWCRnkData*)&ptr[offset])->score);
+                        DWCi_RankingLittleEndian32(((DWCRnkData*)&ptr[offset])->score);
                     ((DWCRnkData*)&ptr[offset])->region =
-                        DWCi_RankingByteSwap32(((DWCRnkData*)&ptr[offset])->region);
+                        DWCi_RankingLittleEndian32(((DWCRnkData*)&ptr[offset])->region);
                     ((DWCRnkData*)&ptr[offset])->lastupdate =
-                        DWCi_RankingByteSwap32(((DWCRnkData*)&ptr[offset])->lastupdate);
+                        DWCi_RankingLittleEndian32(((DWCRnkData*)&ptr[offset])->lastupdate);
                     ((DWCRnkData*)&ptr[offset])->size =
-                        DWCi_RankingByteSwap32(((DWCRnkData*)&ptr[offset])->size);
+                        DWCi_RankingLittleEndian32(((DWCRnkData*)&ptr[offset])->size);
 
+                    // What the entry says about its size must not lead out of the answer either
+                    if (((DWCRnkData*)&ptr[offset])->size > (u32)(num - offset - 6) * sizeof(u32)) {
+                        DWC_Printf(DWC_REPORTFLAG_ERROR, "memory access over\n");
+                        return FALSE;
+                    }
                     offset += 6 + ((DWCRnkData*)&ptr[offset])->size / sizeof(u32);
                 }
                 break;

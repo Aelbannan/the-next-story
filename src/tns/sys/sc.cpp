@@ -6,6 +6,8 @@
 
 #include <revolution/SC.h>
 
+#include <tns/wfc.h>
+
 extern "C" {
 
 void SCInit(void) {}
@@ -27,9 +29,16 @@ BOOL SCCheckPCMessageRestriction(void) { return FALSE; }
 
 s8 SCGetProductArea(void) { return SC_AREA_USA; }
 
-// Without a product code and a serial number DWC leaves both out of its log-in.
-char* SCGetProductCode(void) { return nullptr; }
+// Without a product code and a serial number DWC leaves both out of its log-in. Only a server for Nintendo WFC gets them.
+char* SCGetProductCode(void) {
+    static thread_local char code[4];
+    u32 serial;
+    return tnsWfcGetSerial(code, sizeof(code), &serial) ? code : nullptr;
+}
 
-BOOL SCGetProductSN(u32*) { return FALSE; }
+BOOL SCGetProductSN(u32* serial) {
+    char code[4];
+    return tnsWfcGetSerial(code, sizeof(code), serial);
+}
 
 } // extern "C"

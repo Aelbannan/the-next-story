@@ -149,7 +149,7 @@ tests.
 | `{"cmd": "screenshot", "path": "/tmp/out.png", "timeout_frames": 600}` | when the file is written |
 | `{"cmd": "get_config"}` | at once, with all settings in `config` and the number of replaced textures in `texture_pack_size` |
 | `{"cmd": "set_config", "key": "aspect", "value": "auto"}` | at once |
-| `{"cmd": "net_status"}` | at once, with the state of the multiplayer connection in `net`: `state`, `members`, `rooms`, `round_trip` in ms, the packets `sent`, `received`, `rejected` and `resent`, and `error` |
+| `{"cmd": "net_status"}` | at once, with the state of the multiplayer connection in `net`: `state`, `members`, `rooms`, `round_trip` in ms, the packets `sent`, `received`, `rejected` and `resent`, the open `sockets` (only with a WFC server, where `state` is `online`), and `error` |
 | `{"cmd": "jump", "map": "dg008_01", "position": [0, 20, -540], "yaw": 90, "chapter": 102000, "timeout_frames": 3600}` | when the leader stands there, or with an error |
 | `{"cmd": "set_chapter", "value": 102000}` | at once |
 | `{"cmd": "play_event", "event": 405, "point": 0, "timeout_frames": 3600}` | when the event starts |

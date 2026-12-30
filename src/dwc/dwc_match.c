@@ -36,6 +36,7 @@ enum {
     DWC_MATCH_DNS_ERROR_RETRY_MAX = 1,
     DWC_SB_UPDATE_REQUEST_TIMEOUT = 30000, // ms
     DWC_MATCH_COMMAND_ADD_MESSAGE_MAX = 512,
+    NODE_PACKET_WORDS = 6, // description of a console, see DWCi_WriteNodePacket
     DWC_NUM_QR2_MATCH_KEY = 9
 };
 
@@ -1276,6 +1277,7 @@ void DWCi_GT2ConnectAttemptCallback(GT2Socket socket, GT2Connection connection, 
     int index;
     GT2Connection* connectionSlot;
     DWCConnectionInfo* info;
+    char text[24] = { 0 };
 
     if (stpMatchCnt != NULL && DWCi_GetMatchCnt()->state == DWC_MATCH_STATE_CL_NN) {
         DWC_Printf(DWC_REPORTFLAG_MATCH_GT2, "DWCi_GT2ConnectAttemptCallback in DWC_MATCH_STATE_CL_NN\n");
@@ -1287,10 +1289,12 @@ void DWCi_GT2ConnectAttemptCallback(GT2Socket socket, GT2Connection connection, 
         return;
     }
 
-    DWC_Printf(DWC_REPORTFLAG_MATCH_GT2, "Got DWCi_GT2ConnectAttemptCallback latency(%d) msg(%s)\n", latency, message);
-    if (message != NULL && size != 0) {
-        profileId = strtoul((char*)message, NULL, 10);
+    // the message does not have to end with a null
+    if (message != NULL && size > 0) {
+        memcpy(text, message, MIN(size, (int)sizeof(text) - 1));
+        profileId = strtoul(text, NULL, 10);
     }
+    DWC_Printf(DWC_REPORTFLAG_MATCH_GT2, "Got DWCi_GT2ConnectAttemptCallback latency(%d) msg(%s)\n", latency, text);
     DWC_Printf(DWC_REPORTFLAG_MATCH_GT2, "remote PID = %d\n", profileId);
 
     index = DWCi_GT2GetConnectionListIdx();
@@ -1363,16 +1367,20 @@ void DWCi_GT2ConnectedCallback(GT2Connection connection, GT2Result result, GT2By
     int index;
     GT2Connection* connectionSlot;
     DWCConnectionInfo* info;
+    char text[32] = { 0 };
 
+    // the message does not have to end with a null
+    if (message != NULL && size > 0) {
+        memcpy(text, message, MIN(size, (int)sizeof(text) - 1));
+    }
     DWC_Printf(DWC_REPORTFLAG_MATCH_GT2, "DWCi_GT2ConnectedCallback(port=%d,result=%d,msg=[%s])\n",
-               gt2GetRemotePort(connection),
-                result, message != NULL ? (char*)message : "");
+               gt2GetRemotePort(connection), result, text);
     if (stpMatchCnt == NULL ||
         (DWCi_GetMatchCnt()->state != DWC_MATCH_STATE_CL_GT2 &&
          DWCi_GetMatchCnt()->state != DWC_MATCH_STATE_SV_OWN_GT2)) {
         DWC_Printf(DWC_REPORTFLAG_MATCH_GT2, "gt2ConnectedCallback: Already cancel(port=%d,result=%d,msg=[%s]).\n",
-                    gt2GetRemotePort(connection), result, message != NULL ? (char*)message : "");
-        if (DWCi_GetMatchCnt()->meshState == DWC_MATCH_STATE_SV_OWN_GT2) {
+                    gt2GetRemotePort(connection), result, text);
+        if (stpMatchCnt != NULL && DWCi_GetMatchCnt()->meshState == DWC_MATCH_STATE_SV_OWN_GT2) {
             DWC_Printf(DWC_REPORTFLAG_MATCH_GT2, "gt2ConnectedCallback: mesh creating.. go next process.\n");
         } else {
             DWC_Printf(DWC_REPORTFLAG_MATCH_GT2, "@@@@@ gt2ConnectedCallback: but ignored.\n");
@@ -1515,22 +1523,37 @@ void DWCi_ClearQR2Key(void) {
     }
 }
 
-void DWCi_ProcessMatchSynPacket(u8 aid, u16 type, u32* message) {
+void DWCi_ProcessMatchSynPacket(u8 aid, u16 type, const void* message, int size) {
+    // The longest message describes all consoles. What a shorter one does not have reads as 0.
+    u32 words[2 + DWC_MAX_CONNECTIONS * NODE_PACKET_WORDS] = { 0 };
+
     DWC_Printf(DWC_REPORTFLAG_MATCH_GT2, "Received SYN %d packet from aid %d.\n", type - 2, aid);
-    DWCi_ProcessMatchSynPacketSub_Hybrid(aid, type, message);
+    if (size < (int)sizeof(u32) || size > (int)sizeof(words)) {
+        DWC_Printf(DWC_REPORTFLAG_WARNING, "Ignore SYN packet with wrong size %d.\n", size);
+        return;
+    }
+    memcpy(words, message, size);
+    DWCi_ProcessMatchSynPacketSub_Hybrid(aid, type, words, size / (int)sizeof(u32));
 }
 
 // Reads the description of a console in the DWC_SEND_TYPE_MATCH_SYN and DWC_SEND_TYPE_MATCH_ACK messages.
-static void DWCi_ReadNodePacket(const u32* data, DWCNodeInfo* node) {
+// FALSE if its number is impossible.
+static BOOL DWCi_ReadNodePacket(const u32* data, DWCNodeInfo* node) {
+    u32 flags = DWCi_LEtoHl(data[0]); // the number, and 1 << 16 for a private address
+
     memset(node, 0, sizeof(*node));
-    node->aid = DWCi_LEtoHl(data[0]);
-    node->hasPrivateAddress = DWCi_LEtoHl(data[0]) >> 16;
+    if ((flags & 0xFFFF) >= DWC_MAX_CONNECTIONS) {
+        return FALSE;
+    }
+    node->aid = flags & 0xFF;
+    node->hasPrivateAddress = (flags >> 16) & 1;
     node->profileID = DWCi_LEtoHl(data[1]);
     node->publicIP = data[2];
     node->privateIP = data[3];
     node->publicPort = DWCi_LEtoHl(data[4]) >> 16;
     node->privatePort = DWCi_LEtoHl(data[4]);
     memcpy(node->reservationData, data + 5, sizeof(node->reservationData));
+    return TRUE;
 }
 
 // Bitmap of the consoles that must answer the server
@@ -1566,7 +1589,7 @@ static void DWCi_SendTypeMatchAck(void) {
     DWC_Printf(DWC_REPORTFLAG_MATCH_GT2, "Wait max latency %d msec.\n", DWCi_GetMatchCnt()->baseLatency);
 }
 
-void DWCi_ProcessMatchSynPacketSub_Hybrid(u8 aid, u16 type, u32* message) {
+void DWCi_ProcessMatchSynPacketSub_Hybrid(u8 aid, u16 type, const u32* message, int wordNum) {
     switch (type) {
         case DWC_SEND_TYPE_MATCH_SYN: {
             DWCNodeInfo node;
@@ -1583,9 +1606,13 @@ void DWCi_ProcessMatchSynPacketSub_Hybrid(u8 aid, u16 type, u32* message) {
                     DWCi_PrependNode(&DWCi_GetMatchCnt()->serverNode);
                 }
             } else {
-                DWCi_ReadNodePacket(message + 1, &node);
+                if (wordNum < 1 + NODE_PACKET_WORDS || !DWCi_ReadNodePacket(message + 1, &node)) {
+                    DWC_Printf(DWC_REPORTFLAG_WARNING, "Ignore wrong SYN packet.\n");
+                    return;
+                }
                 DWCi_GetMatchCnt()->newClientNode = node;
-                DWCi_GetMatchCnt()->serverPollingUID = DWCi_LEtoHl(message[7]);
+                // Consoles send only 7 words, and read this one behind the message. The real number comes with the ACK.
+                DWCi_GetMatchCnt()->serverPollingUID = wordNum >= 8 ? DWCi_LEtoHl(message[7]) : 0;
                 DWCi_GetMatchCnt()->cbEventPid = node.profileID;
             }
 
@@ -1626,15 +1653,27 @@ void DWCi_ProcessMatchSynPacketSub_Hybrid(u8 aid, u16 type, u32* message) {
                 return;
             }
             num = DWCi_LEtoHl(message[0]);
+            if (num < 0 || num > DWC_MAX_CONNECTIONS || wordNum < 2 + num * NODE_PACKET_WORDS) {
+                DWC_Printf(DWC_REPORTFLAG_WARNING, "Ignore wrong ACK packet.\n");
+                return;
+            }
+            for (i = 0; i < num; i++) {
+                DWCNodeInfo node;
+
+                if (!DWCi_ReadNodePacket(message + 1 + i * NODE_PACKET_WORDS, &node)) {
+                    DWC_Printf(DWC_REPORTFLAG_WARNING, "Ignore wrong ACK packet.\n");
+                    return;
+                }
+            }
             if (num != 0) {
                 for (i = 0; i < num; i++) {
                     DWCNodeInfo node;
-                    const u32* data = message + 1 + (num - 1 - i) * 6;
+                    const u32* data = message + 1 + (num - 1 - i) * NODE_PACKET_WORDS;
 
                     DWCi_ReadNodePacket(data, &node);
                     DWCi_PrependNode(&node);
                 }
-                DWCi_GetMatchCnt()->serverPollingUID = DWCi_LEtoHl(*(message + 1 + num * 6));
+                DWCi_GetMatchCnt()->serverPollingUID = DWCi_LEtoHl(*(message + 1 + num * NODE_PACKET_WORDS));
                 DWCi_PrependNode(&DWCi_GetMatchCnt()->serverNode);
                 memset(&DWCi_GetMatchCnt()->serverNode, 0, sizeof(DWCi_GetMatchCnt()->serverNode));
             } else {
@@ -2201,6 +2240,11 @@ int DWCi_SendMatchCommand(u8 command, int profileId, u32 ip, u16 port, const u32
         if (ip == 0) {
             DWCNodeInfo* node = DWCi_NodeInfoList_GetNodeInfoForProfileID(profileId);
 
+            if (node == NULL) {
+                // e.g. the answer to a reservation without an address
+                DWC_Printf(DWC_REPORTFLAG_WARNING, "No address for command 0x%02x to %u.\n", command, profileId);
+                return 0;
+            }
             ip = node->publicIP;
             port = node->publicPort;
             DWC_Printf(DWC_REPORTFLAG_DEBUG, "FROM BM but peer is not buddy.\n");
@@ -2266,9 +2310,22 @@ BOOL DWCi_ProcessRecvMatchCommand(u8 command, int profileId, u32 ip, u16 port, c
     int nnError;
     int i;
 
+    u32 words[DWC_MAX_CONNECTIONS] = { 0 };
+
     if (stpMatchCnt == NULL || DWCi_GetMatchCnt()->state == DWC_MATCH_STATE_INIT) {
         return TRUE;
     }
+
+    // The data comes from the network: words that a command does not have read as 0.
+    if (dataNum < 0 || dataNum > DWC_MAX_CONNECTIONS) {
+        DWC_Printf(DWC_REPORTFLAG_WARNING, "Ignore matching command 0x%02x with %d words.\n", command, dataNum);
+        return TRUE;
+    }
+    if (dataNum != 0) {
+        memcpy(words, data, dataNum * sizeof(u32));
+    }
+    data = words;
+
     if (DWC_GetState() == DWC_STATE_MATCHING && DWCi_GetMatchCnt()->state == DWC_MATCH_STATE_CL_WAITING &&
         DWCi_GetMatchCnt()->nodeList.count >= 1 &&
         profileId == DWCi_GetMatchCnt()->nodeList.nodes[0].profileID) {
@@ -2314,7 +2371,8 @@ BOOL DWCi_ProcessRecvMatchCommand(u8 command, int profileId, u32 ip, u16 port, c
                 if (DWCi_HandleMatchCommandError(DWCi_ProcessResvOK(profileId, ip, port))) {
                     return FALSE;
                 }
-                if (DWCi_GetMatchCnt()->meshConnecting) {
+                if (DWCi_GetMatchCnt()->meshConnecting &&
+                    DWCi_NodeInfoList_GetNodeInfoForProfileID(DWCi_GetMatchCnt()->serverNode.profileID) != NULL) {
                     DWCi_GetMatchCnt()->serverNode.aid =
                         DWCi_NodeInfoList_GetNodeInfoForProfileID(DWCi_GetMatchCnt()->serverNode.profileID)->aid;
                 }
@@ -2403,6 +2461,13 @@ BOOL DWCi_ProcessRecvMatchCommand(u8 command, int profileId, u32 ip, u16 port, c
                                 isMesh ? "TRUE" : "FALSE");
                     break;
                 }
+            }
+
+            if (DWCi_LEtoHl(data[1]) >= DWC_MAX_CONNECTIONS ||
+                (!DWCi_GetMatchCnt()->meshConnecting &&
+                 (DWCi_LEtoHl(data[10]) >= DWC_MAX_CONNECTIONS || DWCi_GetLocalNode() == NULL))) {
+                DWC_Printf(DWC_REPORTFLAG_WARNING, "****** Ignore RESV_OK. wrong aid. ****** \n");
+                break;
             }
 
             DWCi_GetMatchCnt()->resvWaitCount = 0;
@@ -2578,7 +2643,9 @@ BOOL DWCi_ProcessRecvMatchCommand(u8 command, int profileId, u32 ip, u16 port, c
                 DWCi_SetMatchStatus(DWC_MATCH_STATE_CL_WAITING);
             }
             if (DWCi_GetMatchCnt()->state != DWC_MATCH_STATE_CL_WAITING ||
-                profileId != DWCi_NodeInfoList_GetNodeInfoForIndex(0)->profileID) {
+                DWCi_NodeInfoList_GetServerNodeInfo() == NULL ||
+                profileId != DWCi_NodeInfoList_GetServerNodeInfo()->profileID ||
+                DWCi_LEtoHl(data[1]) >= DWC_MAX_CONNECTIONS) {
                 DWC_Printf(DWC_REPORTFLAG_DEBUG, "Ignore delayed NEW_PID_AID command.\n");
                 break;
             }
@@ -2625,7 +2692,8 @@ BOOL DWCi_ProcessRecvMatchCommand(u8 command, int profileId, u32 ip, u16 port, c
             DWCNodeInfo* node;
 
             if (DWCi_GetMatchCnt()->state != DWC_MATCH_STATE_CL_WAITING ||
-                profileId != DWCi_GetMatchCnt()->serverNode.profileID) {
+                profileId != DWCi_GetMatchCnt()->serverNode.profileID ||
+                DWCi_LEtoHl(data[2]) >= DWC_MAX_CONNECTIONS) {
                 DWC_Printf(DWC_REPORTFLAG_DEBUG, "Ignore delayed LINK_CLS_REQ command.\n");
                 break;
             }
@@ -2668,7 +2736,9 @@ BOOL DWCi_ProcessRecvMatchCommand(u8 command, int profileId, u32 ip, u16 port, c
 
         case DWC_MATCH_COMMAND_LINK_CLS_REP: {
             if (DWCi_GetMatchCnt()->state != DWC_MATCH_STATE_CL_WAITING ||
-                profileId != DWCi_NodeInfoList_GetServerNodeInfo()->profileID) {
+                DWCi_NodeInfoList_GetServerNodeInfo() == NULL ||
+                profileId != DWCi_NodeInfoList_GetServerNodeInfo()->profileID ||
+                DWCi_LEtoHl(data[1]) >= DWC_MAX_CONNECTIONS) {
                 DWC_Printf(DWC_REPORTFLAG_DEBUG, "Ignore delayed LINK_CLS_REP command.\n");
                 break;
             }
@@ -2860,6 +2930,10 @@ BOOL DWCi_ProcessRecvMatchCommand(u8 command, int profileId, u32 ip, u16 port, c
 
                 if (isFromServer == TRUE) {
                     DWC_Printf(DWC_REPORTFLAG_DEBUG, "Ignore suspend cmd(from SV[%u],I'm SV).\n", fromProfileId);
+                    break;
+                }
+                if (aid >= DWC_MAX_CONNECTIONS || DWCi_NodeInfoList_GetNodeInfoForAID(aid) == NULL) {
+                    DWC_Printf(DWC_REPORTFLAG_DEBUG, "Ignore suspend cmd(unknown aid %u).\n", aid);
                     break;
                 }
                 DWC_Printf(DWC_REPORTFLAG_RECV_INFO, "Server: AID(%u) suspend(%u).\n", aid, suspend);
@@ -4524,6 +4598,7 @@ void DWCi_SBCallback(ServerBrowser browser, SBCallbackReason reason, SBServer se
                     SBServer selected;
 
                     if (num != 0) {
+                        selected = ServerBrowserGetServer(browser, 0);
                         if (num > 1) {
                             int maxPlayerNum = -1;
 
@@ -4542,8 +4617,6 @@ void DWCi_SBCallback(ServerBrowser browser, SBCallbackReason reason, SBServer se
                                                 playerNum);
                                 }
                             }
-                        } else {
-                            selected = ServerBrowserGetServer(browser, 0);
                         }
 
                         DWCi_SetServerNode(selected);
@@ -4896,7 +4969,7 @@ void DWCi_HandleGT2UnreliableMatchCommandMessage(const u8* message, u32 size) {
         DWC_Printf(DWC_REPORTFLAG_WARNING, "Got different version GT2 command.\n");
         return;
     }
-    if (size != sizeof(DWCSBMessageHeader) + command.header.size) {
+    if (command.header.size > sizeof(command.data) || size != sizeof(DWCSBMessageHeader) + command.header.size) {
         DWC_Printf(DWC_REPORTFLAG_WARNING, "Got wrong data size GT2 command.\n");
         return;
     }
@@ -4920,9 +4993,11 @@ void DWCi_QR2ClientMsgCallback(char* message, int length, void* param) {
     }
 
     while (offset + (int)sizeof(DWCSBMessageHeader) <= length) {
+        // The game reads every command of a packet from the start of it, so only packets with one command work.
+        const char* current = message + offset;
         DWCSBMessage command;
 
-        DWCi_Np_CPUCopyFast(&command, message, sizeof(DWCSBMessageHeader));
+        DWCi_Np_CPUCopyFast(&command, current, sizeof(DWCSBMessageHeader));
         command.header.version = DWCi_LEtoHl(command.header.version);
         command.header.qr2Port = DWCi_LEtoHs(command.header.qr2Port);
         command.header.profileID = DWCi_LEtoHl(command.header.profileID);
@@ -4935,7 +5010,13 @@ void DWCi_QR2ClientMsgCallback(char* message, int length, void* param) {
             break;
         }
 
-        DWCi_Np_CPUCopyFast(command.data, message + sizeof(DWCSBMessageHeader), command.header.size);
+        if (command.header.size > sizeof(command.data) ||
+            command.header.size > length - offset - (int)sizeof(DWCSBMessageHeader)) {
+            DWC_Printf(DWC_REPORTFLAG_WARNING, "Got wrong data size SBcommand.\n");
+            break;
+        }
+
+        DWCi_Np_CPUCopyFast(command.data, current + sizeof(DWCSBMessageHeader), command.header.size);
         DWC_Printf(DWC_REPORTFLAG_MATCH_NN, "<SB> RECV-0x%02x <- [%08x:%d] [pid=%u]\n", command.header.command,
                    command.header.qr2IP,
                     command.header.qr2Port, command.header.profileID);
@@ -4953,7 +5034,11 @@ void DWCi_NNProgressCallback(NegotiateState state, void* param) {
 }
 
 static void DWCi_AbortMeshNegotiation(int profileId) {
-    DWCi_NodeInfoList_GetNodeInfoForProfileID(profileId)->meshRetries++;
+    DWCNodeInfo* node = DWCi_NodeInfoList_GetNodeInfoForProfileID(profileId);
+
+    if (node != NULL) {
+        node->meshRetries++;
+    }
     DWC_Printf(DWC_REPORTFLAG_MATCH_NN, "Mesh NN Count++.\n");
     DWCi_StopMeshMaking();
     DWCi_SetMatchStatus(DWC_MATCH_STATE_CL_WAITING);
@@ -5531,7 +5616,7 @@ DWCNodeInfo* DWCi_NodeInfoList_GetServerNodeInfo(void) {
 }
 
 DWCNodeInfo* DWCi_NodeInfoList_GetNodeInfoForIndex(int index) {
-    if (index < DWCi_GetMatchCnt()->nodeList.count) {
+    if (index >= 0 && index < DWCi_GetMatchCnt()->nodeList.count) {
         return &DWCi_GetMatchCnt()->nodeList.nodes[index];
     }
     return NULL;
@@ -5668,7 +5753,7 @@ BOOL DWCi_IsFullMesh(void) {
 BOOL DWCi_IsLockedBuddyStatus(const GPBuddyStatus* status) {
     char value[4] = { 0 };
 
-    if (DWC_GetCommonValueString("LCK", value, status->statusString, '/') > 0) {
+    if (DWC_GetCommonValueString("LCK", value, sizeof(value), status->statusString, '/') > 0) {
         return (u8)strtoul(value, NULL, 10);
     }
     return FALSE;

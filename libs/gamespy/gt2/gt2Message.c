@@ -626,6 +626,13 @@ static GT2Bool gti2HandleNack(GT2Connection connection, GT2Byte* message,
   int num;
   int i;
 
+  // check the length
+  if (len < 2) {
+    if (!gti2ConnectionCommunicationError(connection))
+      return GT2False;
+    return GT2True;
+  }
+
   // get the range of missing messages
   SNMin = gti2UShortFromBuffer(message, 0);
   if (len == 2)

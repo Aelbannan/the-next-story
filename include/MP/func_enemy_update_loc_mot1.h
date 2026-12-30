@@ -16,10 +16,9 @@ struct EnemyUpdateLocMot1Payload : atn::net::FuncMessagePayload {
 class func_enemy_update_loc_mot1 : public atn::net::FuncMessage {
 public:
     virtual bool IsReplacing() const { return true; }
-    virtual bool IsSameKey(const atn::net::FuncMessageRecord* record,
+    virtual bool IsSameKey(const atn::net::FuncMessagePayload* waiting,
                            const atn::net::FuncMessagePayload* payload) const {
-        const EnemyUpdateLocMot1Payload& a =
-            static_cast<const atn::net::FuncMessageRecordOf<EnemyUpdateLocMot1Payload>*>(record)->mPayload;
+        const EnemyUpdateLocMot1Payload& a = *static_cast<const EnemyUpdateLocMot1Payload*>(waiting);
         const EnemyUpdateLocMot1Payload& b = *static_cast<const EnemyUpdateLocMot1Payload*>(payload);
         if (a.mIsEntry != b.mIsEntry) {
             return false;
@@ -28,6 +27,7 @@ public:
     }
     virtual int GetMessageIndex() const { return 29; }
     virtual int GetPayloadSize() const { return 58; }
+    virtual const char* GetWireLayout() const { return WIRE_MOVE_DATA " w1 b1 " WIRE_MOTION_PACKET; }
 };
 
 }  // namespace MP

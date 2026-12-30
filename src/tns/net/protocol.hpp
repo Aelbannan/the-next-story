@@ -1,6 +1,7 @@
 #pragma once
 
-// The packets of the native multiplayer. Everything is little-endian.
+// The packets of the native multiplayer. Everything is big-endian, as in the messages of the game that they carry
+// (atn/net/WireFormat.h).
 //
 // A packet starts with MAGIC, VERSION and its Type. The host of a room relays between its guests, so that only it has
 // to be reachable, and gives every guest a secret number (`token`) that all packets of the connection have.
@@ -16,9 +17,10 @@
 namespace tns {
 namespace net {
 
-constexpr uint32_t MAGIC = 0x504D4E54; // "TNMP"
+constexpr uint32_t MAGIC = 0x544E4D50; // "TNMP"
 // Raise it when a packet or the messages of the game change: other versions are ignored.
-constexpr uint8_t VERSION = 1;
+// 2: big-endian numbers, also in the messages of the game.
+constexpr uint8_t VERSION = 2;
 
 constexpr uint8_t MAX_MEMBERS = 6; // consoles in a room, with the host
 constexpr uint8_t NO_AID = 0xFF;

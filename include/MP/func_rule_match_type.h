@@ -10,6 +10,7 @@ public:
     virtual bool IsReplacing() const { return true; }
     virtual int GetMessageIndex() const { return 48; }
     virtual int GetPayloadSize() const { return 1; }
+    virtual const char* GetWireLayout() const { return "b1"; }
 };
 
 }  // namespace MP

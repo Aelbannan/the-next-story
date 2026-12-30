@@ -1538,7 +1538,9 @@ static void send_heartbeat(qr2_t qrec, int statechanged) {
   qr2_buffer_addA(&buf, qrec->gamename);
   if (qrec->pa_callback) {
     qr2_buffer_addA(&buf, "publicip");
-    qr2_buffer_add_int(&buf, (int)qrec->publicip);
+    // The bytes of the address as a number of the big-endian console. Servers
+    // compare it with the address they see (and WiiLink WFC drops others).
+    qr2_buffer_add_int(&buf, (int)ntohl(qrec->publicip));
     qr2_buffer_addA(&buf, "publicport");
     qr2_buffer_add_int(&buf, qrec->publicport);
   }

@@ -980,6 +980,7 @@ void handle(const std::string& line) {
         values.add("received", Json(static_cast<double>(status.received)));
         values.add("rejected", Json(static_cast<double>(status.rejected)));
         values.add("resent", Json(static_cast<double>(status.resent)));
+        values.add("sockets", Json(static_cast<uint32_t>(status.sockets)));
         values.add("error", Json(std::string(status.error)));
         Json extra = Json::object();
         extra.add("net", std::move(values));

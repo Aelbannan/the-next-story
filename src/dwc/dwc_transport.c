@@ -66,8 +66,12 @@ static void DWCs_EncodeHeader(DWCTransportHeader* header, u16 type, int size) {
     header->size = DWCi_HtoLEl(size);
 }
 
-static u16 DWCs_DecodeHeader(const DWCTransportHeader* message) {
+static u16 DWCs_DecodeHeader(const DWCTransportHeader* message, int size) {
     DWCTransportHeader header;
+
+    if (size < (int)sizeof(header)) {
+        return DWC_SEND_TYPE_INVALID;
+    }
 
     DWCi_Np_CPUCopyFast(&header, message, sizeof(header));
     if (memcmp(header.magicStrings, DWC_MAGIC_STRINGS, DWC_MAGIC_STRINGS_LEN) == 0) {
@@ -497,7 +501,7 @@ void DWCi_TransportProcess(void) {
 }
 
 void DWCi_ClearTransConnection(u8 aid) {
-    if (sTransInfo == NULL) {
+    if (sTransInfo == NULL || aid >= DWC_MAX_CONNECTIONS) {
         return;
     }
 
@@ -518,6 +522,9 @@ void DWCi_ShutdownTransport(void) {
 }
 
 void DWCi_ResetLastSomeDataRecvTimeByAid(u8 aid) {
+    if (sTransInfo == NULL || aid >= DWC_MAX_CONNECTIONS) {
+        return;
+    }
     sTransInfo->connections[aid].lastPacketRecvTick = DWCi_Np_GetTick();
 }
 
@@ -600,7 +607,7 @@ static void DWCs_HandleReliableMessage(GT2Connection connection, GT2Byte* messag
     u8 aid = DWCi_GetConnectionAID(connection);
     u16 type;
 
-    if (aid == 0xFF) {
+    if (aid >= DWC_MAX_CONNECTIONS) {
         DWC_Printf(DWC_REPORTFLAG_RECV_INFO, "+++ Invalid connection. has no DWCConnectionInfo\n");
         DWCi_SetError(DWC_ERROR_NETWORK, DWC_ECODE_SEQ_ETC + DWC_ECODE_GS_GT2 + DWC_TRANSPORT_ERROR_CONNECTION);
         return;
@@ -608,7 +615,7 @@ static void DWCs_HandleReliableMessage(GT2Connection connection, GT2Byte* messag
 
     switch (DWCs_GetRecvState(aid)) {
         case DWC_TRANSPORT_RECV_NOBUF:
-            type = DWCs_DecodeHeader((DWCTransportHeader*)message);
+            type = DWCs_DecodeHeader((DWCTransportHeader*)message, size);
             if (type >= DWC_SEND_TYPE_MATCH_SYN && type <= DWC_SEND_TYPE_MATCH_ACK) {
                 DWCs_RecvDataHeader(aid, (DWCTransportHeader*)message, size);
             } else {
@@ -646,7 +653,7 @@ static void DWCs_HandleUnreliableMessage(GT2Connection connection, GT2Byte* mess
     BOOL isForMe = FALSE;
     u8 i;
 
-    if (aid == 0xFF) {
+    if (aid >= DWC_MAX_CONNECTIONS) {
         DWC_Printf(DWC_REPORTFLAG_RECV_INFO, "+++ Invalid connection. has no DWCConnectionInfo\n");
         DWCi_SetError(DWC_ERROR_NETWORK, DWC_ECODE_SEQ_ETC + DWC_ECODE_GS_GT2 + DWC_TRANSPORT_ERROR_CONNECTION);
         return;
@@ -666,9 +673,17 @@ static void DWCs_HandleUnreliableMessage(GT2Connection connection, GT2Byte* mess
         const DWCTransportForwardHeader* header = (const DWCTransportForwardHeader*)message;
         u32 toAids = DWCi_LEtoHl(header->aidBitmap);
 
+        u8 myAid = DWC_GetMyAID();
+
         fromAid = header->srcAid;
+        // The number comes from the network. Only the server passes on what others send, all else is in the own name.
+        if (fromAid >= DWC_MAX_CONNECTIONS ||
+            (fromAid != aid && (DWC_IsServerMyself() || aid != DWC_GetServerAID()))) {
+            DWC_Printf(DWC_REPORTFLAG_RECV_INFO, "+++ Invalid relay from aid %d (as %d)\n", aid, fromAid);
+            return;
+        }
         if (!DWC_IsServerMyself()) {
-            if (toAids & (1 << DWC_GetMyAID())) {
+            if (myAid < DWC_MAX_CONNECTIONS && (toAids & (1u << myAid))) {
                 isForMe = TRUE;
             } else {
                 return;
@@ -676,8 +691,8 @@ static void DWCs_HandleUnreliableMessage(GT2Connection connection, GT2Byte* mess
         } else {
             DWC_Printf(DWC_REPORTFLAG_RECV_INFO, "+++ fwd received unreliable. sent(aid %d->%08x)\n", fromAid, toAids);
             for (i = 0; i < DWC_MAX_CONNECTIONS; i++) {
-                if (toAids & (1 << i)) {
-                    if (i == DWC_GetMyAID()) {
+                if (toAids & (1u << i)) {
+                    if (i == myAid) {
                         isForMe = TRUE;
                     } else {
                         DWCi_SendUnreliable(fromAid, i, message, size, FALSE);
@@ -715,7 +730,7 @@ static void DWCs_RecvDataHeader(u8 aid, DWCTransportHeader* message, int size) {
     u16 type;
 
     connection->lastRecvState = connection->recvState;
-    type = DWCs_DecodeHeader(message);
+    type = DWCs_DecodeHeader(message, size);
 
     switch (type) {
         case DWC_SEND_TYPE_USERDATA: {
@@ -731,7 +746,8 @@ static void DWCs_RecvDataHeader(u8 aid, DWCTransportHeader* message, int size) {
             header.type = DWCi_HtoLEs(header.type);
             connection->requestRecvSize = header.size;
             connection->recvingSize = 0;
-            if (connection->recvBuffer != NULL && connection->recvBufferSize >= connection->requestRecvSize) {
+            if (connection->recvBuffer != NULL && connection->requestRecvSize >= 0 &&
+                connection->recvBufferSize >= connection->requestRecvSize) {
                 connection->recvState = DWC_TRANSPORT_RECV_BODY;
             } else {
                 connection->recvState = DWC_TRANSPORT_RECV_ERROR;
@@ -796,7 +812,7 @@ static void DWCs_RecvSystemDataBody(u8 aid, void* message, int size) {
         case DWC_SEND_TYPE_MATCH_SYN:
         case DWC_SEND_TYPE_MATCH_SYN_ACK:
         case DWC_SEND_TYPE_MATCH_ACK:
-            DWCi_ProcessMatchSynPacket(aid, connection->lastRecvType, message);
+            DWCi_ProcessMatchSynPacket(aid, connection->lastRecvType, message, size);
             break;
     }
 }

@@ -1,6 +1,8 @@
 // Follows the public decompilation yannicksuter/mscharged-decomp (CC0).
 #include "ncdsystem.h"
 
+#include "tns/wfc.h"
+
 #include <revolution/IPC.h>
 #include <revolution/OS.h>
 #include <string.h>
@@ -64,6 +66,11 @@ s32 NCDGetCurrentIfConfig(NCDIfConfig* config) {
     if (config == (NCDIfConfig*)NULL) {
         return NCD_RESULT_INVALID_ARGUMENT;
     }
+    if (tnsWfcIsActive()) {  // the computer cares for the network itself, so it looks like a cable
+        memset(config, 0, sizeof(*config));
+        config->selectedMedia = NCD_MEDIA_WIRED;
+        return NCD_RESULT_SUCCESS;
+    }
     LockRight();
     result = ExecConfigCommand("NCDGetCurrentIfConfig", NULL, NCD_IOCTL_READ_CONFIG);
     if (result == NCD_RESULT_SUCCESS) {
@@ -94,6 +101,11 @@ s32 NCDGetCurrentIpConfig(NCDIpConfig* config) {
 
     if (config == (NCDIpConfig*)NULL) {
         return NCD_RESULT_INVALID_ARGUMENT;
+    }
+    if (tnsWfcIsActive()) {
+        memset(config, 0, sizeof(*config));
+        config->useDhcp = TRUE;
+        return NCD_RESULT_SUCCESS;
     }
     LockRight();
     result = ExecConfigCommand("NCDGetCurrentIpConfig", NULL, NCD_IOCTL_READ_CONFIG);
@@ -164,6 +176,10 @@ s32 NCDiGetWirelessMacAddress(u8* address) {
 
     if (address == (u8*)NULL) {
         return NCD_RESULT_INVALID_ARGUMENT;
+    }
+    if (tnsWfcIsActive()) {
+        tnsWfcGetMacAddress(address);
+        return NCD_RESULT_SUCCESS;
     }
     if (OSGetCurrentThread() == NULL) {
         return NCD_RESULT_NO_THREAD;

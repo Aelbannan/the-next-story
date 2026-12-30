@@ -221,12 +221,14 @@ set(TNS_PLATFORM_COMMON_SOURCES
     src/tns/fs/disc_nod.cpp
     src/tns/fs/dvd.cpp
     src/tns/fs/nand.cpp
+    src/tns/net/host_socket.cpp
     src/tns/net/net_dwc.cpp
     src/tns/net/protocol.cpp
     src/tns/net/reliable_channel.cpp
     src/tns/net/secure_random.cpp
     src/tns/net/session.cpp
     src/tns/net/udp_socket.cpp
+    src/tns/net/wfc.cpp
     src/tns/save/save_format.cpp
     src/tns/sys/cx.cpp
     src/tns/sys/enc.cpp
@@ -238,7 +240,7 @@ set(TNS_PLATFORM_COMMON_SOURCES
     src/tns/sys/tpl.cpp
 )
 
-# src/tns/net/udp_socket.cpp and secure_random.cpp
+# src/tns/net/host_socket.cpp, udp_socket.cpp and secure_random.cpp
 set(TNS_PLATFORM_LIBRARIES Threads::Threads)
 if (WIN32)
     list(APPEND TNS_PLATFORM_LIBRARIES bcrypt ws2_32)
@@ -322,6 +324,8 @@ add_executable(tns_tests EXCLUDE_FROM_ALL
     tests/save_format_test.cpp
     tests/thp_test.cpp
     tests/update_checker_test.cpp
+    tests/wfc_test.cpp
+    tests/wire_test.cpp
     src/tns/update/update_checker.cpp
     $<TARGET_OBJECTS:tns_game>
     $<TARGET_OBJECTS:tns_atn>

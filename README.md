@@ -77,9 +77,11 @@ All enhancements are off by default, so the game plays like the Wii version. The
 | `mute` | `--mute` | `TNS_MUTE` | `false`, `true` |
 | `recording_height` | `--recording-height` | `TNS_RECORDING_HEIGHT` | `1080`, `720`, `1440`: lines of a video, never more than the game's picture has |
 | `recording_quality` | `--recording-quality` | `TNS_RECORDING_QUALITY` | `normal`, `high`: files are twice as large |
-| `multiplayer_mode` | `--mp-mode` | `TNS_MULTIPLAYER_MODE` | `off`, `lan`, `direct`: multiplayer without Nintendo's servers, see [Multiplayer](#multiplayer) |
+| `multiplayer_mode` | `--mp-mode` | `TNS_MULTIPLAYER_MODE` | `off`, `lan`, `direct`, `wfc`, `wiimmfi`: multiplayer without Nintendo's servers, see [Multiplayer](#multiplayer) |
 | `multiplayer_host` | `--mp-host` | `TNS_MULTIPLAYER_HOST` | IPv4 address or name of the player with the room, for `direct` |
 | `multiplayer_port` | `--mp-port` | `TNS_MULTIPLAYER_PORT` | UDP port of the rooms, `1024` to `65535` (`45200`). The same for all players |
+| `wfc_server` | `--wfc-server` | `TNS_WFC_SERVER` | IPv4 address or name of a server for Nintendo WFC, for `wfc`; for `wiimmfi` only to use another address than `wiimmfi.de` |
+| `wfc_nand_dir` | `--wfc-nand-dir` | `TNS_WFC_NAND_DIR` | The folder `Wii` of the user's data of Dolphin, so that a server sees the same console. Only read. Without it the game makes up a console of its own |
 | `check_for_updates` | `--check-for-updates`, `--no-check-for-updates` | `TNS_CHECK_FOR_UPDATES` | `false`, `true`: ask GitHub for a newer release at every start |
 
 `--config <path>` uses another settings file. **F9** starts and stops a video of the game (MP4, in the folder `recordings` beside the default `tns.ini`; Windows and macOS), **F11** switches between window and fullscreen, **F12** saves a screenshot in the folder `screenshots` beside the default `tns.ini`.
@@ -107,7 +109,7 @@ For Android see [`platforms/android/README.md`](platforms/android/README.md).
 
 The matches of the game (everybody for themselves, teams, and together against bosses) were played over servers that Nintendo has turned off. With `multiplayer_mode` up to six players play them directly with each other, on any of the supported systems. The default `off` is the game as it was: it cannot connect, and opens no sockets.
 
-Set the mode before you choose **Nintendo Wi-Fi Connection** in the game, with the options above or in the tab **Multiplayer** of the settings window (**F1**), which also shows the state of the connection. All players need the same version of this port and the same `multiplayer_port`. In the title, **Multiplayer** is only there once you have a save. From there use the menus of the game:
+Set the mode before you choose **Nintendo Wi-Fi Connection** in the game, with the options above or in the tab **Multiplayer** of the settings window (**F1**), which also shows the state of the connection. For `lan` and `direct` all players need the same version of this port and the same `multiplayer_port`. In the title, **Multiplayer** is only there once you have a save. From there use the menus of the game:
 
 - **Friends**: one player chooses **Host a match**. The others see the group in the list, without friend codes, and join it.
 - **Random**: the first player who finds nobody opens a room by itself, and the next ones with the same rules enter it.
@@ -118,6 +120,17 @@ Set the mode before you choose **Nintendo Wi-Fi Connection** in the game, with t
 | `direct` | The room at `multiplayer_host`: over the internet, or a VPN such as Tailscale or ZeroTier. The player with the room leaves `multiplayer_host` empty, and has to forward the UDP port `multiplayer_port` in the router or allow it in the firewall. The others need neither. |
 
 The room ends when the player who opened it leaves. The messages between the players are not encrypted in a way that protects them, so play over the internet with people you trust, or over a VPN. There are no rankings.
+
+### Servers for Nintendo WFC
+
+| Mode | Server |
+| --- | --- |
+| `wfc` | `wfc_server`: one that players run in place of Nintendo's, such as WiiLink WFC, or your own with wfc-server or dwc_network_server_emulator. |
+| `wiimmfi` | Wiimmfi (`wiimmfi.de`), or `wfc_server` if it is set. |
+
+Here the original network code of the game runs, with the same messages as on the Wii, and the menus work as they did. With an address, or a name without a dot, every name of Nintendo's leads to this one server; with a domain `naswii.nintendowifi.net` becomes `naswii.<domain>` and so on. Whether a server knows the game and lets a console in that is none is up to its rules: read them first, some only take consoles that are registered.
+
+The server sees a console with a MAC address, serial number and friend code. The game makes them up once and keeps them in `shared2/tns_wfc_identity.txt` beside the saves. With `wfc_nand_dir` they come from Dolphin instead, as far as they are there. Do not use the same console twice at the same time. Nothing is ever written to that folder, and certificates or keys are neither needed nor part of this port: as with the patches for the Wii, **the login goes over HTTP without encryption**. Do not use these modes in a network that you do not trust.
 
 ---
 

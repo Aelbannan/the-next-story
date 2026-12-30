@@ -59,6 +59,7 @@ public:
     virtual void UpdateAction();                          // slot 64 0x802B43C4
     virtual void GetSyncState(SyncState* state);          // slot 66 0x802B7230
     virtual void SetSyncState(const SyncState* state);    // slot 67 0x802B725C
+    virtual const char* GetSyncLayout() const { return "w2 h3 b2"; }
 
     void UpdateMove();                       // 0x802B43C8, name descriptive: moves the character
     void SelectAction();                     // 0x802B475C, name descriptive: chooses the next kind of attack

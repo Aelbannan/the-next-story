@@ -50,6 +50,7 @@ public:
     virtual void UpdateAction();                          // slot 64 0x802E711C
     virtual void GetSyncState(SyncState* state);          // slot 66 0x802E8438
     virtual void SetSyncState(const SyncState* state);    // slot 67 0x802E8454
+    virtual const char* GetSyncLayout() const { return "w3 b4"; }
 
     // The names are descriptive.
     void SetKraken(Em302KrakenMp* kraken);                // 0x802E5B30, name descriptive: stores mKraken

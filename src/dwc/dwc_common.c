@@ -23,7 +23,7 @@ int DWC_AddCommonKeyValueString(const char* key, const char* value, char* buffer
     return strlen(buffer);
 }
 
-int DWC_GetCommonValueString(const char* key, char* value, const char* buffer, char separator) {
+int DWC_GetCommonValueString(const char* key, char* value, u32 size, const char* buffer, char separator) {
     const char* begin;
     const char* end;
     int length;
@@ -63,6 +63,10 @@ int DWC_GetCommonValueString(const char* key, char* value, const char* buffer, c
 
     if (value == NULL) {
         return length;
+    }
+
+    if ((u32)length >= size) {
+        return -1;
     }
 
     strncpy(value, begin + 1, length);

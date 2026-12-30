@@ -9,6 +9,8 @@
 #include "ncdsystem.h"
 #include "revoex/NHTTP.h"
 #include "revoex/net_startup.h"
+#include "tns/endian_c.h"
+#include "tns/wfc.h"
 
 #include <macros.h>
 #include <revolution/OS.h>
@@ -80,7 +82,7 @@ typedef struct AuthWork {
     /* 0x415E */ wchar_t ingamesn[26];
     /* 0x4192 */ char gsbrcd[12];
     /* 0x419E */ char svc[5];
-    /* 0x41A4 */ const void* words;
+    /* 0x41A4 */ const void* words;  // UTF-16BE
     /* 0x41A8 */ int words_size;
     /* 0x41AC */ BOOL send_userid;
     /* 0x41B0 */ char word_region[2];
@@ -122,13 +124,14 @@ typedef struct ServiceLocatorResult {
 
 // File with the user id
 typedef struct UserIdFile {
-    /* 0x00 */ u64 userid;
+    /* 0x00 */ u8 userid[8];  // big-endian
     /* 0x08 */ u8 padding[24];
 } UserIdFile;
 
 static AuthResult s_auth_result;
 static ServiceLocatorResult s_svl_result;
 ALIGN(32) static UserIdFile s_save_data;
+static u64 s_userid;  // of s_save_data
 static AuthWork* s_auth_work;
 static volatile int s_auth_state;  // volatile shows in 0x806D0980, 0x806D0C30 and 0x806D2BD0
 static DWC_AuthServer s_authserver;
@@ -153,8 +156,10 @@ static void* nhttp_alloc(u32 size, int align);
 static void nhttp_free(void* buffer);
 static void nand_callback(s32 result, NANDCommandBlock* block);
 static void DWCi_Auth_SendRequest(int type, const wchar_t* playerName, const char* playerId, u64 userId);
-static char* DWCi_Auth_GetHost(void);
+static const char* DWCi_Auth_GetUrl(char* buffer, u32 size);
+static void DWCi_Auth_GetHost(const char* url, char* host, u32 size);
 static void DWCi_Auth_HandleResponse(NHTTPErr error, NHTTPResponse* response, void* param);
+static void DWCi_Auth_Report(const char* format, int code);
 static void DWCi_Auth_EndProcess(void);
 static void DWCi_Auth_HandleNandResult(int nextState, int retryState, int noExistsState, int accessState);
 
@@ -162,6 +167,7 @@ BOOL DWCi_Auth_InitInterface(DWC_AuthServer server) {
     memset(&s_auth_result, 0, sizeof(s_auth_result));
     memset(&s_svl_result, 0, sizeof(s_svl_result));
     memset(&s_save_data, 0, sizeof(s_save_data));
+    s_userid = 0;
     s_auth_work = NULL;
     s_auth_state = DWCi_AUTH_STATE_NOT_STARTED;
     s_authserver = server;
@@ -199,8 +205,8 @@ BOOL DWCi_Auth_StartAuthentication(const wchar_t* playerName, const char* player
     } else if (NHTTPStartup(nhttp_alloc, nhttp_free, 17) < 0) {
         DWC_Printf(DWC_REPORTFLAG_AUTH, " failed to start NHTTP\n");
     } else {
-        wcsncpy(s_auth_work->ingamesn, playerName, 26);
-        strncpy(s_auth_work->gsbrcd, playerId, sizeof(s_auth_work->gsbrcd));
+        wcsncpy(s_auth_work->ingamesn, playerName, ARRAY_SIZE(s_auth_work->ingamesn) - 1);
+        strncpy(s_auth_work->gsbrcd, playerId, sizeof(s_auth_work->gsbrcd) - 1);
         s_auth_work->auth_kind = DWCi_AUTH_KIND_LOGIN;
         memset(&s_auth_result, 0, sizeof(s_auth_result));
         s_auth_result.ingamesn_check_result = DWC_INGAMESN_NOT_CHECKED;
@@ -218,13 +224,15 @@ BOOL DWCi_Auth_Prof_StartAuthentication(const void* words, int size, char region
     memset(&s_prof_result, 0, sizeof(s_prof_result));
     s_prof_result.failed = FALSE;
 
-    DWCi_Auth_StartAuthentication(L"", "", 0, alloc, free);
+    if (!DWCi_Auth_StartAuthentication(L"", "", 0, alloc, free)) {
+        return FALSE;
+    }
     s_auth_work->words = words;
     s_auth_work->words_size = size;
     s_auth_work->word_region[0] = region;
     s_auth_work->word_region[1] = '\0';
     s_auth_work->auth_kind = DWCi_AUTH_KIND_PROFCHECK;
-    if (s_save_data.userid == 0) {
+    if (s_userid == 0) {
         s_auth_work->send_userid = FALSE;
     } else {
         s_auth_work->send_userid = TRUE;
@@ -313,7 +321,10 @@ void DWCi_Auth_ProcessAuthentication(void) {
                 s_auth_state = DWCi_AUTH_STATE_GET_TOKEN;
                 break;
             }
-            if (s_save_data.userid != 0) {
+            if (s_userid == 0) {
+                s_userid = tnsWfcGetUserId();
+            }
+            if (s_userid != 0) {
                 s_auth_state = DWCi_AUTH_STATE_GET_TOKEN;
                 break;
             }
@@ -335,7 +346,8 @@ void DWCi_Auth_ProcessAuthentication(void) {
         case DWCi_AUTH_STATE_FILE_READ_WAIT:
             if (s_auth_work->is_nand_end) {
                 if (s_auth_work->nand_result == sizeof(s_save_data)) {
-                    DWC_Printf(DWC_REPORTFLAG_AUTH, " read userid = %llu\n", s_save_data.userid);
+                    s_userid = tns_load_be64(s_save_data.userid);
+                    DWC_Printf(DWC_REPORTFLAG_AUTH, " read userid = %llu\n", s_userid);
                     s_auth_work->nand_result = NAND_RESULT_OK;
                 } else if (s_auth_work->nand_result >= 0) {
                     DWC_Printf(DWC_REPORTFLAG_AUTH, " illegal size userid read = %d\n", s_auth_work->nand_result);
@@ -418,6 +430,7 @@ void DWCi_Auth_ProcessAuthentication(void) {
             }
             break;
         case DWCi_AUTH_STATE_FILE_WRITE:
+            tns_store_be64(s_save_data.userid, s_userid);
             NANDWriteAsync(&s_auth_work->fileinfo, &s_save_data, sizeof(s_save_data), nand_callback,
                            &s_auth_work->nand_command_block);
             s_auth_state = DWCi_AUTH_STATE_FILE_WRITE_WAIT;
@@ -450,7 +463,7 @@ void DWCi_Auth_ProcessAuthentication(void) {
                                       s_auth_work->userid);
             } else {
                 DWCi_Auth_SendRequest(s_auth_work->auth_kind, s_auth_work->ingamesn, s_auth_work->gsbrcd,
-                                      s_save_data.userid);
+                                      s_userid);
             }
             s_auth_work->start_time = OSGetTime();
             s_auth_state = DWCi_AUTH_STATE_GET_TOKEN_WAIT;
@@ -533,7 +546,7 @@ void DWCi_Auth_GetGameSpyToken(char* authToken, char* partnerChallenge) {
 void DWCi_Auth_ReleaseResult(void) {}
 
 u64 DWCi_Auth_GetConsoleUserId(void) {
-    return s_save_data.userid;
+    return s_userid;
 }
 
 BOOL DWCi_Auth_IsConsoleUserIdAuthentic(void) {
@@ -575,8 +588,20 @@ static char* base64nize(const char* string, char** buffer) {
     return base64nize_with_len(string, buffer, strlen(string));
 }
 
+// The characters of the console have 2 bytes, in big-endian order.
+static int DWCi_Auth_ToUtf16BE(const wchar_t* text, int length, char* out) {
+    int i;
+
+    for (i = 0; i < length; i++) {
+        out[i * 2] = (char)(text[i] >> 8);
+        out[i * 2 + 1] = (char)text[i];
+    }
+    return length * 2;
+}
+
 static void DWCi_Auth_SendRequest(int type, const wchar_t* playerName, const char* playerId, u64 userId) {
     char text[256];
+    char urlBuffer[256];
     u8 address[6];
     NHTTPRequest* request;
     char* buffer = s_auth_work->header_buf;
@@ -588,14 +613,12 @@ static void DWCi_Auth_SendRequest(int type, const wchar_t* playerName, const cha
     const char* productCode;
     u32 serial;
 
-    if (s_auth_work->auth_kind != DWCi_AUTH_KIND_PROFCHECK) {
-        url = s_authserver_hosts[s_authserver];
-    } else {
-        url = s_profserver_hosts[s_authserver];
-    }
+    url = DWCi_Auth_GetUrl(urlBuffer, sizeof(urlBuffer));
     DWC_Printf(DWC_REPORTFLAG_AUTH, " url = %s\n", url);
 
-    request = NHTTPCreateRequest(url, NHTTP_REQMETHOD_POST, s_auth_work->read_buf, sizeof(s_auth_work->read_buf),
+    // One character stays free, so that the answer always has an end
+    memset(s_auth_work->read_buf, 0, sizeof(s_auth_work->read_buf));
+    request = NHTTPCreateRequest(url, NHTTP_REQMETHOD_POST, s_auth_work->read_buf, sizeof(s_auth_work->read_buf) - 1,
                                  DWCi_Auth_HandleResponse, NULL);
     if (NHTTPSetRootCADefault(request) != 0) {
         OSPanic("dwc_auth_interface.c", 1047, "\tDWC Auth: failed to set RootCA\n");
@@ -607,7 +630,10 @@ static void DWCi_Auth_SendRequest(int type, const wchar_t* playerName, const cha
     NHTTPSetVerifyOption(request, 2);
     NHTTPAddHeaderField(request, "User-Agent", "RVL SDK/1.0");
 
-    NHTTPAddHeaderField(request, "Host", DWCi_Auth_GetHost());
+    if (!tnsWfcIsActive()) {  // NHTTP sends this field, too, and not every server takes it twice
+        DWCi_Auth_GetHost(url, text, sizeof(text));
+        NHTTPAddHeaderField(request, "Host", text);
+    }
     NHTTPAddHeaderField(request, "HTTP_X_GAMECD", OSGetAppGamename());
     DWC_Printf(DWC_REPORTFLAG_AUTH, " HTTP_X_GAMECD = %s\n", OSGetAppGamename());
 
@@ -625,7 +651,8 @@ static void DWCi_Auth_SendRequest(int type, const wchar_t* playerName, const cha
             NHTTPAddPostDataAscii(request, "userid", base64nize(text, &buffer));
             DWC_Printf(DWC_REPORTFLAG_AUTH, " userid = 0x%016llx\n", userId);
             NHTTPAddPostDataAscii(request, "ingamesn",
-                                  base64nize_with_len(playerName, &buffer, wcslen(playerName) * sizeof(wchar_t)));
+                                  base64nize_with_len(text, &buffer,
+                                                      DWCi_Auth_ToUtf16BE(playerName, (int)wcslen(playerName), text)));
             break;
         case DWCi_AUTH_KIND_SVCLOC:
             NHTTPAddPostDataAscii(request, "action", base64nize("svcloc", &buffer));
@@ -724,21 +751,47 @@ static void DWCi_Auth_SendRequest(int type, const wchar_t* playerName, const cha
     s_auth_result.errorcode = RESULT_NONE;
 }
 
-// Host of the server's address
-static char* DWCi_Auth_GetHost(void) {
-    static char host[256];
-    char* begin;
-    char* end;
+static const char* DWCi_Auth_GetUrl(char* buffer, u32 size) {
+    const char* url;
 
     if (s_auth_work->auth_kind != DWCi_AUTH_KIND_PROFCHECK) {
-        begin = strstr(s_authserver_hosts[s_authserver], "//");
+        url = s_authserver_hosts[s_authserver];
     } else {
-        begin = strstr(s_profserver_hosts[s_authserver], "//");
+        url = s_profserver_hosts[s_authserver];
     }
-    strcpy(host, begin + 2);
-    end = strstr(host, "/");
-    *end = '\0';
-    return host;
+    return tnsWfcGetUrl(url, buffer, size);
+}
+
+// Host of the server's address
+static void DWCi_Auth_GetHost(const char* url, char* host, u32 size) {
+    const char* begin = strstr(url, "//") + 2;
+    u32 length = (u32)strcspn(begin, "/");
+
+    if (length >= size) {
+        length = size - 1;
+    }
+    memcpy(host, begin, length);
+    host[length] = '\0';
+}
+
+// Copies as much as there is space for.
+static void DWCi_Auth_CopyText(char* out, u32 size, const char* text) {
+    snprintf(out, size, "%s", text);
+}
+
+// TRUE if the token is "name=" with this name. The value is empty if it is damaged or too long.
+static BOOL DWCi_Auth_ReadValue(const char* token, const char* name, char* value, u32 size) {
+    u32 nameLength = (u32)strlen(name);
+    int length;
+
+    if (strncmp(token, name, nameLength) != 0 || token[nameLength] != '=') {
+        return FALSE;
+    }
+    token += nameLength + 1;
+    length = DWC_Base64Decode(token, (int)strlen(token), value, size - 1);
+    value[length > 0 ? length : 0] = '\0';
+    DWC_Printf(DWC_REPORTFLAG_AUTH, " (%d) %s=%s\n", length, name, value);
+    return TRUE;
 }
 
 static s64 DWCi_Auth_DateTimeToOSTime(const char* text) {
@@ -758,17 +811,26 @@ static s64 DWCi_Auth_DateTimeToOSTime(const char* text) {
     return OSCalendarTimeToTicks(&calendar);
 }
 
+// Tells the player more than the number that the game shows.
+static void DWCi_Auth_Report(const char* format, int code) {
+    char text[128];
+
+    if (tnsWfcIsActive()) {
+        snprintf(text, sizeof(text), format, code);
+        tnsWfcSetError(text);
+    }
+}
+
 // An answer consists of "name=value" with the value in base 64.
 static void DWCi_Auth_HandleResponse(NHTTPErr error, NHTTPResponse* response, void* param) {
     char value[256];
     char* errorBody;
     char* body;
-    char returnCode[4];
+    char returnCode[8];
     char* token;
     const char* separators;
     BOOL hasReturnCode;
     int status;
-    int length;
     int code;
 
     if (s_auth_result.res != NULL) {
@@ -789,6 +851,7 @@ static void DWCi_Auth_HandleResponse(NHTTPErr error, NHTTPResponse* response, vo
             DWC_Printf(DWC_REPORTFLAG_AUTH, " ssl error(%d)\n", NHTTPSSLGetError());
         }
         DWC_Printf(DWC_REPORTFLAG_AUTH, " nhttp error(%d)\n", error);
+        DWCi_Auth_Report("The login server does not answer (%d).", error);
         s_auth_result.errorcode = RESULT_NETWORK_ERROR;
         s_prof_result.failed = TRUE;
         return;
@@ -798,6 +861,7 @@ static void DWCi_Auth_HandleResponse(NHTTPErr error, NHTTPResponse* response, vo
     if (status != 200) {
         DWC_Printf(DWC_REPORTFLAG_AUTH, " status code is not 200, but %d\n", status);
         s_auth_result.errorcode = RESULT_HTTP_ERROR - status;
+        DWCi_Auth_Report("The login server answered with the HTTP error %d.", status);
         if (NHTTPGetBodyAll(response, &errorBody) > 0) {
             DWC_Printf(DWC_REPORTFLAG_AUTH, "%s\n", errorBody);
         } else {
@@ -812,76 +876,30 @@ static void DWCi_Auth_HandleResponse(NHTTPErr error, NHTTPResponse* response, vo
         DWC_Printf(DWC_REPORTFLAG_AUTH, " %s\n", body);
 
         for (token = strtok(body, separators); token != NULL; token = strtok(NULL, separators)) {
-            if (strncmp(token, "retry=", strlen("retry=")) == 0) {
-                length = DWC_Base64Decode(token + strlen("retry="), strlen(token) - strlen("retry="), value,
-                                          sizeof(value));
-                value[length] = '\0';
-                DWC_Printf(DWC_REPORTFLAG_AUTH, " (%d) retry=%s\n", length, value);
-            } else if (strncmp(token, "returncd=", strlen("returncd=")) == 0) {
-                length = DWC_Base64Decode(token + strlen("returncd="), strlen(token) - strlen("returncd="), value,
-                                          sizeof(value));
-                value[length] = '\0';
-                strcpy(returnCode, value);
-                DWC_Printf(DWC_REPORTFLAG_AUTH, " (%d) returncd=%s\n", length, value);
+            if (DWCi_Auth_ReadValue(token, "retry", value, sizeof(value))) {
+                // not used
+            } else if (DWCi_Auth_ReadValue(token, "returncd", value, sizeof(value))) {
+                DWCi_Auth_CopyText(returnCode, sizeof(returnCode), value);
                 hasReturnCode = TRUE;
-            } else if (strncmp(token, "datetime=", strlen("datetime=")) == 0) {
-                length = DWC_Base64Decode(token + strlen("datetime="), strlen(token) - strlen("datetime="), value,
-                                          sizeof(value));
-                value[length] = '\0';
+            } else if (DWCi_Auth_ReadValue(token, "datetime", value, sizeof(value))) {
                 s_auth_result.server_timediff = DWCi_Auth_DateTimeToOSTime(value) - OSGetTime();
-                DWC_Printf(DWC_REPORTFLAG_AUTH, " (%d) datetime=%s\n", length, value);
-            } else if (strncmp(token, "locator=", strlen("locator=")) == 0) {
-                length = DWC_Base64Decode(token + strlen("locator="), strlen(token) - strlen("locator="), value,
-                                          sizeof(value));
-                value[length] = '\0';
-                strcpy(s_auth_result.locator, value);
-                DWC_Printf(DWC_REPORTFLAG_AUTH, " (%d) locator=%s\n", length, value);
-            } else if (strncmp(token, "token=", strlen("token=")) == 0) {
-                length = DWC_Base64Decode(token + strlen("token="), strlen(token) - strlen("token="), value,
-                                          sizeof(value));
-                value[length] = '\0';
-                strcpy(s_auth_result.token, value);
-                DWC_Printf(DWC_REPORTFLAG_AUTH, " (%d) token=%s\n", length, value);
-            } else if (strncmp(token, "challenge=", strlen("challenge=")) == 0) {
-                length = DWC_Base64Decode(token + strlen("challenge="), strlen(token) - strlen("challenge="), value,
-                                          sizeof(value));
-                value[length] = '\0';
-                strcpy(s_auth_result.challenge, value);
-                DWC_Printf(DWC_REPORTFLAG_AUTH, " (%d) challenge=%s\n", length, value);
-            } else if (strncmp(token, "userid=", strlen("userid=")) == 0) {
-                length = DWC_Base64Decode(token + strlen("userid="), strlen(token) - strlen("userid="), value,
-                                          sizeof(value));
-                value[length] = '\0';
+            } else if (DWCi_Auth_ReadValue(token, "locator", value, sizeof(value))) {
+                DWCi_Auth_CopyText(s_auth_result.locator, sizeof(s_auth_result.locator), value);
+            } else if (DWCi_Auth_ReadValue(token, "token", value, sizeof(value))) {
+                DWCi_Auth_CopyText(s_auth_result.token, sizeof(s_auth_result.token), value);
+            } else if (DWCi_Auth_ReadValue(token, "challenge", value, sizeof(value))) {
+                DWCi_Auth_CopyText(s_auth_result.challenge, sizeof(s_auth_result.challenge), value);
+            } else if (DWCi_Auth_ReadValue(token, "userid", value, sizeof(value))) {
                 sscanf(value, "%llu", &s_auth_result.userid);
-                DWC_Printf(DWC_REPORTFLAG_AUTH, " (%d) userid=%llu\n", length, s_auth_result.userid);
-                s_save_data.userid = s_auth_result.userid;
-            } else if (strncmp(token, "svchost=", strlen("svchost=")) == 0) {
-                length = DWC_Base64Decode(token + strlen("svchost="), strlen(token) - strlen("svchost="), value,
-                                          sizeof(value));
-                value[length] = '\0';
-                strcpy(s_svl_result.svlhost, value);
-                DWC_Printf(DWC_REPORTFLAG_AUTH, " (%d) svlhost=%s\n", length, value);
-            } else if (strncmp(token, "servicetoken=", strlen("servicetoken=")) == 0) {
-                length = DWC_Base64Decode(token + strlen("servicetoken="), strlen(token) - strlen("servicetoken="),
-                                          value, sizeof(value));
-                value[length] = '\0';
-                strcpy(s_svl_result.svltoken, value);
-                DWC_Printf(DWC_REPORTFLAG_AUTH, " (%d) servicetoken=%s\n", length, value);
-            } else if (strncmp(token, "statusdata=", strlen("statusdata=")) == 0) {
-                length = DWC_Base64Decode(token + strlen("statusdata="), strlen(token) - strlen("statusdata="), value,
-                                          sizeof(value));
-                value[length] = '\0';
-                if (value[0] == 'Y') {
-                    s_svl_result.status = TRUE;
-                } else {
-                    s_svl_result.status = FALSE;
-                }
-                DWC_Printf(DWC_REPORTFLAG_AUTH, " (%d) statusdata=%s\n", length, value);
-            } else if (strncmp(token, "prwords=", strlen("prwords=")) == 0) {
-                length = DWC_Base64Decode(token + strlen("prwords="), strlen(token) - strlen("prwords="), value,
-                                          sizeof(value));
-                value[length] = '\0';
-                strcpy(s_prof_result.words, value);
+                s_userid = s_auth_result.userid;
+            } else if (DWCi_Auth_ReadValue(token, "svchost", value, sizeof(value))) {
+                DWCi_Auth_CopyText(s_svl_result.svlhost, sizeof(s_svl_result.svlhost), value);
+            } else if (DWCi_Auth_ReadValue(token, "servicetoken", value, sizeof(value))) {
+                DWCi_Auth_CopyText(s_svl_result.svltoken, sizeof(s_svl_result.svltoken), value);
+            } else if (DWCi_Auth_ReadValue(token, "statusdata", value, sizeof(value))) {
+                s_svl_result.status = value[0] == 'Y';
+            } else if (DWCi_Auth_ReadValue(token, "prwords", value, sizeof(value))) {
+                DWCi_Auth_CopyText(s_prof_result.words, sizeof(s_prof_result.words), value);
             } else {
                 DWC_Printf(DWC_REPORTFLAG_AUTH, " unknown token : %s\n", token);
             }
@@ -906,6 +924,7 @@ static void DWCi_Auth_HandleResponse(NHTTPErr error, NHTTPResponse* response, vo
             } else {
                 DWC_Printf(DWC_REPORTFLAG_AUTH, " server retruns error (%d)\n", code);
                 s_auth_result.errorcode = RESULT_SERVER_ERROR - code;
+                DWCi_Auth_Report("The server refused the login (%d).", code);
                 return;
             }
         }

@@ -49,11 +49,14 @@ enum class FrameRate {
 
 enum class RecordingQuality { Normal, High };
 
-// The multiplayer of the game over the native network (src/tns/net/). See tns/net_dwc.hpp.
+// Lan and Direct: the multiplayer of the game over the native network (src/tns/net/), see tns/net_dwc.hpp.
+// Wfc and Wiimmfi: over a server for Nintendo WFC, see tns/wfc.h.
 enum class MultiplayerMode {
     Off,    // as today on the Wii: its servers are gone, so the game cannot log in. Opens no sockets.
     Lan,    // finds the rooms in the local network
     Direct, // the room at the address `Multiplayer::host`
+    Wfc,    // the server `Multiplayer::wfcServer`
+    Wiimmfi, // that of Wiimmfi, or another one with `Multiplayer::wfcServer`
 };
 
 enum class OverlayCorner { Off, TopLeft, TopRight, BottomLeft, BottomRight };
@@ -101,6 +104,10 @@ struct Multiplayer {
     // others.
     std::string host;
     int port = DEFAULT_MULTIPLAYER_PORT; // of the rooms (UDP)
+    // IPv4 address or name of a server for Nintendo WFC. Empty: none for Wfc, "wiimmfi.de" for Wiimmfi.
+    std::string wfcServer;
+    // The folder "Wii" of the user's data of Dolphin: whose console the server sees. Only read. Empty: one of its own.
+    std::string wfcNandDir;
 };
 
 struct Config {

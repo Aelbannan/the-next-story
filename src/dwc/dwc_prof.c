@@ -27,7 +27,7 @@
 
 typedef struct ProfControl {
     /* 0x00 */ int mWordNum;
-    /* 0x04 */ wchar_t* mText; // the words, with a tab between them
+    /* 0x04 */ wchar_t* mText; // the words, with a tab between them; then as UTF-16BE
     /* 0x08 */ u8* mResults;
     /* 0x0C */ int* mBadWordNum;
     /* 0x10 */ s64 mEndTime;
@@ -95,7 +95,16 @@ BOOL DWCi_CheckProfanityAsync(const wchar_t** words, int wordNum, const void* un
         }
     }
 
-    result = DWCi_Auth_Prof_StartAuthentication(sControl.mText, length * sizeof(wchar_t), region, DWC_Alloc, DWC_Free);
+    // Characters of the console have 2 bytes in big-endian order. Those of the host are no smaller, so the text can be
+    // converted where it is.
+    for (i = 0; i < length; i++) {
+        u16 character = (u16)text[i];
+
+        ((u8*)text)[i * 2] = (u8)(character >> 8);
+        ((u8*)text)[i * 2 + 1] = (u8)character;
+    }
+
+    result = DWCi_Auth_Prof_StartAuthentication(sControl.mText, length * 2, region, DWC_Alloc, DWC_Free);
     if (result == TRUE) {
         if (timeout <= 0) {
             sControl.mEndTime = DWCi_Np_GetTick() + MSEC_TO_TICKS(DEFAULT_TIMEOUT);

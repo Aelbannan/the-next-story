@@ -2,6 +2,8 @@
 
 #include "revoex/net_md5.h"
 
+#include "tns/endian_c.h"
+
 #include <string.h>
 
 #define BLOCK_SIZE 64
@@ -99,7 +101,7 @@ void MATH_CalcSHA1(u32* digest, const u8* data, int length) {
 
         p = w;
         for (i = 0; i < 16; i++) {
-            *p++ = *block++;
+            *p++ = tns_load_be32(block++);
         }
         for (i = 16; i < 80; i++) {
             u32 word = p[-3] ^ p[-8] ^ p[-14] ^ p[-16];
@@ -125,11 +127,11 @@ void MATH_CalcSHA1(u32* digest, const u8* data, int length) {
         rest -= BLOCK_SIZE;
     }
 
-    digest[0] = h0;
-    digest[1] = h1;
-    digest[2] = h2;
-    digest[3] = h3;
-    digest[4] = h4;
+    tns_store_be32(&digest[0], h0);
+    tns_store_be32(&digest[1], h1);
+    tns_store_be32(&digest[2], h2);
+    tns_store_be32(&digest[3], h3);
+    tns_store_be32(&digest[4], h4);
 }
 
 void MATH_CalcMD5(u8* digest, const void* data, u32 length) {

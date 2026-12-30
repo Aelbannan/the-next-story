@@ -598,7 +598,7 @@ GPResult gpiReadMessageFromBuffer(GPConnection* connection,
   if (str != NULL) {
     // Check that this is the msg.
     //////////////////////////////
-    if (strncmp(str - 5, "\\msg\\", 5) != 0)
+    if (str - inputBuffer->buffer < 5 || strncmp(str - 5, "\\msg\\", 5) != 0)
       return GP_NETWORK_ERROR;
 
     // Cap the header.
@@ -618,6 +618,8 @@ GPResult gpiReadMessageFromBuffer(GPConnection* connection,
                         sizeof(intValue)))
       return GP_NETWORK_ERROR;
     len = atoi(intValue);
+    if (len < 0 || len > 0x7FFFFF)
+      return GP_NETWORK_ERROR;
     len++;
 
     // Is the whole message available?

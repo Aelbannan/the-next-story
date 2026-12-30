@@ -1,6 +1,6 @@
 #pragma once
 
-// What the native multiplayer does at the moment, for the settings window and the test interface.
+// What the multiplayer does at the moment, for the settings window and the test interface.
 // Only needs the standard library. For any thread.
 
 #include <cstdint>
@@ -17,6 +17,7 @@ struct NetStatus {
         Joining,
         Hosting,
         Connected, // to the room of somebody else
+        Online,    // uses a server for Nintendo WFC. The game does not tell more.
     };
 
     State state = State::Off;
@@ -27,6 +28,7 @@ struct NetStatus {
     uint64_t received = 0;
     uint64_t rejected = 0;
     uint64_t resent = 0;
+    int sockets = 0; // only while Online
     std::string error; // the last one, in English. Empty: none
 };
 

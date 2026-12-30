@@ -3,6 +3,9 @@
 
 // The thread of the library: its work for one request.
 
+// So that a server cannot fill the memory with an endless header
+#define MAX_HEADER_SIZE 0x10000
+
 static const char NHTTPi_strContentDisposition[] = "Content-Disposition: form-data; name=\"";
 static const char NHTTPi_strContentTypeBinary[] =
     "Content-Type: application/octet-stream\r\nContent-Transfer-Encoding: binary\r\n";
@@ -1057,6 +1060,10 @@ BOOL NHTTPi_ThreadRecvHeaderProc(NHTTPThreadData* state) {
         if (request->cancel) {
             return FALSE;
         }
+        if (state->recvBufwp >= MAX_HEADER_SIZE) {
+            state->result = NHTTP_ERROR_HTTPPARSE;
+            return FALSE;
+        }
         if (state->recvBufwp < (int)sizeof(response->hdrBufFirst)) {
             received = NHTTPi_SocRecv(mutexInfo, request, info->socket, (char*)&response->hdrBufFirst[state->recvBufwp],
                                       1, 0);
@@ -1325,15 +1332,19 @@ BOOL NHTTPi_ThreadRecvBodyProc(NHTTPThreadData* state) {
                         return FALSE;
                     }
                     chunkSize -= received;
-                    response->bodyLen += received;
-                    response->totalBodyLen += received;
+                    if (state->result != NHTTP_ERROR_BUFFULL) {
+                        response->bodyLen += received;
+                        response->totalBodyLen += received;
+                    }
                     if (chunkSize == 0 && NHTTPi_SocRecv(mutexInfo, request, info->socket, buffer, 2, 0) <= 0) {
                         return FALSE;
                     }
                 }
             }
             NHTTPi_SkipLineBuf(mutexInfo, request, info->socket);
-            state->result = NHTTP_ERROR_NONE;
+            if (state->result != NHTTP_ERROR_BUFFULL) {  // the rest of the data is lost
+                state->result = NHTTP_ERROR_NONE;
+            }
         } else {
             while (TRUE) {
                 if (!NHTTPi_BufFull(mutexInfo, response)) {
@@ -1355,8 +1366,10 @@ BOOL NHTTPi_ThreadRecvBodyProc(NHTTPThreadData* state) {
                     }
                     break;
                 }
-                response->bodyLen += received;
-                response->totalBodyLen += received;
+                if (state->result != NHTTP_ERROR_BUFFULL) {
+                    response->bodyLen += received;
+                    response->totalBodyLen += received;
+                }
             }
         }
     }

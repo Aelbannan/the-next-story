@@ -370,6 +370,7 @@ static void ErrorDisconnect(SBServerList* slist) {
       ((unsigned int)slist->inbufferlen > strlen(QUERY_ERROR)) &&
       (0 == strncmp(slist->inbuffer, QUERY_ERROR, strlen(QUERY_ERROR)))) {
     // call the callback with queryerror first
+    slist->inbuffer[slist->inbufferlen] = '\0';
     SBSetLastListErrorPtr(slist, slist->inbuffer + strlen(QUERY_ERROR));
     slist->ListCallback(slist, slc_queryerror, SBNullServer, slist->instance);
   }
@@ -606,7 +607,8 @@ SBError SBServerListConnectAndQuery(SBServerList* slist, const char* fieldList,
   slist->pstate = pi_cryptheader;
   // allocate an incoming buffer
   if (slist->inbuffer == NULL) {
-    slist->inbuffer = (char*)gsimalloc(INCOMING_BUFFER_SIZE);
+    slist->inbuffer = (char*)gsimalloc(
+        INCOMING_BUFFER_SIZE + 1); // a null fits behind the data
     if (slist->inbuffer == NULL)
       return sbe_allocerror;
     slist->inbufferlen = 0;
@@ -760,11 +762,17 @@ static int FullRulesPresent(char* buf, int len) {
   return 0;
 }
 
-// checks to see if all the keys for the given servers are there
-static int AllKeysPresent(SBServerList* slist, char* buf, int len) {
+// checks to see if all the keys for the given servers are there. Returns their
+// length, 0 if there is more to come, or -1 if they can't be right. A server
+// that is pushed has no popular strings.
+static int AllKeysPresent(SBServerList* slist, char* buf, int len,
+                          int usepopularlist) {
   int numkeys;
   int i;
   int strindex;
+  int holdlen = len;
+  if (slist->keylist == NULL)
+    return -1; // no key list
   numkeys = ArrayLength(slist->keylist);
   for (i = 0; i < numkeys; i++) {
     switch (((KeyInfo*)ArrayNth(slist->keylist, i))->keyType) {
@@ -779,9 +787,12 @@ static int AllKeysPresent(SBServerList* slist, char* buf, int len) {
     case KEYTYPE_STRING:
       if (len < 1)
         return 0; // not enough
-      strindex = (unsigned char)(buf[0]);
-      buf++;
-      len--;
+      if (usepopularlist) {
+        strindex = (unsigned char)(buf[0]);
+        buf++;
+        len--;
+      } else
+        strindex = 0xFF;
       if (strindex == 0xFF) // a NTS string
       {
         strindex = NTSLengthSB(buf, len);
@@ -790,14 +801,43 @@ static int AllKeysPresent(SBServerList* slist, char* buf, int len) {
         buf += strindex;
         len -= strindex;
       } // else it's a popular string - just the index is present
+      else if (strindex >= slist->numpopularvalues)
+        return -1; // there is no such string
       break;
     default:
-      assert(0);
-      return 0; // error - unknown key type
+      return -1; // error - unknown key type
     }
     if (len < 0)
       return 0; // not enough..
   }
+  return holdlen - len;
+}
+
+// checks that ParseServer can read the whole server. Returns 1 if it can, 0 if
+// there is more to come, or -1 if it can't be right.
+static int WholeServerPresent(SBServerList* slist, char* buf, int len,
+                              int usepopularlist) {
+  unsigned char flags;
+  int i;
+  if (len < 1)
+    return 0;
+  flags = (unsigned char)(buf[0]);
+  i = ServerSizeForFlags(flags);
+  if (len < i)
+    return 0;
+  buf += i;
+  len -= i;
+  if (flags & HAS_KEYS_FLAG) {
+    i = AllKeysPresent(slist, buf, len, usepopularlist);
+    if (i < 0)
+      return -1;
+    if (i == 0 && ArrayLength(slist->keylist) != 0)
+      return 0;
+    buf += i;
+    len -= i;
+  }
+  if ((flags & HAS_FULL_RULES_FLAG) && !FullRulesPresent(buf, len))
+    return 0;
   return 1;
 }
 
@@ -951,22 +991,10 @@ static int IncomingListParseServer(SBServerList* slist, char* buf, int len) {
   goa_uint32 ip;
   unsigned short port;
   SBServer server;
-  unsigned char flags;
   // fields depends on the flags..
-  if (len < 1)
-    return 0;
-  flags = (unsigned char)(buf[0]);
-  i = ServerSizeForFlags(flags);
-  if (len < i)
-    return 0;
-  if (flags & HAS_KEYS_FLAG) {
-    if (!AllKeysPresent(slist, buf + i, len - i))
-      return 0;
-  }
-  if (flags & HAS_FULL_RULES_FLAG) {
-    if (!FullRulesPresent(buf + i, len - i))
-      return 0;
-  }
+  i = WholeServerPresent(slist, buf, len, 1);
+  if (i <= 0)
+    return i == 0 ? 0 : -3;
   // else we have a whole server!
   // see if it's the "last" server (0xffffffff)
   if (memcmp(buf + 1, LAST_SERVER_MARKER, SERVER_MARKER_LEN) == 0)
@@ -1164,6 +1192,10 @@ static SBError ProcessMainListData(SBServerList* slist) {
       reqlen = IncomingListParseServer(slist, inbuf, inlen);
       if (reqlen == -2)
         return sbe_allocerror;
+      else if (reqlen == -3) {
+        ErrorDisconnect(slist);
+        return sbe_dataerror;
+      }
       else if (reqlen == -1) // that was the last server!
       {
         inlen -= 5;
@@ -1205,6 +1237,8 @@ static SBError ProcessMainListData(SBServerList* slist) {
 static SBError ProcessPushKeyList(SBServerList* slist, char* buf, int len) {
   int i;
   int numkeys;
+  if (len < 1)
+    return sbe_dataerror;
   // first byte is the # of keys
   numkeys = (unsigned char)buf[0];
   buf++;
@@ -1250,7 +1284,7 @@ static SBError ProcessPlayerSearch(SBServerList* slist, char* buf, int len) {
   unsigned int ip;
   unsigned short port;
   char* nick;
-  time_t lastSeen;
+  goa_uint32 lastSeen; // 4 bytes in the packet, unlike time_t
   int i;
 
   if (len < 2)
@@ -1272,13 +1306,13 @@ static SBError ProcessPlayerSearch(SBServerList* slist, char* buf, int len) {
     memcpy(&ip, buf, 4);
     memcpy(&port, buf + 4, 2);
     memcpy(&lastSeen, buf + 6, 4);
-    lastSeen = (time_t)ntohl((unsigned long)lastSeen);
+    lastSeen = ntohl(lastSeen);
     buf += 10;
     len -= 10;
     slen = NTSLengthSB(buf, len);
     if (slen == -1)
       return sbe_dataerror; // not a valid gamename
-    slist->PlayerSearchCallback(slist, nick, ip, port, lastSeen, buf,
+    slist->PlayerSearchCallback(slist, nick, ip, port, (time_t)lastSeen, buf,
                                 slist->instance);
     // now skip the gamename
     buf += slen;
@@ -1299,7 +1333,7 @@ static SBError ProcessPlayerSearch(SBServerList* slist, char* buf, int len) {
 */
 
 static SBError ProcessMaploop(SBServerList* slist, char* buf, int len) {
-  time_t changeTime;
+  goa_uint32 changeTime; // 4 bytes in the packet, unlike time_t
   unsigned int ip;
   unsigned short port;
   SBServer server;
@@ -1315,7 +1349,7 @@ static SBError ProcessMaploop(SBServerList* slist, char* buf, int len) {
     return sbe_noerror; // not present any more
   server = SBServerListNth(slist, i);
   memcpy(&changeTime, buf + 6, 4);
-  changeTime = (time_t)ntohl((unsigned long)changeTime);
+  changeTime = ntohl(changeTime);
   mapCount = (unsigned char)buf[10];
   buf += 11;
   len -= 11;
@@ -1332,7 +1366,7 @@ static SBError ProcessMaploop(SBServerList* slist, char* buf, int len) {
   }
   if (slist->MaploopCallback == NULL)
     return sbe_noerror;
-  slist->MaploopCallback(slist, server, changeTime, i, mapList,
+  slist->MaploopCallback(slist, server, (time_t)changeTime, i, mapList,
                          slist->instance);
   return sbe_noerror;
 }
@@ -1366,7 +1400,7 @@ static SBError ProcessPushServer(SBServerList* slist, char* buf, int len) {
   int foundexisting;
   int i;
 
-  if (len < 5)
+  if (WholeServerPresent(slist, buf, len, 0) != 1)
     return sbe_dataerror;
   // need to grab out the ip & port to find it in our list
   ParseServerIPPort(slist, buf, len, &ip, &port);
@@ -1399,7 +1433,8 @@ static SBError ProcessAdHocData(SBServerList* slist) {
     // first two bytes are the length - see if we have the whole message..
     memcpy(&msglen, slist->inbuffer, 2);
     msglen = ntohs(msglen);
-    if (msglen > INCOMING_BUFFER_SIZE) // ack! won't fit..
+    if (msglen > INCOMING_BUFFER_SIZE ||
+        msglen < 3) // ack! won't fit.. or shorter than its own header
     {
       ret = sbe_dataerror;
       break;
@@ -1429,6 +1464,8 @@ static SBError ProcessAdHocData(SBServerList* slist) {
       ret = ProcessPlayerSearch(slist, slist->inbuffer + 3, msglen - 3);
       break;
     }
+    if (slist->inbuffer == NULL)
+      return ret; // a callback disconnected
 
     slist->inbufferlen -= msglen;
     assert(slist->inbufferlen >= 0);

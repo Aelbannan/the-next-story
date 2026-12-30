@@ -74,6 +74,7 @@ public:
     virtual int PreDamaged(AttackInfo& info);            // slot 65 0x8029DECC
     virtual void GetSyncState(SyncState* state);          // slot 66 0x802A4454
     virtual void SetSyncState(const SyncState* state);    // slot 67 0x802A4478
+    virtual const char* GetSyncLayout() const { return "w2 h1 b2 w1"; }
     virtual void UpdateBodyColli();                       // slot 69 0x8029E0B4, new, name descriptive
 
     // Methods, by address. The names are descriptive.

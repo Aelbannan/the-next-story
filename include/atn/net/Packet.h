@@ -2,6 +2,8 @@
 #ifndef ATN_NET_PACKET_H
 #define ATN_NET_PACKET_H
 
+#include <tns/endian.hpp>
+
 namespace atn {
 namespace net {
 
@@ -18,11 +20,12 @@ struct PacketShared {
     int mUnk00;  // only cleared
 };
 
+// Big-endian as on the Wii. The contents behind it stay in the byte order of the host until FuncMessage::Serialize.
 struct PacketHeader {
-    PacketHeader(unsigned short id) : mSize(sizeof(unsigned short)), mId(id) {}
+    PacketHeader(unsigned short id) : mSize(static_cast<u16>(sizeof(unsigned short))), mId(id) {}
 
-    unsigned short mSize;  // +0x00: with the number
-    unsigned short mId;    // +0x02: see the MP::func_* classes
+    tns::be_u16 mSize;  // +0x00: with the number
+    tns::be_u16 mId;    // +0x02: see the MP::func_* classes
 };
 
 // One message with its data. 0x804D8118 and 0x804D81D4 are constructors.
@@ -31,7 +34,7 @@ struct Packet : PacketHeader {
     // Clears the contents: not all senders set everything, and the rest of the stack is not for the others.
     Packet(unsigned short id = 0) : PacketHeader(id), mData() {
         PacketShared::GetInstance().mUnk00 = 0;
-        mSize = sizeof(T) + sizeof(unsigned short);
+        mSize = static_cast<u16>(sizeof(T) + sizeof(unsigned short));
     }
 
     T* GetData() { return &mData; }

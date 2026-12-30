@@ -348,9 +348,10 @@ BOOL NHTTP_CancelRequestAsync(NHTTPSysInfo* context, int id) {
     BOOL result = FALSE;
     NHTTPReqInfo* currentInfo = NHTTPi_GetReqInfoP(context);
     NHTTPMutexInfo* mutexInfo = NHTTPi_GetMutexInfoP(context);
-    NHTTPReqQueue* item = currentInfo->reqQueue;
+    NHTTPReqQueue* item;
 
     NHTTPi_lockReqList(mutexInfo);
+    item = currentInfo->reqQueue;  // only with the lock, as the thread deletes it
     if (item != NULL && item->requestId == id && !item->request->cancel) {
         item->request->cancel = TRUE;
         NHTTPi_SocCancel(mutexInfo, item->request, item->socket);
@@ -368,9 +369,10 @@ void NHTTPi_cancelAllRequests(NHTTPSysInfo* context) {
     NHTTPReqInfo* currentInfo = NHTTPi_GetReqInfoP(context);
     NHTTPListInfo* listInfo = NHTTPi_GetListInfoP(context);
     NHTTPMutexInfo* mutexInfo = NHTTPi_GetMutexInfoP(context);
-    NHTTPReqQueue* item = currentInfo->reqQueue;
+    NHTTPReqQueue* item;
 
     NHTTPi_lockReqList(mutexInfo);
+    item = currentInfo->reqQueue;  // only with the lock, as the thread deletes it
     if (item != NULL && !item->request->cancel) {
         item->request->cancel = TRUE;
         NHTTPi_SocCancel(mutexInfo, item->request, item->socket);

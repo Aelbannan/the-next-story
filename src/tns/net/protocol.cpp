@@ -25,7 +25,7 @@ public:
 
 private:
     void write(uint64_t value, int count) {
-        for (int i = 0; i < count; i++) {
+        for (int i = count - 1; i >= 0; i--) {
             mData.push_back(static_cast<uint8_t>(value >> (8 * i)));
         }
     }
@@ -80,7 +80,7 @@ private:
         }
         uint64_t value = 0;
         for (int i = 0; i < count; i++) {
-            value |= static_cast<uint64_t>(mData[mPos++]) << (8 * i);
+            value = value << 8 | mData[mPos++];
         }
         return value;
     }

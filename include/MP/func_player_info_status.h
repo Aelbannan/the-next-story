@@ -55,9 +55,11 @@ public:
             memcpy(&payload->mField20, &info->mField20, sizeof(payload->mField20));
             memcpy(&payload->mField44, &info->mField44, sizeof(payload->mField44));
             memcpy(&payload->mField54, &info->mField54, sizeof(payload->mField54));
+            atn::net::ToWire(GetWireLayout(), payload, payload);
         }
     }
     virtual int GetPayloadSize() const { return sizeof(PlayerInfoStatusPayload); }
+    virtual const char* GetWireLayout() const { return "w15"; }
     virtual int Deserialize(atn::net::FuncMessagePayload* dst, unsigned int size, char** cursor, unsigned int mode) {
         if (mode == 1 && *cursor != 0) {
             PlayerInfoStatus* info = static_cast<PlayerInfoStatus*>(dst);
@@ -85,6 +87,8 @@ public:
             memcpy(info->mField54, *cursor, sizeof(info->mField54));
             *cursor += sizeof(info->mField54);
             memset(info->mField5C, 0, sizeof(info->mField5C));
+            // All of it are numbers with 32 bits.
+            atn::net::FromWire("w31", info, info);
             // The original has no return here. The only caller, PacketPack, ignores the size.
             return GetPayloadSize();
         } else {
