@@ -162,22 +162,6 @@ std::string getPath(uint32_t frame) {
     return path;
 }
 
-// Named after the current time. Empty if there is no place for it.
-std::string makeRequestedPath() {
-    const std::string directory = s_userDirectory + "screenshots";
-    SDL_Time now;
-    SDL_DateTime date;
-    if (s_userDirectory.empty() || !SDL_CreateDirectory(directory.c_str()) ||
-        !SDL_GetCurrentTime(&now) || !SDL_TimeToDateTime(now, &date, true)) {
-        return "";
-    }
-    char name[96];
-    std::snprintf(name, sizeof(name), "/tns_%04d-%02d-%02d_%02d-%02d-%02d-%03d.png", date.year,
-                  date.month, date.day, date.hour, date.minute, date.second,
-                  date.nanosecond / 1000000);
-    return directory + name;
-}
-
 void startCapture(const std::string& path, uint32_t frame) {
     Capture c;
     c.path = path;
@@ -206,12 +190,29 @@ bool willCapture(uint32_t frame) {
 
 void setUserDirectory(const std::string& directory) { s_userDirectory = directory; }
 
+const std::string& getUserDirectory() { return s_userDirectory; }
+
+std::string makePath(const char* folder, const char* extension) {
+    const std::string directory = s_userDirectory + folder;
+    SDL_Time now;
+    SDL_DateTime date;
+    if (s_userDirectory.empty() || !SDL_CreateDirectory(directory.c_str()) ||
+        !SDL_GetCurrentTime(&now) || !SDL_TimeToDateTime(now, &date, true)) {
+        return "";
+    }
+    char name[96];
+    std::snprintf(name, sizeof(name), "/tns_%04d-%02d-%02d_%02d-%02d-%02d-%03d.", date.year,
+                  date.month, date.day, date.hour, date.minute, date.second,
+                  date.nanosecond / 1000000);
+    return directory + name + extension;
+}
+
 void request() { s_requested = true; }
 
 void captureRequested(uint32_t frame) {
     if (s_requested) {
         s_requested = false;
-        const std::string path = makeRequestedPath();
+        const std::string path = makePath("screenshots", "png");
         if (path.empty()) {
             std::fprintf(stderr, "[screenshot] no directory to save to: %s\n", SDL_GetError());
         } else {

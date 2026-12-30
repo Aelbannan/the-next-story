@@ -10,6 +10,7 @@
 #include "../../../include/tns/graphics_presets.hpp"
 #include "../gfx_aurora/aurora_host.hpp"
 #include "../gfx_aurora/screenshot.hpp"
+#include "../recording/recorder.hpp"
 
 #include <tns_version.h>
 
@@ -26,6 +27,7 @@
 #include <deque>
 #include <functional>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -42,6 +44,8 @@ using Clock = std::chrono::steady_clock;
 constexpr std::chrono::milliseconds kSaveDelay{800};
 constexpr std::chrono::milliseconds kFpsWindow{1000};
 constexpr std::chrono::milliseconds kFpsUpdate{250};
+// How long the end of a video is shown
+constexpr std::chrono::seconds kRecordingNoteTime{6};
 
 constexpr float kTextSize = 17.5f;
 constexpr float kSmallTextSize = 15.0f;
@@ -89,6 +93,9 @@ std::deque<Clock::time_point> s_gameFrames;
 Clock::time_point s_fpsUpdated;
 float s_fps = 0.0f;
 float s_frameMs = 0.0f;
+
+uint32_t s_recordingsEnded = 0;
+std::optional<Clock::time_point> s_recordingEnded; // while that is shown
 
 ImVec4 withAlpha(ImVec4 color, float alpha) {
     color.w = alpha;
@@ -446,8 +453,11 @@ struct Choice {
 
 template <size_t COUNT>
 void cycleRow(const char* name, const char* description, const char* key,
-              const Choice (&choices)[COUNT], int selected, bool disabled = false) {
-    RowInteraction row = beginSettingRow(key, name, description, selected != 0, disabled);
+              const Choice (&choices)[COUNT], int selected, bool disabled = false,
+              std::optional<bool> isChanged = std::nullopt) {
+    // The first choice is the default unless the caller says otherwise
+    RowInteraction row =
+        beginSettingRow(key, name, description, isChanged.value_or(selected != 0), disabled);
     applyMouseArrowClick(row);
     const int count = static_cast<int>(COUNT);
     int next = selected;
@@ -513,6 +523,9 @@ constexpr Choice kAspects[] = {{"Vanilla (16:9)", "vanilla"},
                                {"Auto (Window)", "auto"},
                                {"Ultrawide (21:9)", "ultrawide"},
                                {"Standard (4:3)", "standard"}};
+constexpr Choice kFrameRates[] = {{"Vanilla (30)", "vanilla"}, {"60", "60"}, {"Uncapped", "uncapped"}};
+constexpr Choice kRecordingHeights[] = {{"720p", "720"}, {"1080p", "1080"}, {"1440p", "1440"}};
+constexpr Choice kRecordingQualities[] = {{"Normal", "normal"}, {"High", "high"}};
 constexpr Choice kCorners[] = {{"Off", "off"},
                                {"Top Left", "top-left"},
                                {"Top Right", "top-right"},
@@ -584,6 +597,10 @@ void drawDisplay(const config::Config& c) {
              "Auto and Ultrawide show more of the world at the sides, while menus stay in the middle. "
              "Standard squeezes the picture to 4:3.",
              "aspect", kAspects, static_cast<int>(c.aspect));
+    cycleRow("Frame Rate",
+             "Pictures per second. More make motion smoother, while the game keeps its speed. Uncapped draws as many "
+             "as the computer can, or as the display shows with VSync. Movies always have 30.",
+             "frame_rate", kFrameRates, static_cast<int>(c.frameRate));
 
     heading("Window");
     bool isFullscreen = host::isFullscreen(); // F11 changes it without the setting
@@ -766,7 +783,7 @@ void drawInput(const config::Config& c) {
     }
     ImGui::Dummy({0.0f, 4.0f});
     ImGui::PushStyleColor(ImGuiCol_Text, kDim);
-    ImGui::TextWrapped("F1 or the Home button of a gamepad: settings, F11: fullscreen, F12: screenshot. "
+    ImGui::TextWrapped("F1 or the Home button of a gamepad: settings, F9: video, F11: fullscreen, F12: screenshot. "
                        "The game gets no input while this window is open.");
     ImGui::PopStyleColor();
 }
@@ -777,6 +794,31 @@ void drawAudio(const config::Config& c) {
     percentRow("Volume", "Of everything: music, voices and effects.", "volume", c.volume, config::MAX_VOLUME,
                0, vanilla.volume);
     toggleRow("Mute", "Turns all sound off and keeps the volume.", "mute", c.mute, vanilla.mute);
+}
+
+void drawRecording(const config::Config& c) {
+    heading("Video Recording");
+    if (!recording::isSupported()) {
+        ImGui::TextColored(kDim, "Not available on this system yet.");
+        return;
+    }
+    const recording::State state = recording::getStatus().state;
+    const bool isBusy = state != recording::State::Idle;
+    const config::Config vanilla;
+    cycleRow("Video Size", "Lines of the video. Never more than the game's picture has.", "recording_height",
+             kRecordingHeights, c.recordingHeight == 720 ? 0 : c.recordingHeight == 1080 ? 1 : 2, isBusy,
+             c.recordingHeight != vanilla.recordingHeight);
+    cycleRow("Video Quality", "High makes files twice as large.", "recording_quality", kRecordingQualities,
+             static_cast<int>(c.recordingQuality), isBusy);
+    if (actionRow("record", "Record",
+                  "Picture and sound of the game, without this window. The volume and Mute do not change it.",
+                  state == recording::State::Recording ? "Stop (F9)" : "Start (F9)", false,
+                  state == recording::State::Saving)) {
+        host::toggleRecording();
+    }
+    const std::string directory = host::getRecordingDir();
+    infoValueRow("recording_dir", "Folder", directory.empty() ? "There is no folder for them." : directory.c_str(),
+                 "recordings", kDim);
 }
 
 void drawActions(const config::Config&) {
@@ -809,6 +851,7 @@ constexpr TabDef kTabs[] = {
     {"Graphics", &drawGraphics},
     {"Input", &drawInput},
     {"Audio", &drawAudio},
+    {"Recording", &drawRecording},
     {"Actions", &drawActions},
 };
 constexpr int kTabCount = static_cast<int>(std::size(kTabs));
@@ -1047,6 +1090,13 @@ float drawMenuBar() {
     if (ImGui::MenuItem("Take Screenshot (F12)")) {
         screenshot::request();
     }
+    if (recording::isSupported()) {
+        const recording::State state = recording::getStatus().state;
+        if (ImGui::MenuItem(state == recording::State::Recording ? "Stop Recording (F9)" : "Record Video (F9)", nullptr,
+                            false, state != recording::State::Saving)) {
+            host::toggleRecording();
+        }
+    }
     if (ImGui::MenuItem("Quit")) {
         s_quit = true;
     }
@@ -1112,6 +1162,53 @@ void drawFps(config::OverlayCorner corner, float top) {
     }
     ImGui::End();
     ImGui::PopStyleVar(4);
+}
+
+// At the bottom, where the game shows the least. Not part of the video. False if there is nothing to tell.
+bool drawRecordingNote() {
+    const recording::Status status = recording::getStatus();
+    if (status.ended != s_recordingsEnded) {
+        s_recordingsEnded = status.ended;
+        s_recordingEnded = Clock::now();
+    }
+    if (s_recordingEnded && Clock::now() - *s_recordingEnded >= kRecordingNoteTime) {
+        s_recordingEnded.reset();
+    }
+    if (status.state == recording::State::Idle && !s_recordingEnded) {
+        return false;
+    }
+    const ImVec2 display = ImGui::GetIO().DisplaySize;
+    ImGui::SetNextWindowPos({display.x / 2.0f, display.y - 12.0f}, ImGuiCond_Always, {0.5f, 1.0f});
+    ImGui::SetNextWindowBgAlpha(0.6f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 14.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {12.0f, 5.0f});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, {1.0f, 1.0f});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    if (ImGui::Begin("##recording", nullptr,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
+                         ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings |
+                         ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (status.state == recording::State::Recording) {
+            const int seconds = static_cast<int>(status.seconds);
+            ImGui::TextColored(kRedHovered, "REC");
+            ImGui::SameLine();
+            ImGui::Text("%d:%02d", seconds / 60, seconds % 60);
+            if (status.dropped != 0) {
+                ImGui::SameLine();
+                ImGui::TextColored(kDim, "%u frames lost", status.dropped);
+            }
+        } else if (status.state == recording::State::Saving) {
+            ImGui::TextUnformatted("Saving the video...");
+        } else if (status.error.empty()) {
+            const size_t slash = status.savedPath.find_last_of("/\\");
+            ImGui::Text("Saved %s", status.savedPath.c_str() + (slash == std::string::npos ? 0 : slash + 1));
+        } else {
+            ImGui::TextColored(kRedHovered, "Recording failed: %s", status.error.c_str());
+        }
+    }
+    ImGui::End();
+    ImGui::PopStyleVar(4);
+    return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -1261,7 +1358,8 @@ void draw() {
     if (corner != config::OverlayCorner::Off) {
         drawFps(corner, top);
     }
-    s_visible = s_menuBarShown || s_open || corner != config::OverlayCorner::Off;
+    const bool recordingNote = drawRecordingNote();
+    s_visible = s_menuBarShown || s_open || recordingNote || corner != config::OverlayCorner::Off;
 
     if (config::hasUnsavedChanges() && Clock::now() - s_lastChange >= kSaveDelay) {
         save();

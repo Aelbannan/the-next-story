@@ -10,10 +10,12 @@ inline int gFailures = 0;
 // Of the files with these names, e.g. draw_distance_test.cpp
 void testConfig();
 void testDrawDistance();
+void testFrameRate();
 void testGraphicsPresets();
 void testHudScale();
 void testNormalizedView();
 void testButtonGlyphs();
+void testRecordingTimeline();
 void testResolutionScale();
 void testSaveFormat();
 void testThp();

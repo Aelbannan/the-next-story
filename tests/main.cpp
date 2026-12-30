@@ -15,10 +15,12 @@ SystemProfiler* gSystemProfiler;
 int main(int argc, char** argv) {
     tns_tests::testConfig();
     tns_tests::testDrawDistance();
+    tns_tests::testFrameRate();
     tns_tests::testGraphicsPresets();
     tns_tests::testHudScale();
     tns_tests::testNormalizedView();
     tns_tests::testButtonGlyphs();
+    tns_tests::testRecordingTimeline();
     tns_tests::testResolutionScale();
     tns_tests::testSaveFormat();
     tns_tests::testThp();

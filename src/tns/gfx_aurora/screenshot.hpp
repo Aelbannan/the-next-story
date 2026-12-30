@@ -16,6 +16,9 @@ namespace screenshot {
 
 // Where the pictures of request() go, with a separator at its end. UTF-8.
 void setUserDirectory(const std::string& directory);
+const std::string& getUserDirectory();
+// A new file in that folder of the user's directory, named after the current time. Empty if there is no place for it.
+std::string makePath(const char* folder, const char* extension);
 // Saves the next picture that the game finishes in "screenshots" of the user's directory.
 void request();
 

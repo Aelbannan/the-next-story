@@ -31,6 +31,7 @@ constexpr struct {
     {"TNS_RES_SCALE", "res_scale"},
     {"TNS_ASPECT", "aspect"},
     {"TNS_VSYNC", "vsync"},
+    {"TNS_FRAME_RATE", "frame_rate"},
     {"TNS_WINDOW_WIDTH", "window_width"},
     {"TNS_WINDOW_HEIGHT", "window_height"},
     {"TNS_FPS_OVERLAY", "fps_overlay"},
@@ -54,6 +55,8 @@ constexpr struct {
     {"TNS_BUTTON_PROMPTS", "button_prompts"},
     {"TNS_VOLUME", "volume"},
     {"TNS_MUTE", "mute"},
+    {"TNS_RECORDING_HEIGHT", "recording_height"},
+    {"TNS_RECORDING_QUALITY", "recording_quality"},
 };
 
 // Options with a value.
@@ -67,6 +70,7 @@ constexpr struct {
     {"--aspect", "aspect"},
     {"--window-width", "window_width"},
     {"--window-height", "window_height"},
+    {"--frame-rate", "frame_rate"},
     {"--fps-overlay", "fps_overlay"},
     {"--hud-scale", "hud_scale"},
     {"--graphics-preset", "graphics_preset"},
@@ -84,6 +88,8 @@ constexpr struct {
     {"--controller", "controller"},
     {"--button-prompts", "button_prompts"},
     {"--volume", "volume"},
+    {"--recording-height", "recording_height"},
+    {"--recording-quality", "recording_quality"},
 };
 
 // Options without one.
@@ -107,6 +113,8 @@ constexpr struct {
 
 // By their values
 constexpr const char* ASPECT_NAMES[] = {"vanilla", "auto", "ultrawide", "standard"};
+constexpr const char* FRAME_RATE_NAMES[] = {"vanilla", "60", "uncapped"};
+constexpr const char* RECORDING_QUALITY_NAMES[] = {"normal", "high"};
 constexpr const char* ANTI_ALIASING_NAMES[] = {"off", "fxaa", "smaa"};
 constexpr const char* ANISOTROPIC_FILTERING_NAMES[] = {"off", "8x", "16x"};
 constexpr const char* AMBIENT_OCCLUSION_NAMES[] = {"off", "standard", "gtao"};
@@ -139,6 +147,7 @@ State& state() {
 std::atomic<AspectMode> gAspectMode{AspectMode::Vanilla};
 std::atomic<float> gRuntimeAspect{WII_ASPECT};
 
+std::atomic<FrameRate> gFrameRate{FrameRate::Vanilla};
 std::atomic<int> gHudScale{VANILLA_HUD_SCALE};
 
 std::atomic<AntiAliasing> gAntiAliasing{AntiAliasing::Off};
@@ -156,6 +165,7 @@ void publish() {
     constexpr auto RELAXED = std::memory_order_relaxed;
     const Config& config = state().config;
     gAspectMode.store(config.aspect, RELAXED);
+    gFrameRate.store(config.frameRate, RELAXED);
     gHudScale.store(config.hudScale, RELAXED);
     gAntiAliasing.store(config.antiAliasing, RELAXED);
     gAmbientOcclusion.store(config.ambientOcclusion, RELAXED);
@@ -398,6 +408,11 @@ Applied applySetting(Config& config, const std::string& key, const std::string& 
     if (key == "vsync") {
         return parseBool(value, config.vsync);
     }
+    if (key == "frame_rate") {
+        const std::string name = toLower(value);
+        return parseName(name == "30" ? "vanilla" : name == "sixty" ? "60" : name, FRAME_RATE_NAMES,
+                         config.frameRate);
+    }
     if (key == "window_width") {
         return parseInt(value, MIN_WINDOW_SIZE, MAX_WINDOW_SIZE, config.windowWidth);
     }
@@ -487,6 +502,17 @@ Applied applySetting(Config& config, const std::string& key, const std::string& 
     }
     if (key == "mute") {
         return parseBool(value, config.mute);
+    }
+    if (key == "recording_height") {
+        int height;
+        if (parseInt(value, 720, 1440, height) != Applied::Yes || (height != 720 && height != 1080 && height != 1440)) {
+            return Applied::BadValue;
+        }
+        config.recordingHeight = height;
+        return Applied::Yes;
+    }
+    if (key == "recording_quality") {
+        return parseName(value, RECORDING_QUALITY_NAMES, config.recordingQuality);
     }
     return Applied::UnknownKey;
 }
@@ -638,6 +664,9 @@ const char* getHelpText() {
            "  --window-width <pixels>         size of the window (default: 1280x720)\n"
            "  --window-height <pixels>\n"
            "  --vsync, --no-vsync             whether to wait for the screen (default: vsync)\n"
+           "  --frame-rate <vanilla|60|uncapped>\n"
+           "                                  pictures per second (default: vanilla, which is 30);\n"
+           "                                  the game has the same speed with all of them\n"
            "  --fps-overlay <corner>          frames per second: top-left, top-right, bottom-left,\n"
            "                                  bottom-right or off (default)\n"
            "  --async-shaders, --no-async-shaders\n"
@@ -676,10 +705,15 @@ const char* getHelpText() {
            "                                  those of the device used last\n"
            "  --volume <0..100>               volume in percent (default: 100)\n"
            "  --mute                          no sound\n"
+           "  --recording-height <720|1080|1440>\n"
+           "                                  lines of the videos that F9 records (default: 1080)\n"
+           "  --recording-quality <normal|high>\n"
+           "                                  high makes files twice as large (default: normal)\n"
            "  --help, -h                      show this text\n"
            "\n"
            "Environment variables: TNS_DISC_IMAGE, TNS_DATA_DIR, TNS_RES_SCALE, TNS_ASPECT,\n"
            "TNS_FULLSCREEN, TNS_WINDOW_WIDTH, TNS_WINDOW_HEIGHT, TNS_VSYNC, TNS_FPS_OVERLAY,\n"
+           "TNS_FRAME_RATE, TNS_RECORDING_HEIGHT, TNS_RECORDING_QUALITY,\n"
            "TNS_ASYNC_SHADERS, TNS_HUD_SCALE, TNS_GRAPHICS_PRESET, TNS_ANTI_ALIASING,\n"
            "TNS_ANISOTROPIC_FILTERING, TNS_AMBIENT_OCCLUSION, TNS_PER_PIXEL_LIGHTING,\n"
            "TNS_LOD_DISTANCE, TNS_DRAW_DISTANCE, TNS_GLOW, TNS_SHARPENING,\n"
@@ -689,8 +723,8 @@ const char* getHelpText() {
            "\n"
            "Options override environment variables, which override tns.ini.\n"
            "\n"
-           "F1 opens the settings, F11 switches between window and fullscreen, F12 saves a\n"
-           "screenshot.\n";
+           "F1 opens the settings, F9 starts and stops a video, F11 switches between window and\n"
+           "fullscreen, F12 saves a screenshot.\n";
 }
 
 namespace {
@@ -729,6 +763,9 @@ std::string writeSettings(const Config& config, int preset) {
     text += "window_height = " + std::to_string(config.windowHeight) + "\n";
     text += "; Wait for the screen, so that the picture does not tear: true (default) or false.\n";
     text += std::string("vsync = ") + getBoolName(config.vsync) + "\n";
+    text += "; Pictures per second: vanilla (30, default), 60, or uncapped for as many as the computer draws. The\n"
+            "; game has the same speed with all of them; the additional pictures show what moves on its way.\n";
+    text += std::string("frame_rate = ") + FRAME_RATE_NAMES[static_cast<size_t>(config.frameRate)] + "\n";
     text += "; Frames per second: off (default), top-left, top-right, bottom-left or bottom-right.\n";
     text += std::string("fps_overlay = ") + CORNER_NAMES[static_cast<size_t>(config.fpsOverlay)] +
             "\n";
@@ -775,6 +812,14 @@ std::string writeSettings(const Config& config, int preset) {
     text += "volume = " + std::to_string(config.volume) + "\n";
     text += "; true or false (default).\n";
     text += std::string("mute = ") + getBoolName(config.mute) + "\n";
+    text += "\n"
+            "[recording]\n"
+            "; Lines of the videos that F9 starts and stops: 720, 1080 (default) or 1440. Never more than the\n"
+            "; picture of the game has.\n";
+    text += "recording_height = " + std::to_string(config.recordingHeight) + "\n";
+    text += "; normal (default) or high, with files twice as large.\n";
+    text += std::string("recording_quality = ") +
+            RECORDING_QUALITY_NAMES[static_cast<size_t>(config.recordingQuality)] + "\n";
     return text;
 }
 
@@ -917,6 +962,8 @@ int getResolutionScale(int resScale, int windowWidth, int windowHeight) {
     }
     return scale;
 }
+
+FrameRate getFrameRate() { return gFrameRate.load(std::memory_order_relaxed); }
 
 float getHudScale() { return static_cast<float>(gHudScale.load(std::memory_order_relaxed)) / 100.0f; }
 

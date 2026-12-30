@@ -54,7 +54,8 @@ bool isEqual(const Config& a, const Config& b) {
     return a.discPath == b.discPath && a.dataDir == b.dataDir && a.resScale == b.resScale &&
            a.fullscreen == b.fullscreen && a.controller == b.controller && a.volume == b.volume &&
            a.mute == b.mute && a.aspect == b.aspect && a.vsync == b.vsync &&
-           a.windowWidth == b.windowWidth && a.windowHeight == b.windowHeight &&
+           a.frameRate == b.frameRate && a.recordingHeight == b.recordingHeight &&
+           a.recordingQuality == b.recordingQuality && a.windowWidth == b.windowWidth && a.windowHeight == b.windowHeight &&
            a.fpsOverlay == b.fpsOverlay && a.asyncShaders == b.asyncShaders &&
            a.hudScale == b.hudScale && a.texturePacks == b.texturePacks &&
            a.texturePackDir == b.texturePackDir && a.buttonPrompts == b.buttonPrompts &&
@@ -79,6 +80,9 @@ Config makeUnusual() {
     config.mute = true;
     config.aspect = AspectMode::Ultrawide;
     config.vsync = false;
+    config.frameRate = tns::config::FrameRate::Uncapped;
+    config.recordingHeight = 1440;
+    config.recordingQuality = RecordingQuality::High;
     config.windowWidth = 2560;
     config.windowHeight = 1080;
     config.fpsOverlay = OverlayCorner::BottomLeft;
@@ -136,6 +140,9 @@ void testDefaults() {
     CHECK(!config.mute);
     CHECK(config.aspect == AspectMode::Vanilla);
     CHECK(config.vsync);
+    CHECK(config.frameRate == tns::config::FrameRate::Vanilla);
+    CHECK(config.recordingHeight == 1080);
+    CHECK(config.recordingQuality == RecordingQuality::Normal);
     CHECK(config.windowWidth == 1280);
     CHECK(config.windowHeight == 720);
     CHECK(config.fpsOverlay == OverlayCorner::Off);
@@ -611,7 +618,7 @@ void testList() {
     const Config unusual = makeUnusual();
     Config copy;
     const auto settings = listSettings(unusual);
-    CHECK(settings.size() == 29);
+    CHECK(settings.size() == 32);
     for (const auto& [key, value] : settings) {
         CHECK(applySetting(copy, key, value) == Applied::Yes);
     }

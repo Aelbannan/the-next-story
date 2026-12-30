@@ -30,6 +30,12 @@ int queuedOutputFrames();
 
 void pushOutput(const std::int16_t* samples, int frames);
 
+// Gets everything that the game mixes, before the settings volume and mute, and also without a device. `delay` in
+// nanoseconds tells when it is heard, compared to a full queue of the device: 0 or a little less. On the audio thread.
+using OutputTap = void (*)(const std::int16_t* samples, int frames, int sampleRate, std::int64_t delay);
+// Null for none. For any thread; the last one can still be called for a moment.
+void setOutputTap(OutputTap tap);
+
 // Stops the audio thread and closes the device (ax_driver.cpp). Has to come
 // before SDL_Quit.
 void shutdown();

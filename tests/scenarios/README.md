@@ -47,6 +47,8 @@ material. Keep them in a directory outside of it.
 | `jump` | Goes to a map, e.g. `"dg008_01"`, and waits until the party stands on it. `position` is `[x, y, z]`, by default where the map starts; `yaw` is in degrees; `chapter` is set before. |
 | `set_chapter` | Changes the chapter, e.g. `102000`. |
 | `play_event` | Plays a scene of the story by its number or the name of its file, and waits until it starts. `point` is a place of the map. |
+| `record_start` | Records the picture into `<name>.mp4` in the output directory, until `record_stop`. `height`, `quality` (`normal`, `high`) and `sound` are optional. |
+| `record_stop` | `true`: completes the video. |
 | `skip_events` | `true`: skips events, movies, messages and tutorials until the party can move. |
 
 Every step can have a `comment`. A scenario can also have:
@@ -115,6 +117,13 @@ print(compare(game, {"aspect": "vanilla"}, {"aspect": "standard"}, "/tmp/picture
 itself. Both sets need the same settings, or one keeps the value of the other, and pictures of the same size. Look at
 them too: a number says nothing about a missing wall.
 
+### Videos
+
+`record_start` and `record_stop` make an MP4 file, on Windows and macOS. Without `sound` the video follows the frames
+of the game: it has the speed of the Wii however fast the game runs, and leaves out the time between two commands. With
+`sound` it follows the clock, so it is only right when the game runs in real time. An existing file is replaced.
+`recording` in the state has `state`, `path`, `error`, `width`, `height`, `seconds`, `pictures`, `lost` and `bytes`.
+
 ### Goldens
 
 `--update-goldens` writes the pictures to `--goldens` instead of comparing them. Look at them before you
@@ -135,7 +144,7 @@ tests.
 | Request | Reply comes |
 | --- | --- |
 | `{"cmd": "state"}` | at once |
-| `{"cmd": "step", "frames": 8, "buttons": ["a"], "lstick": [0, 1], "rstick": [0, 0]}` | after these frames |
+| `{"cmd": "step", "frames": 8, "buttons": ["a"], "lstick": [0, 1], "rstick": [0, 0]}` | after these frames. With `frame_rate` `60` or `uncapped` only after a whole update, so perhaps one later |
 | `{"cmd": "wait_until", "until": {"game.title_menu": true}, "timeout_frames": 3600}` | when it holds, or with an error |
 | `{"cmd": "screenshot", "path": "/tmp/out.png", "timeout_frames": 600}` | when the file is written |
 | `{"cmd": "get_config"}` | at once, with all settings in `config` and the number of replaced textures in `texture_pack_size` |
@@ -143,6 +152,8 @@ tests.
 | `{"cmd": "jump", "map": "dg008_01", "position": [0, 20, -540], "yaw": 90, "chapter": 102000, "timeout_frames": 3600}` | when the leader stands there, or with an error |
 | `{"cmd": "set_chapter", "value": 102000}` | at once |
 | `{"cmd": "play_event", "event": 405, "point": 0, "timeout_frames": 3600}` | when the event starts |
+| `{"cmd": "record_start", "path": "/tmp/out.mp4", "height": 720, "quality": "high", "sound": false}` | when the encoder runs, or with an error |
+| `{"cmd": "record_stop"}` | when the file is complete, or with an error |
 | `{"cmd": "quit"}` | at once; then the game ends with exit code 0 |
 
 A `jump` changes the map as the scripts of the game do. All of its fields are optional, but it needs one of `map`,

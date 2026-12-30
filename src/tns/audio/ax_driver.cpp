@@ -51,6 +51,8 @@ AIDMACallback sDmaCallback;
 // anymore. Nobody has to wait for it, which the interrupt lock would not allow.
 std::atomic<u32> sGeneration;
 
+std::atomic<tns::audio::OutputTap> sOutputTap{nullptr};
+
 bool isEnabled(const char* variable) {
     const char* value = std::getenv(variable);
     return value != nullptr && *value != '\0' && std::strcmp(value, "0") != 0;
@@ -128,6 +130,15 @@ bool renderNext(u32 generation, s16* samples, int* runningVoices) {
     return true;
 }
 
+// `queued` is what the device had before these samples, or -1 without one. The queue fills up in bursts, but what comes
+// early is not heard earlier.
+void tapOutput(const s16* samples, int queued) {
+    if (const tns::audio::OutputTap tap = sOutputTap.load(std::memory_order_acquire)) {
+        const int early = queued >= 0 && queued < QUEUE_FRAMES ? QUEUE_FRAMES - queued : 0;
+        tap(samples, AX_SAMPLES_PER_FRAME, AX_SAMPLE_RATE, -1000000000LL * early / AX_SAMPLE_RATE);
+    }
+}
+
 void audioMain(void* arg) {
     using namespace tns::audio;
 
@@ -148,6 +159,7 @@ void audioMain(void* arg) {
                 break;
             }
             pushOutput(samples, AX_SAMPLES_PER_FRAME);
+            tapOutput(samples, queued);
             log.add(samples, voices);
             lastPush = now;
             next = now + FRAME_TIME;
@@ -160,6 +172,7 @@ void audioMain(void* arg) {
             if (!renderNext(generation, samples, &voices)) {
                 break;
             }
+            tapOutput(samples, -1);
             log.add(samples, voices);
             // Catches up on short delays, but not after a long stop
             next = now - next > STALL_TIME ? now + FRAME_TIME
@@ -176,6 +189,8 @@ void ignoreDma() {}
 
 namespace tns {
 namespace audio {
+
+void setOutputTap(OutputTap tap) { sOutputTap.store(tap, std::memory_order_release); }
 
 void shutdown() {
     {

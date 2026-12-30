@@ -14,6 +14,8 @@
 #include <revolution/OS.h>
 #include <revolution/VI.h>
 
+#include "../../../include/tns/frame_rate.hpp"
+
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -22,6 +24,7 @@
 #include <mutex>
 #include <new>
 #include <thread>
+#include <utility>
 
 namespace {
 
@@ -156,7 +159,22 @@ void awaitRetrace() {
     OSRestoreInterrupts(OSDisableInterrupts());
 }
 
+bool s_drawsHalfway = false; // only for the display thread
+
 } // namespace
+
+// There is no time here, so both settings add one picture to an update.
+bool tns::frame_rate::beginUpdate() {
+    s_drawsHalfway = config::getFrameRate() != config::FrameRate::Vanilla;
+    return s_drawsHalfway;
+}
+
+bool tns::frame_rate::nextPicture(float& rate) {
+    rate = 0.5f;
+    return std::exchange(s_drawsHalfway, false) && (s_retraceCount & 1) == 0;
+}
+
+void tns::frame_rate::showPicture(void*) { VIWaitForRetrace(); }
 
 extern "C" {
 

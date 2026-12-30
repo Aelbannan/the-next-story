@@ -7,6 +7,7 @@
 #include "atn/ChunkFile.h"
 #include "atn/Crc.h"
 #include "atn/File.h"
+#include "atn/PictureMotion.h"
 #include "atn/RenderManager.h"
 #include "atn/StringUtil.h"
 
@@ -160,7 +161,8 @@ void MapPartsLocatorSet::Draw() {
     }
     bool visible = true;
     if (TownTask::instance_ != 0 && !TownTask::instance_->IsFreezeTask()) {
-        if (!atn::RenderManager::instance_->GetDrawCamera().GetFrustum().IsVisible(mBox)) {
+        if (!atn::RenderManager::instance_->GetDrawCamera().GetFrustum().IsVisible(mBox) &&
+            !atn::PictureMotion::WasInView(mBox)) {
             visible = false;
         }
     }

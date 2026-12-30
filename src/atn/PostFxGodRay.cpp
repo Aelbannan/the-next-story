@@ -7,6 +7,7 @@
 #include "atn/PostFxManager.h"
 #include "atn/RenderManager.h"
 #include "atn/Scene.h"
+#include "tns/frame_rate.hpp"
 #include "atn/Sphere.h"
 
 #include <algorithm>
@@ -335,6 +336,7 @@ void PostFxGodRay::Render(RenderManager* render) {
     GXSetNumChans(0);
     GXSetNumTevStages(2);
     GXSetNumIndStages(0);
+    const Color lastColor = mColor;
     float differenceR = settings->mColor.r - mColor.r;
     float differenceG = settings->mColor.g - mColor.g;
     float differenceB = settings->mColor.b - mColor.b;
@@ -362,6 +364,9 @@ void PostFxGodRay::Render(RenderManager* render) {
         mColor.a = settings->mColor.a;
     }
     GXSetTevKColor(GX_KCOLOR0, mColor * mStrength);
+    if (tns::frame_rate::isBetween()) {
+        mColor = lastColor;  // it fades with the update itself
+    }
     GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
     GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_TEXC);
     GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR_NULL);

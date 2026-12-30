@@ -9,6 +9,7 @@
 #include "atn/RenderConfig.h"
 #include "atn/RenderManager.h"
 #include "atn/Scene.h"
+#include "tns/frame_rate.hpp"
 #include "atn/TextureMatrix.h"
 
 #include <math.h>
@@ -139,6 +140,7 @@ void LayerShadow::Prepare(RenderCommand* list) {
         }
     }
 
+    const AABB lastBounds = mBounds;
     AABB frustumBounds = frustum.mBounds;
     if (RenderConfig::instance_->mGenerateFrustum != 0) {
         if (RenderConfig::instance_->mCasterAabb != 0) {
@@ -163,6 +165,9 @@ void LayerShadow::Prepare(RenderCommand* list) {
     mBounds.mMax += margins;
     mShadowCamera = CalcShadowCamera(mBounds, direction);
     RenderManager::Order()->SetShadowCamera(mShadowCamera);
+    if (tns::frame_rate::isBetween()) {
+        mBounds = lastBounds;  // without mGenerateFrustum they grow each time
+    }
 
     if (RenderConfig::instance_->mShadowDebug != 0) {
         mBounds.DrawEdges(0xFFFFFF00);

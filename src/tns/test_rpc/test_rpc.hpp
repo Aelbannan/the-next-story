@@ -17,6 +17,8 @@
 //   {"cmd": "jump", "map": "dg008_01", "position": [0, 0, 0], "yaw": 90, "chapter": 102000, "timeout_frames": 3600}
 //   {"cmd": "set_chapter", "value": 102000}
 //   {"cmd": "play_event", "event": 405, "point": 0, "timeout_frames": 3600}
+//   {"cmd": "record_start", "path": "/tmp/out.mp4", "height": 720, "quality": "high", "sound": false}
+//   {"cmd": "record_stop"}
 //   {"cmd": "quit"}
 //
 // Every reply has "ok", and "error" if that is false. An "id" in a request comes back in its reply.

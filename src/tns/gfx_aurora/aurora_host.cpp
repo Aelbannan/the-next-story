@@ -13,6 +13,11 @@
 #include "resolution_scale.hpp"
 #include "screenshot.hpp"
 #include "smaa.hpp"
+#include "video_capture.hpp"
+#ifdef _WIN32
+#include "timer_win32.hpp"
+#endif
+#include "../recording/recorder.hpp"
 #include "../ui/tns_ui.hpp"
 #ifdef TNS_HAS_TEST_RPC
 #include "../test_rpc/test_rpc.hpp"
@@ -31,11 +36,14 @@
 // After dolphin/gx.h, whose types it uses
 #include <aurora/texture.hpp>
 
+#include <SDL3/SDL_error.h>
+
 #include <backends/imgui_impl_wgpu.h>
 #include <imgui.h>
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -84,6 +92,20 @@ bool s_samplersChanged = false; // since the last texture was loaded
 TlutSlot s_tluts[256];
 
 uint32_t s_frame = 0; // finished frames, only for the display thread
+uint32_t s_retraceCount = 0; // likewise
+
+std::vector<AuroraEvent> s_events; // that wait for pollEvents()
+bool s_isWindowClosed = false;
+
+// While endRecording() waits for the last pictures
+struct RecordingEnd {
+    std::chrono::steady_clock::time_point time;
+    uint32_t frame;
+};
+std::optional<RecordingEnd> s_recordingEnd;
+// Both, because the game may stand still or run fast
+constexpr std::chrono::seconds kMaxDrainTime{1};
+constexpr uint32_t kMaxDrainFrames = 60;
 
 // Large enough for four times the size of a 4K window
 constexpr uint32_t kMaxFrameBufferSize = 16384;
@@ -448,6 +470,35 @@ std::optional<Rect> getPictureRect() {
     return Rect{0.0f, (1.0f - height) / 2.0f, 1.0f, height};
 }
 
+// Of the picture in the frame buffer, without the black around it
+Size getShownPictureSize() {
+    const PictureSize size = getPictureSize();
+    const Rect rect = getPictureRect().value_or(kFullRect);
+    return {static_cast<uint32_t>(std::lround(size.width * rect.width)),
+            static_cast<uint32_t>(std::lround(size.height * rect.height))};
+}
+
+void updateRecordingEnd() {
+    if (!s_recordingEnd) {
+        return;
+    }
+    const bool isLate = std::chrono::steady_clock::now() - s_recordingEnd->time >= kMaxDrainTime &&
+                        s_frame - s_recordingEnd->frame >= kMaxDrainFrames;
+    if (video_capture::isDrained() || isLate) {
+        video_capture::stopRecording();
+        s_recordingEnd.reset();
+    }
+}
+
+std::string startRecording(const video_capture::Request& request) {
+    const Size size = getShownPictureSize();
+    const std::string error = video_capture::startRecording(request, size.width, size.height);
+    if (error.empty()) {
+        s_recordingEnd.reset(); // of one that has failed meanwhile
+    }
+    return error;
+}
+
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -469,27 +520,39 @@ void start(uint32_t windowWidth, uint32_t windowHeight) {
     fxaa::start();
     smaa::start();
     picture_finish::start();
+    video_capture::start();
+#ifdef _WIN32
+    timer_win32::keepResolution();
+#endif
 
     applySettings();
 }
 
-bool pollEvents() {
-    bool open = true;
+bool pumpEvents() {
     for (const AuroraEvent* event = aurora_update(); event != nullptr && event->type != AURORA_NONE;
          event++) {
         if (event->type == AURORA_EXIT) {
-            open = false;
-        } else if (event->type == AURORA_WINDOW_RESIZED ||
-                   event->type == AURORA_DISPLAY_SCALE_CHANGED) {
-            s_window = {event->windowSize.native_fb_width, event->windowSize.native_fb_height};
+            s_isWindowClosed = true;
+        } else {
+            s_events.push_back(*event);
+        }
+    }
+    return !s_isWindowClosed;
+}
+
+bool pollEvents() {
+    pumpEvents();
+    for (const AuroraEvent& event : std::exchange(s_events, {})) {
+        if (event.type == AURORA_WINDOW_RESIZED || event.type == AURORA_DISPLAY_SCALE_CHANGED) {
+            s_window = {event.windowSize.native_fb_width, event.windowSize.native_fb_height};
             updateResolutionScale();
-        } else if (event->type == AURORA_SDL_EVENT) {
-            input_aurora::noteEvent(event->sdl);
+        } else if (event.type == AURORA_SDL_EVENT) {
+            input_aurora::noteEvent(event.sdl);
         }
     }
     applySettings();
     button_prompts::update();
-    return open && !ui::wantsQuit();
+    return !s_isWindowClosed && !ui::wantsQuit();
 }
 
 static uint8_t getLightOptions() { return config::getPerPixelLighting() ? AURORA_LIGHT_PER_PIXEL : 0; }
@@ -513,7 +576,15 @@ void endFrame() {
     aurora_end_frame();
     s_frame++;
     screenshot::update();
+    updateRecordingEnd();
 }
+
+void noteRetrace() {
+    s_retraceCount++;
+    recording::awaitEncoder();
+}
+
+uint32_t getRetraceCount() { return s_retraceCount; }
 
 void setVsyncAllowed(bool allowed) { s_vsyncAllowed = allowed; }
 
@@ -545,6 +616,63 @@ size_t getTexturePackSize() { return s_texturePacks.registrations.size(); }
 
 void requestTexturePackReload() { s_reloadTexturePacks = true; }
 
+void toggleRecording() {
+    const recording::State state = recording::getStatus().state;
+    if (state == recording::State::Recording) {
+        endRecording();
+        return;
+    }
+    if (!recording::isSupported() || state == recording::State::Saving) {
+        return;
+    }
+    video_capture::Request request;
+    request.path = screenshot::makePath("recordings", "mp4");
+    request.height = config::get().recordingHeight;
+    request.quality = config::get().recordingQuality;
+    const std::string error = request.path.empty() ? std::string("no directory to save to: ") + SDL_GetError()
+                                                   : startRecording(request);
+    if (!error.empty()) {
+        std::fprintf(stderr, "[recording] %s\n", error.c_str());
+    }
+}
+
+std::string startRecording(const std::string& path, int height, const bool* highQuality, bool sound) {
+    video_capture::Request request;
+    request.path = path;
+    request.height = height != 0 ? height : config::get().recordingHeight;
+    request.quality = highQuality == nullptr ? config::get().recordingQuality
+                      : *highQuality         ? config::RecordingQuality::High
+                                             : config::RecordingQuality::Normal;
+    request.sound = sound;
+    request.timeSource = sound ? recording::TimeSource::Clock : recording::TimeSource::Frames;
+    return startRecording(request);
+}
+
+void holdRecording() { video_capture::holdRecording(); }
+
+bool finishRecording() {
+    if (!video_capture::isDrained()) {
+        return false;
+    }
+    video_capture::stopRecording();
+    recording::awaitEnd();
+    return true;
+}
+
+void endRecording() {
+    if (!s_recordingEnd) {
+        video_capture::holdRecording();
+        s_recordingEnd = RecordingEnd{std::chrono::steady_clock::now(), s_frame};
+    }
+}
+
+void stopRecording() { video_capture::stopRecording(); }
+
+std::string getRecordingDir() {
+    const std::string& directory = screenshot::getUserDirectory();
+    return directory.empty() ? "" : directory + "recordings";
+}
+
 void shutdown() {
     ui::shutdown();
     audio::shutdown(); // before SDL_Quit takes the device away
@@ -553,6 +681,7 @@ void shutdown() {
     s_texturePacks = {};
 
     gfx::synchronize();
+    video_capture::shutdown(); // also completes a video
     gfx::unregister_draw_type(s_blitType);
     gfx::unregister_encoder_task_type(s_uiImageTask);
     ambient_occlusion::shutdown();
@@ -613,14 +742,19 @@ void beginDraw(uint8_t opcode, uint16_t vertexCount) {
 void copyDisplay(void* xfb, bool clear) {
     const std::optional<Rect> rect = getPictureRect();
     const bool withUi = screenshot::willCapture(s_frame) && ui::isVisible();
+    const bool withVideo = video_capture::wantsPicture();
 
     // Everything from here on is drawn over a copy of the game's own picture
     gfx::ResolvedTargets picture;
-    if (rect || withUi) {
+    if (rect || withUi || withVideo) {
         GXFlush();
         if (!gfx::resolve_pass({}, picture)) {
             picture = {};
         }
+    }
+    if (withVideo && picture.color != nullptr) {
+        const Size size = getShownPictureSize();
+        video_capture::capture(picture.color, size.width, size.height, false);
     }
     if (rect && picture.color != nullptr) {
         blit(picture.color, *rect, true);

@@ -40,6 +40,15 @@ enum class AntiAliasing { Off, Fxaa, Smaa };
 // Darker corners and creases in the world.
 enum class AmbientOcclusion { Off, Standard, Gtao };
 
+// How many pictures are shown. The game itself always counts 30 steps a second, so nothing runs faster with more.
+enum class FrameRate {
+    Vanilla,  // the 30 of the Wii version
+    Sixty,    // one more between two steps of the game, with everything on its way: see tns/frame_rate.hpp
+    Uncapped, // as many more as the computer draws
+};
+
+enum class RecordingQuality { Normal, High };
+
 enum class OverlayCorner { Off, TopLeft, TopRight, BottomLeft, BottomRight };
 
 // The largest multiple that is no larger than about 4K
@@ -88,6 +97,7 @@ struct Config {
     AspectMode aspect = AspectMode::Vanilla;
     bool fullscreen = false;
     bool vsync = true;
+    FrameRate frameRate = FrameRate::Vanilla;
     // Of the window when the game starts
     int windowWidth = 1280;
     int windowHeight = 720;
@@ -120,6 +130,10 @@ struct Config {
 
     int volume = MAX_VOLUME; // in percent
     bool mute = false;
+
+    // Of videos, which F9 starts and stops. No larger than the game's picture.
+    int recordingHeight = 1080; // 720, 1080 or 1440
+    RecordingQuality recordingQuality = RecordingQuality::Normal;
 };
 
 using Warnings = std::vector<std::string>;
@@ -222,6 +236,7 @@ ViewExtent getViewExtent();
 float getHudScale();
 
 // The settings of these names. For any thread.
+FrameRate getFrameRate();
 AntiAliasing getAntiAliasing();
 AmbientOcclusion getAmbientOcclusion();
 bool getPerPixelLighting();

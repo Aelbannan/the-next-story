@@ -6,6 +6,7 @@
 #include "atn/MemoryManager.h"
 #include "atn/RenderConfig.h"
 #include "atn/RenderManager.h"
+#include "tns/frame_rate.hpp"
 
 #include <math.h>
 #include <revolution/GX.h>
@@ -41,6 +42,23 @@ void PostFxMotionBlur::CreateFrames(int divisor) {
 }
 
 void PostFxMotionBlur::Render(RenderManager* render) {
+    if (!tns::frame_rate::isBetween()) {
+        DrawBlur();
+        return;
+    }
+    // The fade and the pictures that are kept go on with the update itself. Until then its picture has the same place.
+    const int frameNo = mFrameNo;
+    const int frameNum = mFrameNum;
+    const int isEnabled = mIsEnabled;
+    const float fade = mFade;
+    DrawBlur();
+    mFrameNo = frameNo;
+    mFrameNum = frameNum;
+    mIsEnabled = isEnabled;
+    mFade = fade;
+}
+
+void PostFxMotionBlur::DrawBlur() {
     if (mIsEnabled != RenderConfig::Order()->GetMotionBlur().mEnabled) {
         mIsEnabled = RenderConfig::Order()->GetMotionBlur().mEnabled;
         if (RenderConfig::Order()->GetMotionBlur().mEnabled != 0) {

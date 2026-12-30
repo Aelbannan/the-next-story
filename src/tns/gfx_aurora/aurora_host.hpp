@@ -21,6 +21,13 @@ bool pollEvents();
 // False while there is nothing to draw to.
 bool beginFrame();
 void endFrame();
+// Only takes the events of the window from the system, for the next pollEvents(). While the game draws, when a frame
+// cannot begin without them. False if the window was closed.
+bool pumpEvents();
+// A retrace of the game's display has happened. With frame_rate = uncapped there are more frames than that.
+void noteRetrace();
+uint32_t getRetraceCount();
+
 // --- Texture packs. Only for the thread that runs the window. ---
 
 // Where they are if the setting "texture_pack_dir" is empty. UTF-8. Before start().
@@ -47,6 +54,22 @@ struct PictureSize {
     uint32_t width, height; // of the frame buffer
 };
 PictureSize getPictureSize();
+
+// --- Videos, see recording/recorder.hpp. Only for the thread that runs the window. ---
+
+// Starts one with the settings of the user, or ends it. F9.
+void toggleRecording();
+// For the test RPC. A height of 0 and no `highQuality` stand for the settings. Without sound the video follows the
+// retraces of the game instead of the clock. Returns an error, or an empty string.
+std::string startRecording(const std::string& path, int height, const bool* highQuality, bool sound);
+// The video ends here, but some more frames have to pass before finishRecording() returns true.
+void holdRecording();
+// False while the GPU still has pictures. Otherwise completes the file.
+bool finishRecording();
+// Like these two, but later frames complete the file by themselves.
+void endRecording();
+void stopRecording(); // without the pictures that the GPU still has. Does not wait
+std::string getRecordingDir(); // empty if there is no place for it
 
 // Takes a GXRenderModeObj.
 void configureVideo(const void* renderMode);

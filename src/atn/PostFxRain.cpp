@@ -8,6 +8,7 @@
 #include "atn/PostFxManager.h"
 #include "atn/RenderManager.h"
 #include "atn/Scene.h"
+#include "tns/frame_rate.hpp"
 
 #include <algorithm>
 #include <math.h>
@@ -75,7 +76,9 @@ void PostFxRain::DrawHaze() {
     GXSetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_TEXMTX0);
     Vector2 scale;
     scale = mHazeSettings->mScale;
-    mScroll += mHazeSettings->mScroll;
+    if (!tns::frame_rate::isBetween()) {
+        mScroll += mHazeSettings->mScroll;
+    }
     if (mScroll.y > scale.y) {
         mScroll.y -= scale.y;
     }

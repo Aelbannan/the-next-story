@@ -54,6 +54,7 @@ All enhancements are off by default, so the game plays like the Wii version. The
 | `res_scale` | `--res-scale` | `TNS_RES_SCALE` | `1` to `4`: internal resolution, in multiples of the window's. `auto`: the largest up to about 4K |
 | `aspect` | `--aspect` | `TNS_ASPECT` | `vanilla` (16:9), `auto` (that of the window), `ultrawide` (21:9), `standard` (4:3). Wider pictures show more of the world, and menus stay in the middle |
 | `vsync` | `--vsync`, `--no-vsync` | `TNS_VSYNC` | `true`, `false` |
+| `frame_rate` | `--frame-rate` | `TNS_FRAME_RATE` | `vanilla` (30), `60`, `uncapped`: pictures per second. The game keeps its speed, see below |
 | `window_width`, `window_height` | `--window-width`, `--window-height` | `TNS_WINDOW_WIDTH`, `TNS_WINDOW_HEIGHT` | `1280`, `720`: size of the window at the start |
 | `fps_overlay` | `--fps-overlay` | `TNS_FPS_OVERLAY` | `off`, `top-left`, `top-right`, `bottom-left`, `bottom-right` |
 | `fullscreen` | `--fullscreen`, `--windowed` | `TNS_FULLSCREEN` | `false`, `true` |
@@ -74,8 +75,19 @@ All enhancements are off by default, so the game plays like the Wii version. The
 | `button_prompts` | `--button-prompts` | `TNS_BUTTON_PROMPTS` | `original` (Wii), `auto` (the device used last), `xbox`, `playstation`, `switch`, `keyboard`: the buttons in menus, hints and tutorials |
 | `volume` | `--volume` | `TNS_VOLUME` | `100` down to `0` |
 | `mute` | `--mute` | `TNS_MUTE` | `false`, `true` |
+| `recording_height` | `--recording-height` | `TNS_RECORDING_HEIGHT` | `1080`, `720`, `1440`: lines of a video, never more than the game's picture has |
+| `recording_quality` | `--recording-quality` | `TNS_RECORDING_QUALITY` | `normal`, `high`: files are twice as large |
 
-`--config <path>` uses another settings file. **F11** switches between window and fullscreen, **F12** saves a screenshot in the folder `screenshots` beside the default `tns.ini`.
+`--config <path>` uses another settings file. **F9** starts and stops a video of the game (MP4, in the folder `recordings` beside the default `tns.ini`; Windows and macOS), **F11** switches between window and fullscreen, **F12** saves a screenshot in the folder `screenshots` beside the default `tns.ini`.
+
+The game always makes 30 updates a second, as on the Wii, so movement, battles, timers and events have the same speed with every `frame_rate`. `60` and `uncapped` draw more pictures between two updates, with the camera, characters, objects, effects and displays on their way from one to the next:
+
+- `60` adds one picture halfway.
+- `uncapped` adds as many as the computer can draw, each for the moment it is shown. With `vsync` the display is the limit.
+
+What you see comes up to 1/60 second later than with `vanilla`. Movies have 30 pictures a second on the disc and keep them, and so do a few small things like rain drops, moving light and animated textures. If the computer is too slow for the additional pictures, the game leaves them out for a while and keeps its speed.
+
+A video (**F9**) has the picture and the sound of the game, without the settings window. The volume and `mute` do not change it.
 
 Texture packs are made of `.png` and `.dds` files that are named as in Dolphin (`tex1_<width>x<height>_<hash>_<format>.png`), in any folder below `texture_pack_dir`. The settings window turns them on and off while the game runs, and looks for new files.
 

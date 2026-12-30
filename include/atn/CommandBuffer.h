@@ -5,6 +5,7 @@
 #include "atn/MemoryManager.h"
 
 #include <new>
+#include <string.h>
 
 namespace atn {
 
@@ -63,6 +64,17 @@ public:
         return result;
     }
     void Clear() { mUsed = 0; }  // 0x800BEAC0
+
+    // Not in the game, for PictureMotion.
+    const char* GetData() const { return mBuffer; }
+    int GetUsed() const { return mUsed; }
+    // Puts back what a copy of the used part has. What points into it stays valid.
+    void Restore(const char* data, int size) {
+        if (size != 0) {
+            memcpy(mBuffer, data, size);
+        }
+        mUsed = size;
+    }
 
 private:
     char* mBuffer;  // +0x00

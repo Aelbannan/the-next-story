@@ -19,6 +19,8 @@ public:
     void CreateFrames(int divisor);
 
 private:
+    void DrawBlur();  // in the game the body of Render
+
     GXTexObj mFrames[4];         // +0x04
     unsigned char* mBuffers[4];  // +0x84: pixels of mFrames
     int mFrameNo;                // +0x94: last frame that was written, -1 at the beginning

@@ -6,6 +6,7 @@
 #include "atn/Matrix3x4.h"
 #include "atn/PostFxManager.h"
 #include "atn/RenderManager.h"
+#include "tns/frame_rate.hpp"
 
 #include <algorithm>
 #include <macros.h>
@@ -172,6 +173,7 @@ void PostFxGamma::Render(RenderManager* render) {
 
     int sizeX = MIN(1 << GetLog2(width), 1 << GetLog2(height));
     int sizeY = sizeX;
+    const int lumFrameNo = mLumFrameNo;
     while (sizeX >= mAverageLum.GetWidth()) {
         textureNum++;
         int size = sizeX < sizeY ? sizeX : sizeY;
@@ -210,6 +212,9 @@ void PostFxGamma::Render(RenderManager* render) {
     GXPixModeSync();
     GXInvalidateTexAll();
     CalcAverageLum();
+    if (tns::frame_rate::isBetween()) {
+        mLumFrameNo = lumFrameNo;  // the picture of the update takes the same place
+    }
 
     // The line of the ramp that belongs to the average luminance.
     GXSetNumTexGens(2);

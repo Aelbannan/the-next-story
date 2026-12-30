@@ -21,6 +21,7 @@
 #include "atn/TextureMatrix.h"
 
 #include "tns/depth_tie.hpp"
+#include "tns/frame_rate.hpp"
 
 #include <math.h>
 #include <revolution/GX.h>
@@ -316,6 +317,26 @@ void GraphicsDevice::BeginFrame() {
     GXInvalidateTexAll();
 }
 
+// Inlined in GraphicsDevice::EndFrame in the game.
+static void ApplyCopyFilter() {
+    unsigned char filter[GX_VFILTER_SZ];
+    RenderConfig* config = RenderConfig::Order();
+    int sum = 0;
+    for (int i = 0; i < GX_VFILTER_SZ; i++) {
+        filter[i] = config->mVerticalFilter[i];
+        sum += filter[i];
+    }
+    config->mVerticalFilterSum = sum;
+    GXSetCopyFilter(GX_FALSE, 0, RenderConfig::Order()->mFilter, filter);
+}
+
+void GraphicsDevice::ShowPicture() {
+    GXSetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
+    GXSetColorUpdate(GX_TRUE);
+    ApplyCopyFilter();
+    tns::frame_rate::showPicture(mDrawBuffer);
+}
+
 void GraphicsDevice::EndFrame() {
     GXSetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
     GXSetColorUpdate(GX_TRUE);
@@ -349,15 +370,7 @@ void GraphicsDevice::EndFrame() {
     }
     GXSetDrawSync(sDrawToken);
 
-    unsigned char filter[GX_VFILTER_SZ];
-    RenderConfig* config = RenderConfig::Order();
-    int sum = 0;
-    for (int i = 0; i < GX_VFILTER_SZ; i++) {
-        filter[i] = config->mVerticalFilter[i];
-        sum += filter[i];
-    }
-    config->mVerticalFilterSum = sum;
-    GXSetCopyFilter(GX_FALSE, 0, RenderConfig::Order()->mFilter, filter);
+    ApplyCopyFilter();
     GXCopyDisp(mDrawBuffer, GX_TRUE);
     GXFlush();
     sDrawToken++;

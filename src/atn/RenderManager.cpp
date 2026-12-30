@@ -25,6 +25,7 @@
 #include "atn/ModelDraw.h"
 #include "atn/MindowsFolder.h"
 #include "atn/PictureEffects.h"
+#include "atn/PictureMotion.h"
 #include "atn/PostFxManager.h"
 #include "atn/RenderConfig.h"
 #include "atn/Scene.h"
@@ -33,6 +34,7 @@
 #include "atn/TextureMatrix.h"
 #include "tns/draw_distance.hpp"
 #include "tns/endian.hpp"
+#include "tns/frame_rate.hpp"
 #include "tns/widescreen.hpp"
 
 #include <algorithm>
@@ -375,14 +377,49 @@ void RenderManager::Render() {
         DrawSafeArea(0.87f, 0.87f, 0xFFFFFFFF);
     }
 
+    if (device->IsSkippingOddRetrace() && tns::frame_rate::beginUpdate()) {
+        if (PictureMotion::Begin(this)) {
+            float rate;
+            while (tns::frame_rate::nextPicture(rate)) {
+                PictureMotion::Apply(this, rate);
+                tns::frame_rate::gIsBetween = true;
+                DrawPicture();
+                tns::frame_rate::gIsBetween = false;
+                PictureMotion::Restore(this);
+                device->ShowPicture();
+            }
+        }
+        PictureMotion::Record(this);
+    } else {
+        PictureMotion::Clear();
+    }
+
+    DrawPicture();
+    memset(mLists, 0, sizeof(mLists));
+    memset(mListSizes, 0, sizeof(mListSizes));
+    mCommands.Clear();
+    DrawHelper::instance_->mCommands.Clear();
+    mResolveCommands.clear();
+    mReflectionEnabled = 0;
+    mBeforeShowCallback();
+    device->EndFrame();
+    mAfterShowCallback();
+}
+
+void RenderManager::DrawPicture() {
+    GraphicsDevice* device = GraphicsDevice::Order();
+    const bool isBetween = tns::frame_rate::isBetween();
+
     PostFxManager::instance_->FreeBuffers();
     device->mClearColor = RenderConfig::instance_->GetClearColor().ToArgb();
     device->BeginFrame();
     SetScene(0);
-    mFrameBeginCallback();
+    if (!isBetween) {
+        mFrameBeginCallback();
+    }
     mUnk0FC = Vector2(0.0f, 0.0f);
     GraphicsDevice::instance_->ResetViewport();
-    if (RenderConfig::instance_->mDebugParam.mDrawLight != 0) {
+    if (RenderConfig::instance_->mDebugParam.mDrawLight != 0 && !isBetween) {
         LightList::instance_->DrawDebug();
     }
 
@@ -447,16 +484,9 @@ void RenderManager::Render() {
     }
     LCDisable();
 
-    mLayersEndCallback();
-    memset(mLists, 0, sizeof(mLists));
-    memset(mListSizes, 0, sizeof(mListSizes));
-    mCommands.Clear();
-    DrawHelper::instance_->mCommands.Clear();
-    mResolveCommands.clear();
-    mReflectionEnabled = 0;
-    mBeforeShowCallback();
-    device->EndFrame();
-    mAfterShowCallback();
+    if (!isBetween) {
+        mLayersEndCallback();
+    }
 }
 
 void RenderManager::fn_800BFAC4() {}

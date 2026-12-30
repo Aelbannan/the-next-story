@@ -34,6 +34,7 @@
 #include "Random.h"
 #include "std/map.h"
 #include "tns/draw_distance.hpp"
+#include "tns/frame_rate.hpp"
 
 namespace atn {
 
@@ -676,7 +677,7 @@ void ModelBase::Prerender(RenderManager* render) {
         if (mIsDrawn) {
             CalcDrawMatrices(render->GetCamera().mViewMtx, mLod[GetPose().mLodNo].mNodeRemap.GetData());
         }
-        if (mHasMaterialAnimation) {
+        if (mHasMaterialAnimation && !tns::frame_rate::isBetween()) {
             UpdateMaterialAnimations();
         }
     }
@@ -769,7 +770,10 @@ inline void ModelBase::RenderVisible(RenderManager* render) {
     DrawMeshes(render);
     const int* remap = mLod[mPose.mLodNo].mNodeRemap.GetData();
     if (render->GetLayerNo() == RenderManager::LAYER_3D_OUTLINE) {
-        CalcMatrixStack(0, 0);
+        // It would put the nodes where the update has them, instead of on their way there
+        if (!tns::frame_rate::isBetween()) {
+            CalcMatrixStack(0, 0);
+        }
         CalcDrawMatrices(render->GetCamera().mViewMtx, remap);
     }
     mPose.mLodNo = lodNo;

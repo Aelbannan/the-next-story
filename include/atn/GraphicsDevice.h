@@ -94,6 +94,9 @@ public:
 
     void BeginFrame();               // 0x8007192C, name descriptive: begins a frame, clears it with mClearColor
     void EndFrame();                 // 0x80071AFC, name descriptive
+    // Not in the game: shows one of the additional pictures of the setting "frame_rate".
+    void ShowPicture();
+    bool IsSkippingOddRetrace() const { return mSkipOddRetrace != 0; }
     void SetSkipOddRetrace(int enable);  // 0x80071D60: name descriptive: a picture stays for two retraces
     // 0x80071D68. The name is descriptive, the next one is in LastWorld_tools.rso.
     void SetProjectionMatrixPerspective(const Matrix4x4& matrix);

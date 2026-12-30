@@ -4,6 +4,7 @@
 
 #include "../../../include/tns/config.hpp"
 #include "../ui/tns_ui.hpp"
+#include "aurora_host.hpp"
 #include "screenshot.hpp"
 
 #include <aurora/input.hpp>
@@ -220,6 +221,8 @@ void handleHotkey(const SDL_KeyboardEvent& key) {
     }
     if (key.scancode == SDL_SCANCODE_F1) {
         toggleSettings();
+    } else if (key.scancode == SDL_SCANCODE_F9) {
+        aurora_host::toggleRecording();
     } else if (key.scancode == SDL_SCANCODE_F11) {
         VISetWindowFullscreen(!VIGetWindowFullscreen());
     } else if (key.scancode == SDL_SCANCODE_F12) {

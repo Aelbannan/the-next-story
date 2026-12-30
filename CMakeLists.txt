@@ -300,9 +300,11 @@ add_executable(tns_tests EXCLUDE_FROM_ALL
     tests/button_glyphs_test.cpp
     tests/config_test.cpp
     tests/draw_distance_test.cpp
+    tests/frame_rate_test.cpp
     tests/graphics_presets_test.cpp
     tests/hud_scale_test.cpp
     tests/normalized_view_test.cpp
+    tests/recording_timeline_test.cpp
     tests/resolution_scale_test.cpp
     tests/save_format_test.cpp
     tests/thp_test.cpp
@@ -349,6 +351,19 @@ if (TNS_ENABLE_AURORA)
             "${CMAKE_CURRENT_SOURCE_DIR}/src/tns/ui/ui_font.hpp"
         VERBATIM)
 
+    # The video encoder of the system (src/tns/recording/encoder.hpp)
+    if (WIN32)
+        set(TNS_VIDEO_ENCODER src/tns/recording/encoder_win32.cpp)
+    elseif (APPLE)
+        # Also OBJC, or CMake compiles the .m files of SDL as Objective-C++
+        enable_language(OBJC)
+        enable_language(OBJCXX)
+        set(TNS_VIDEO_ENCODER src/tns/recording/encoder_apple.mm)
+        set_source_files_properties(${TNS_VIDEO_ENCODER} PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    else ()
+        set(TNS_VIDEO_ENCODER src/tns/recording/encoder_none.cpp)
+    endif ()
+
     # The only sources that see Aurora's headers. Those declare the same names as
     # libs/RVL_SDK, down to file names that differ only in case, so the two sets
     # of include directories must not meet in one target.
@@ -363,6 +378,10 @@ if (TNS_ENABLE_AURORA)
         src/tns/gfx_aurora/picture_finish.cpp
         src/tns/gfx_aurora/screenshot.cpp
         src/tns/gfx_aurora/smaa.cpp
+        src/tns/gfx_aurora/video_capture.cpp
+        src/tns/recording/recorder.cpp
+        ${TNS_VIDEO_ENCODER}
+        $<$<BOOL:${WIN32}>:src/tns/gfx_aurora/timer_win32.cpp>
         src/tns/test_rpc/test_rpc.cpp
         src/tns/ui/tns_ui.cpp
         ${TNS_UI_FONT_SOURCE}
@@ -373,9 +392,24 @@ if (TNS_ENABLE_AURORA)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/tns/ui # for the source file of the font
     )
     if (WIN32)
-        target_link_libraries(tns_aurora_host PRIVATE ws2_32) # test_rpc.cpp
+        target_link_libraries(tns_aurora_host PRIVATE
+            ws2_32 # test_rpc.cpp
+            mfplat mfreadwrite mfuuid ole32 # encoder_win32.cpp
+        )
+        if (MSVC)
+            # The "N" editions of Windows lack them, and the game has to start there too
+            target_link_libraries(tns_aurora_host PRIVATE delayimp)
+            target_link_options(tns_aurora_host INTERFACE /DELAYLOAD:mfplat.dll /DELAYLOAD:mfreadwrite.dll)
+        endif ()
+    elseif (APPLE)
+        target_link_libraries(tns_aurora_host PRIVATE
+            "-framework AVFoundation" "-framework CoreMedia" "-framework CoreVideo" "-framework Foundation")
     endif ()
-    set_target_properties(tns_aurora_host PROPERTIES CXX_STANDARD 20)
+    set_target_properties(tns_aurora_host PROPERTIES
+        CXX_STANDARD 20
+        OBJCXX_STANDARD 20 # encoder_apple.mm
+        OBJCXX_STANDARD_REQUIRED ON
+    )
     # Not aurora::os, aurora::dvd and aurora::mtx: src/tns has its own
     target_link_libraries(tns_aurora_host PRIVATE
         aurora::main

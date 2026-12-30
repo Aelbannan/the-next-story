@@ -5,6 +5,7 @@
 #include <revolution/MTX.h>
 
 #include "atn/MatrixUtil.h"
+#include "atn/PictureMotion.h"
 #include "atn/RenderConfig.h"
 #include "atn/RenderManager.h"
 #include "atn/Scene.h"
@@ -44,7 +45,7 @@ void ModelInstance::AddRender(int drawFlag) {
     mEntry->mModel.SetAttribute(mAttributes);
 
     mFlag.mInView = 1;
-    if (!RenderManager::instance_->GetDrawCamera().GetFrustum().IsInside(sphere)) {
+    if (!RenderManager::instance_->GetDrawCamera().GetFrustum().IsInside(sphere) && !PictureMotion::WasInView(sphere)) {
         mFlag.mInView = 0;
     }
 

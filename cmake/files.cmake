@@ -269,6 +269,7 @@ set(TNS_ATN_SOURCES
     src/atn/PackFile.cpp
     src/atn/Pad.cpp
     src/atn/ParseTree.cpp
+    src/atn/PictureMotion.cpp
     src/atn/PostFxBloom.cpp
     src/atn/PostFxColorMatrix.cpp
     src/atn/PostFxDamage.cpp
