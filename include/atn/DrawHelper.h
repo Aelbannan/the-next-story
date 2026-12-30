@@ -26,7 +26,10 @@ public:
     enum { SHADOW_NONE = 0, SHADOW_DROP = 1, SHADOW_OUTLINE4 = 2, SHADOW_OUTLINE8 = 3 };
     // Blend modes of the commands. Names descriptive, after the modes of Material with the same factors.
     enum { BLEND_ALPHA = 0, BLEND_ADD = 1, BLEND_SCREEN = 2, BLEND_SUBTRACT = 3, BLEND_SUBTRACT2 = 4 };
-    DrawHelper() : mLayer(18) { mMatrix.SetIdentity(); }  // RenderManager::LAYER_2D_OBJECT; inlined in CreateInstance
+    DrawHelper() : mLayer(18) {
+        mMatrix.SetIdentity();
+        mTextMatrix.SetIdentity();
+    }  // RenderManager::LAYER_2D_OBJECT; inlined in CreateInstance
     virtual ~DrawHelper();                                // 0x8005DE30
 
     static void CreateInstance();  // 0x8005DD60, name descriptive: creates the instance
@@ -273,7 +276,7 @@ public:
         float mSpacing;             // +0x28, space between the characters
         bool mZWrite;               // +0x2C
         bool mAdd;                  // +0x2D: adds to the picture
-        Matrix3x4 mMatrix;          // +0x30: the one of DrawHelper
+        Matrix3x4 mMatrix;          // +0x30: the one of DrawHelper; for 2D mTextMatrix, which the original has not
         int mShadowKind;            // +0x60: SHADOW_
         Vector2 mShadowOffset;      // +0x64
         unsigned int mShadowColor;  // +0x6C: a second color
@@ -347,6 +350,8 @@ public:
     Matrix3x4 mMatrix;           // +0xA4: applied to the corners of the 2D shapes
     Matrix3x4 mViewMtx;          // +0xD4: view matrix, saved and set by D3AnimeInstance (0x80203328)
     wchar_t mTextBuffer[512];    // +0x104: converted text of DrawFont
+    // Of the port: the same for 2D texts, to which mMatrix does not apply. The identity but for hud_scale.
+    Matrix3x4 mTextMatrix;
 };
 
 }  // namespace atn

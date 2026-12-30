@@ -146,7 +146,10 @@ void D2A_TaskInstanceBase<VAR_MAX, TEXT_MAX>::DrawTask() {
         D2A_Manager::instance_->mDrawInstance = this;
     }
     Apply();
+    // The layout is shared with other instances, which may not be displays
+    mTask->SetHudAnchor(mHudAnchor);
     mTask->DrawLayout(1);
+    mTask->SetHudAnchor(tns::hud::HudAnchor());
     if (D2A_Manager::instance_ != 0) {
         D2A_Manager::instance_->mDrawInstance = 0;
     }

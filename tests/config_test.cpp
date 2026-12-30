@@ -55,7 +55,9 @@ bool isEqual(const Config& a, const Config& b) {
            a.fullscreen == b.fullscreen && a.controller == b.controller && a.volume == b.volume &&
            a.mute == b.mute && a.aspect == b.aspect && a.vsync == b.vsync &&
            a.windowWidth == b.windowWidth && a.windowHeight == b.windowHeight &&
-           a.fpsOverlay == b.fpsOverlay;
+           a.fpsOverlay == b.fpsOverlay && a.asyncShaders == b.asyncShaders &&
+           a.hudScale == b.hudScale && a.texturePacks == b.texturePacks &&
+           a.texturePackDir == b.texturePackDir && a.buttonPrompts == b.buttonPrompts;
 }
 
 Config makeUnusual() {
@@ -72,6 +74,11 @@ Config makeUnusual() {
     config.windowWidth = 2560;
     config.windowHeight = 1080;
     config.fpsOverlay = OverlayCorner::BottomLeft;
+    config.asyncShaders = false;
+    config.hudScale = 75;
+    config.texturePacks = true;
+    config.texturePackDir = "D:\\Packs #2 ; \xE3\x83\xA9";
+    config.buttonPrompts = ButtonPrompts::PlayStation;
     return config;
 }
 
@@ -117,6 +124,12 @@ void testDefaults() {
     CHECK(config.windowWidth == 1280);
     CHECK(config.windowHeight == 720);
     CHECK(config.fpsOverlay == OverlayCorner::Off);
+    CHECK(config.asyncShaders); // the only one that is not as on the Wii
+    CHECK(config.hudScale == 100);
+    CHECK(getHudScale() == 1.0f);
+    CHECK(!config.texturePacks);
+    CHECK(config.texturePackDir.empty());
+    CHECK(config.buttonPrompts == ButtonPrompts::Original);
     CHECK(isEqual(get(), config)); // nobody has called set() yet
     CHECK(isVanilla());
     CHECK(!hasUnsavedChanges());
@@ -236,6 +249,77 @@ void testPictureSettings() {
     CHECK(config.fpsOverlay == OverlayCorner::TopLeft);
 }
 
+void testPresentationSettings() {
+    const Config all = readIni("async_shaders = no\nhud_scale = 80 ; smaller\ntexture_packs = on\n"
+                               "texture_pack_dir = D:\\my #1 ; pack\nbutton_prompts = Xbox\n");
+    CHECK(!all.asyncShaders);
+    CHECK(all.hudScale == 80);
+    CHECK(all.texturePacks);
+    CHECK(all.texturePackDir == "D:\\my #1 ; pack");
+    CHECK(all.buttonPrompts == ButtonPrompts::Xbox);
+    CHECK(readIni("async_shaders = maybe", 1).asyncShaders);
+    CHECK(!readIni("texture_packs = maybe", 1).texturePacks);
+
+    constexpr struct {
+        const char* name;
+        ButtonPrompts value;
+    } prompts[] = {
+        {"original", ButtonPrompts::Original}, {"auto", ButtonPrompts::Automatic},
+        {"automatic", ButtonPrompts::Automatic}, {"xbox", ButtonPrompts::Xbox},
+        {"playstation", ButtonPrompts::PlayStation}, {"switch", ButtonPrompts::Switch},
+        {"keyboard", ButtonPrompts::Keyboard},
+    };
+    for (const auto& prompt : prompts) {
+        Config config;
+        CHECK(applySetting(config, "button_prompts", prompt.name) == Applied::Yes);
+        CHECK(config.buttonPrompts == prompt.value);
+        CHECK(readIni(toIni(config)).buttonPrompts == prompt.value);
+    }
+    CHECK(readIni("button_prompts = wheel", 1).buttonPrompts == ButtonPrompts::Original);
+
+    CHECK(readIni("hud_scale = 50").hudScale == 50);
+    CHECK(readIni("hud_scale = 125").hudScale == 125);
+    CHECK(readIni("hud_scale = 49", 1).hudScale == 50);
+    CHECK(readIni("hud_scale = 126", 1).hudScale == 125);
+    CHECK(readIni("hud_scale = big", 1).hudScale == 100);
+    Config config;
+    Warnings warnings;
+    applyIni(config, "hud_scale = 900", warnings);
+    CHECK(warnings.size() == 1 && warnings[0].find("using 125") != std::string::npos);
+    warnings.clear();
+
+    // The command line wins over the environment, and that over the file
+    const TempFolder folder;
+    const std::string path = folder.getPath("tns.ini");
+    CHECK(saveIni(path, all));
+    gVariables = {{"TNS_ASYNC_SHADERS", "1"}, {"TNS_HUD_SCALE", "60"}, {"TNS_TEXTURE_PACKS", "0"},
+                  {"TNS_TEXTURE_PACK_DIR", "env"}, {"TNS_BUTTON_PROMPTS", "switch"}};
+    config = load(path, {}, lookUp, warnings);
+    CHECK(config.asyncShaders);
+    CHECK(config.hudScale == 60);
+    CHECK(!config.texturePacks);
+    CHECK(config.texturePackDir == "env");
+    CHECK(config.buttonPrompts == ButtonPrompts::Switch);
+    config = load(path, parse("--no-async-shaders", "--hud-scale", "110", "--texture-packs",
+                              "--texture-pack-dir=cli", "--button-prompts", "keyboard"),
+                  lookUp, warnings);
+    CHECK(!config.asyncShaders);
+    CHECK(config.hudScale == 110);
+    CHECK(config.texturePacks);
+    CHECK(config.texturePackDir == "cli");
+    CHECK(config.buttonPrompts == ButtonPrompts::Keyboard);
+    config = load(path, parse("--async-shaders", "--no-texture-packs"), lookUp, warnings);
+    CHECK(config.asyncShaders);
+    CHECK(!config.texturePacks);
+    gVariables.clear();
+    CHECK(isEqual(load(path, {}, lookUp, warnings), all));
+    CHECK(warnings.empty());
+    CHECK(!parse("--button-prompts", "wheel").error.empty());
+    CHECK(!parse("--hud-scale", "big").error.empty());
+    CHECK(!parse("--texture-pack-dir").error.empty());
+    CHECK(parse("--hud-scale=300").error.empty()); // clamped, with a warning
+}
+
 void testCommandLine() {
     const CommandLine all =
         parse("--disc", "a b.rvz", "--data-dir=files", "--res-scale", "2", "--fullscreen",
@@ -283,7 +367,10 @@ void testCommandLine() {
 
     for (const char* option : {"--disc", "--data-dir", "--config", "--res-scale", "--fullscreen",
                                "--windowed", "--controller", "--volume", "--mute", "--aspect", "--vsync",
-                               "--no-vsync", "--window-width", "--window-height", "--fps-overlay", "--help",
+                               "--no-vsync", "--window-width", "--window-height", "--fps-overlay",
+                               "--async-shaders", "--no-async-shaders", "--hud-scale",
+                               "--texture-packs", "--no-texture-packs", "--texture-pack-dir",
+                               "--button-prompts", "--help",
                                "-h"}) {
         CHECK(std::strstr(getHelpText(), option) != nullptr);
     }
@@ -370,6 +457,39 @@ void testFile() {
     CHECK(warnings.size() == 1);
 }
 
+void testList() {
+    const Config unusual = makeUnusual();
+    Config copy;
+    const auto settings = listSettings(unusual);
+    CHECK(settings.size() == 17);
+    for (const auto& [key, value] : settings) {
+        CHECK(applySetting(copy, key, value) == Applied::Yes);
+    }
+    CHECK(isEqual(copy, unusual));
+}
+
+// A line break in a path would add settings to the file.
+void testLineBreaks() {
+    for (const char* key : {"disc", "data_dir", "texture_pack_dir"}) {
+        Config config;
+        for (const char* value : {"a\nvolume = 3", "a\r\nmute = true", "a\r", "\n"}) {
+            CHECK(applySetting(config, key, value) == Applied::BadValue);
+        }
+        CHECK(isEqual(config, Config()));
+        CHECK(applySetting(config, key, "C:\\new games\\r.rvz") == Applied::Yes);
+    }
+    CHECK(!parse("--texture-pack-dir=a\nmute = true").error.empty());
+
+    gVariables = {{"TNS_TEXTURE_PACK_DIR", "a\nmute = true"}};
+    Warnings warnings;
+    CHECK(load("", {}, lookUp, warnings).texturePackDir.empty());
+    CHECK(warnings.size() == 1);
+    gVariables.clear();
+
+    CHECK(!change("texture_pack_dir", "a\nmute = true"));
+    CHECK(get().texturePackDir.empty());
+}
+
 // What the settings window does. Leaves the defaults behind, for the other tests.
 void testChanges() {
     const TempFolder folder;
@@ -410,15 +530,32 @@ void testChanges() {
     CHECK(get().discPath == "cli.rvz");
     CHECK(!hasUnsavedChanges());
 
+    // These may change at any time, the folder of the textures too
+    CHECK(change("texture_pack_dir", "packs"));
+    CHECK(get().texturePackDir == "packs");
+    CHECK(change("async_shaders", "false"));
+    CHECK(change("hud_scale", "75"));
+    CHECK(getHudScale() == 0.75f);
+    CHECK(change("hud_scale", "500")); // clamped
+    CHECK(getHudScale() == 1.25f);
+    CHECK(!change("hud_scale", "big"));
+    CHECK(getHudScale() == 1.25f);
+    CHECK(change("button_prompts", "auto"));
+
     // Resetting keeps where the game is
     resetToVanilla();
     CHECK(isVanilla());
     CHECK(get().discPath == "cli.rvz");
     CHECK(get().volume == 100);
     CHECK(get().aspect == AspectMode::Vanilla);
+    CHECK(get().asyncShaders);
+    CHECK(getHudScale() == 1.0f);
+    CHECK(get().buttonPrompts == ButtonPrompts::Original);
+    CHECK(get().texturePackDir == "packs");
     CHECK(save());
     expected = Config();
     expected.discPath = "file.rvz";
+    expected.texturePackDir = "packs";
     CHECK(isEqual(reload(), expected));
     CHECK(warnings.empty());
 
@@ -483,9 +620,12 @@ void tns_tests::testConfig() {
     testIniErrors();
     testClamping();
     testPictureSettings();
+    testPresentationSettings();
     testCommandLine();
     testPrecedence();
     testFile();
+    testList();
+    testLineBreaks();
     testChanges();
     testViewExtent();
     testAutoResolution();

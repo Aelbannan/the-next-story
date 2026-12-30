@@ -591,6 +591,103 @@ void GameUI::LoadCommonLayouts() {
     mItemAtari->SetTaskPause(1);
     mMusic = atn::D2A_Task::SetTask(this, "/data/d2anime/ui_music.d2b", 0);
     mMusic->SetTaskPause(1);
+    SetCommonHudAnchors();
+}
+
+// Those that are not here keep their size: rings and signs that fit something in the world, prompts of quick
+// reactions in the middle of the picture, messages, results and what covers the picture.
+void GameUI::SetCommonHudAnchors() {
+    using tns::hud::HudAnchor;
+    const auto set = [](auto* task, const HudAnchor& anchor) {
+        if (task != 0) {
+            task->SetHudAnchor(anchor);
+        }
+    };
+    SetPartyHudAnchors(tns::hud::PARTY_MAX_FRIENDS);
+
+    const HudAnchor basePoint = {HudAnchor::VARIABLE, 0.0f, 0.0f, "base_point"};
+    set(mHpHeal, basePoint);
+    set(mPlayerHp, basePoint);
+    for (int i = 0; i < 8; i++) {
+        set(mHp[i], basePoint);
+        set(mHpShine[i], basePoint);
+    }
+    for (atn::D2A_TaskInstance* task : mPointDown) {
+        set(task, basePoint);
+    }
+
+    const HudAnchor basePos = {HudAnchor::VARIABLE, 0.0f, 0.0f, "basePos"};
+    for (int i = 0; i < 2; i++) {
+        set(mReactionOpen[i], basePos);
+        set(mReactionLoop[i], basePos);
+        set(mReactionShine[i], basePos);
+        set(mReactionArrow[i], basePos);
+    }
+    const HudAnchor itemPosition = {HudAnchor::VARIABLE, 0.0f, 0.0f, "pos0001(1)"};
+    set(mItemPop, itemPosition);
+    set(mItemAtari, itemPosition);
+
+    // The upper edge of the button help, which is right below the panels of a full party
+    const HudAnchor bottomLeft = {HudAnchor::FIXED, 27.0f, 358.0f};
+    set(mButtonLOpen, bottomLeft);
+    set(mButtonLClose, bottomLeft);
+    set(mSeekShineOpen, bottomLeft);
+    set(mSeekShine, bottomLeft);
+    const HudAnchor bottomRight = {HudAnchor::FIXED, 613.0f, 358.0f};
+    set(mButtonROpen, bottomRight);
+    set(mButtonRClose, bottomRight);
+    set(mButtonArrow, bottomRight);
+
+    const HudAnchor boss = {HudAnchor::FIXED, 588.0f, 36.0f};
+    set(mBossFrame, boss);
+    for (atn::D2A_TaskInstance* task : mBossHp) {
+        set(task, boss);
+    }
+}
+
+void GameUI::SetPartyHudAnchors(int friends) {
+    tns::hud::HudAnchor anchor = {tns::hud::HudAnchor::FIXED, tns::hud::PARTY_X, tns::hud::PARTY_Y};
+    anchor.mMaxScale = tns::hud::getPartyMaxScale(friends);
+    const auto set = [&](PlayerInfo& info) {
+        for (atn::D2A_TaskInstance* task : {info.mHpmp, info.mTpShine, info.mLv, info.mIconHelpLoop, info.mLast,
+                                            info.mHeal, info.mIconHateLoop, info.mWindShine, info.mLvup}) {
+            if (task != 0) {
+                task->SetHudAnchor(anchor);
+            }
+        }
+    };
+    set(mPlayer);
+    for (int i = 0; i < 6; i++) {
+        set(mFriends[i]);
+        for (atn::D2A_TaskInstance* task : mOneshotDatas[i].mAnim) {
+            if (task != 0) {
+                task->SetHudAnchor(anchor);
+            }
+        }
+    }
+    mPartyHudFriends = friends;
+}
+
+void GameUI::SetBattleHudAnchors() {
+    using tns::hud::HudAnchor;
+    const HudAnchor basePoint = {HudAnchor::VARIABLE, 0.0f, 0.0f, "basePoint"};
+    for (int i = 0; i < 10; i++) {
+        mMagicPoint[i]->SetHudAnchor(basePoint);
+        mMagicSpeed[i]->SetHudAnchor(basePoint);
+        mMagicPointGiga[i]->SetHudAnchor(basePoint);
+    }
+    for (int i = 0; i < 32; i++) {
+        mOverlookInfo[i]->SetHudAnchor(basePoint);
+    }
+    mMagic3->SetHudAnchor(basePoint);
+    mLockOn->SetHudAnchor(basePoint);
+    const HudAnchor areaPoint = {HudAnchor::VARIABLE, 0.0f, 0.0f, "base_point"};
+    for (int i = 0; i < 8; i++) {
+        mOverlookSkill[i]->SetHudAnchor(areaPoint);
+    }
+    for (int i = 0; i < 4; i++) {
+        mShield[i]->SetHudAnchor(areaPoint);
+    }
 }
 
 void GameUI::LoadBattleLayouts() {
@@ -716,6 +813,7 @@ void GameUI::LoadBattleLayouts() {
     mLockOn->SetTaskPause(1);
     mArenaClear = atn::D2A_Task::SetTask(this, "/data/d2anime/arena_clear_xx.d2b", 0);
     mArenaClear->SetTaskPause(1);
+    SetBattleHudAnchors();
 }
 
 void GameUI::ReleaseBattleLayouts() {
@@ -1745,6 +1843,10 @@ void GameUI::UpdateScreen() {
         if (camera->GetMode() != GameCamera::MODE_BIRD_VIEW || MP::Manager2::Instance() != 0) {
             if (GameTask::Order() != 0 && !GameTask::Order()->GetNextSceneInfo().HasStep()) {
                 UpdateFriends(1);
+                const int friends = (int)mSortedFriends.size();
+                if (friends != mPartyHudFriends) {
+                    SetPartyHudAnchors(friends);
+                }
             }
             for (unsigned int i = 0; i < mSortedFriends.size(); i++) {
                 int index = i;

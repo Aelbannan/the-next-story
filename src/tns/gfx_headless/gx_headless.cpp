@@ -13,9 +13,13 @@
 
 #include "../gfx_common/gx_fifo.hpp"
 
+#include <tns/blocking_draws.hpp>
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+
+void tns::setDrawsBlocking(bool) {}
 
 namespace {
 

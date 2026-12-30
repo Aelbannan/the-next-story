@@ -7,6 +7,7 @@
 #include "atn/LH_Binary.h"
 #include "atn/Task.h"
 #include "atn/Vector4.h"
+#include "tns/hud_scale.hpp"
 
 namespace atn {
 
@@ -119,6 +120,8 @@ public:
     // Of the port, for a layout whose shapes cover the picture: they cover the window then, also with the setting
     // aspect. The layout must not have texts.
     void SetCoversWindow(bool covers) { mCoversWindow = covers; }
+    // Of the port, for the displays over the field and the battle: they follow the setting hud_scale.
+    void SetHudAnchor(const tns::hud::HudAnchor& anchor) { mHudAnchor = anchor; }
     void SetVisible(int visible) { mVisible = visible; }  // inlined in 0x803D022C, the name is descriptive
     bool IsFinished() const {  // inlined in ShopUpGrade::DrawUpgradePage, the name is descriptive
         float last = mData.mLastFrame;
@@ -128,6 +131,8 @@ public:
     D2A_Data mData;              // +0x48
 
 private:
+    void DrawParts();  // of the port, in the size of hud_scale
+
     LH_Binary mHandle;           // +0xF0
     int mState;                  // +0xF8
     // Names of the flags are descriptive.
@@ -142,6 +147,7 @@ private:
     int mLayer;                  // +0x108
     int mField10C;               // +0x10C, never used
     bool mCoversWindow;          // of the port
+    tns::hud::HudAnchor mHudAnchor;  // of the port
 };
 
 }  // namespace atn

@@ -233,6 +233,7 @@ set(TNS_PLATFORM_COMMON_SOURCES
 
 # What the graphics backends share
 set(TNS_GFX_COMMON_SOURCES
+    src/tns/gfx_common/button_glyphs.cpp
     src/tns/gfx_common/gx_fifo.cpp
     src/tns/gfx_common/gx_render_modes.cpp
     src/tns/gfx_common/gx_tex_obj.cpp
@@ -295,7 +296,9 @@ target_link_libraries(TheNextStory_headless PRIVATE tns_common Threads::Threads)
 enable_testing()
 add_executable(tns_tests EXCLUDE_FROM_ALL
     tests/main.cpp
+    tests/button_glyphs_test.cpp
     tests/config_test.cpp
+    tests/hud_scale_test.cpp
     tests/resolution_scale_test.cpp
     tests/save_format_test.cpp
     tests/thp_test.cpp
@@ -349,6 +352,7 @@ if (TNS_ENABLE_AURORA)
         src/tns/main_aurora.cpp
         src/tns/audio/output_sdl3.cpp
         src/tns/gfx_aurora/aurora_host.cpp
+        src/tns/gfx_aurora/button_prompts.cpp
         src/tns/gfx_aurora/input_aurora.cpp
         src/tns/gfx_aurora/screenshot.cpp
         src/tns/test_rpc/test_rpc.cpp

@@ -630,7 +630,7 @@ void DrawHelper::DrawFontU(float x, float y, float z, float w, float h, const wc
         command->mZWrite = true;
     }
     command->mAdd = add;
-    command->mMatrix = mMatrix;
+    command->mMatrix = is2D == 1 ? mTextMatrix : mMatrix;
     command->mShadowKind = shadowKind;
     command->mShadowOffset = Vector2(shadowOffsetX, shadowOffsetY);
     command->mShadowColor = shadowColor;
@@ -678,7 +678,7 @@ void DrawHelper::DrawFontSideFade(float x, float y, float z, float w, float h, c
         command->mZWrite = true;
     }
     command->mAdd = add;
-    command->mMatrix = mMatrix;
+    command->mMatrix = is2D == 1 ? mTextMatrix : mMatrix;
     command->mShadowKind = shadowKind;
     command->mShadowOffset = Vector2(shadowOffsetX, shadowOffsetY);
     command->mShadowColor = shadowColor;
@@ -1758,8 +1758,8 @@ void DrawHelper::ComDrawFont::Render(RenderManager* render) {
         GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
         GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
         GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
-        Font::instance_->mMatrix = mMatrix;
     }
+    Font::instance_->mMatrix = mMatrix;
     if (mShadowKind == SHADOW_DROP) {
         mFlags |= Font::DRAW_SHADOW;
     } else if (mShadowKind == SHADOW_OUTLINE4) {
@@ -1847,8 +1847,8 @@ void DrawHelper::ComDrawFontSideFade::Render(RenderManager* render) {
         GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
         GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
         GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
-        Font::instance_->mMatrix = mMatrix;
     }
+    Font::instance_->mMatrix = mMatrix;
     if (mShadowKind == SHADOW_DROP) {
         mFlags |= Font::DRAW_SHADOW;
     } else if (mShadowKind == SHADOW_OUTLINE4) {

@@ -49,6 +49,7 @@ python tests/scenarios/live.py stop --name <your-task>
 | Get out of events, messages and tutorials | `game.skip_events()` |
 | Wait for something | `game.wait_until({"game.busy": ""}, timeout_frames=1500)` |
 | Change a setting | `game.set_config({"aspect": "auto"})`; the values are strings |
+| Read the settings | `game.get_config()["hud_scale"]` |
 | Take a picture | `game.screenshot("/tmp/a.png")` |
 | Compare a setting | `print(compare(game, {"aspect": "vanilla"}, {"aspect": "standard"}, "/tmp/pictures", "town"))` |
 | Keep it as a scenario | `game.export("tests/scenarios/my_test.json")` |

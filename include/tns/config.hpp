@@ -1,11 +1,12 @@
 #pragma once
 
 // The settings of the PC version: tns.ini, environment variables and the command line.
-// Every default is the behavior of the Wii version.
+// Every default is the behavior of the Wii version, but for asyncShaders.
 //
 // Usable from every part of the project: only needs the standard library. All texts are UTF-8.
 
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace tns {
@@ -21,6 +22,16 @@ enum class AspectMode {
     Standard,  // the 4:3 of an old television: the picture of the Wii version, squeezed
 };
 
+// Whose buttons the menus and hints of the game show.
+enum class ButtonPrompts {
+    Original,  // those of the Wii
+    Automatic, // of the device that was used last
+    Xbox,
+    PlayStation,
+    Switch,
+    Keyboard,
+};
+
 enum class OverlayCorner { Off, TopLeft, TopRight, BottomLeft, BottomRight };
 
 // The largest multiple that is no larger than about 4K
@@ -28,6 +39,9 @@ constexpr int AUTO_RESOLUTION_SCALE = 0;
 constexpr int MIN_RES_SCALE = 1;
 constexpr int MAX_RES_SCALE = 4;
 constexpr int MAX_VOLUME = 100;
+constexpr int MIN_HUD_SCALE = 50;
+constexpr int MAX_HUD_SCALE = 125;
+constexpr int VANILLA_HUD_SCALE = 100;
 constexpr int MIN_WINDOW_SIZE = 320;
 constexpr int MAX_WINDOW_SIZE = 16384;
 
@@ -47,8 +61,19 @@ struct Config {
     int windowWidth = 1280;
     int windowHeight = 720;
     OverlayCorner fpsOverlay = OverlayCorner::Off;
+    // True: shaders that are not ready yet are compiled in the background, and what needs them is not drawn until
+    // then. False: the picture waits for them, so nothing is ever missing from it, as on the Wii.
+    bool asyncShaders = true;
+    // Size of the displays over the field and the battle, in percent
+    int hudScale = VANILLA_HUD_SCALE;
+
+    // Whether textures are replaced by .png and .dds files with the names that Dolphin gives them, and the
+    // folder of those. Empty: "texture_packs" in the folder of the user's data.
+    bool texturePacks = false;
+    std::string texturePackDir;
 
     Controller controller = Controller::Classic;
+    ButtonPrompts buttonPrompts = ButtonPrompts::Original;
 
     int volume = MAX_VOLUME; // in percent
     bool mute = false;
@@ -103,7 +128,8 @@ Config load(const std::string& path, const CommandLine& commandLine, EnvLookup l
 std::string getEnvironment(const char* name);
 
 // The settings of this process: the defaults until set() is called, which has to happen before the
-// game starts its threads. Only for the thread that runs the window, but for getViewExtent().
+// game starts its threads. Only for the thread that runs the window, but for getViewExtent() and
+// getHudScale().
 const Config& get();
 void set(const Config& config);
 
@@ -115,11 +141,14 @@ void setFile(const std::string& path, const Config& contents);
 const std::string& getFilePath();
 
 // Changes a setting now and in the file, at the next save(). False for a value that makes no sense, and
-// for the paths: the game has its files open.
+// for the paths of the game: it has its files open.
 bool change(const std::string& key, const std::string& value);
-// Everything but the paths.
+// The defaults for everything but the paths.
 void resetToVanilla();
 bool isVanilla();
+
+// Every setting by its name in tns.ini, with its value as change() takes it.
+std::vector<std::pair<std::string, std::string>> listSettings(const Config& config);
 
 bool hasUnsavedChanges();
 // True if there was nothing to save.
@@ -140,6 +169,9 @@ struct ViewExtent {
     float y = 1.0f;
 };
 ViewExtent getViewExtent();
+
+// The setting `hudScale` as a factor: exactly 1 for the size of the Wii version. For any thread.
+float getHudScale();
 
 } // namespace config
 } // namespace tns

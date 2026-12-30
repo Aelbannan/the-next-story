@@ -43,7 +43,7 @@ All Wii byte-matching, MWCC compiler, and decompilation harness tooling has been
 
 ## Settings
 
-All enhancements are off by default, so the game plays like the Wii version. Options of the command line override environment variables, which override `tns.ini`. The game makes that file on its first run, on Windows in `%APPDATA%\TheNextStory`. `TheNextStory --help` lists the options.
+All enhancements are off by default, so the game plays like the Wii version. The one exception is `async_shaders`: `--no-async-shaders` draws every object at once, as the Wii does. Options of the command line override environment variables, which override `tns.ini`. The game makes that file on its first run, on Windows in `%APPDATA%\TheNextStory`. `TheNextStory --help` lists the options.
 
 **F1**, or the Home button of a gamepad, opens the settings window. It works with keyboard, gamepad and mouse, applies changes at once and saves them to `tns.ini`.
 
@@ -57,11 +57,18 @@ All enhancements are off by default, so the game plays like the Wii version. Opt
 | `window_width`, `window_height` | `--window-width`, `--window-height` | `TNS_WINDOW_WIDTH`, `TNS_WINDOW_HEIGHT` | `1280`, `720`: size of the window at the start |
 | `fps_overlay` | `--fps-overlay` | `TNS_FPS_OVERLAY` | `off`, `top-left`, `top-right`, `bottom-left`, `bottom-right` |
 | `fullscreen` | `--fullscreen`, `--windowed` | `TNS_FULLSCREEN` | `false`, `true` |
+| `async_shaders` | `--async-shaders`, `--no-async-shaders` | `TNS_ASYNC_SHADERS` | `true`: new objects can show up a moment late, without a stutter. `false`: the game waits for their shaders |
+| `hud_scale` | `--hud-scale` | `TNS_HUD_SCALE` | `100`: size of the displays over the field and in battles in percent, `50` to `125`. Menus keep their size |
+| `texture_packs` | `--texture-packs`, `--no-texture-packs` | `TNS_TEXTURE_PACKS` | `false`, `true`: replace textures with files from a texture pack |
+| `texture_pack_dir` | `--texture-pack-dir` | `TNS_TEXTURE_PACK_DIR` | Folder of the texture packs. Empty: `texture_packs` beside the default `tns.ini` |
 | `controller` | `--controller` | `TNS_CONTROLLER` | `classic`, `nunchuk` |
+| `button_prompts` | `--button-prompts` | `TNS_BUTTON_PROMPTS` | `original` (Wii), `auto` (the device used last), `xbox`, `playstation`, `switch`, `keyboard`: the buttons in menus, hints and tutorials |
 | `volume` | `--volume` | `TNS_VOLUME` | `100` down to `0` |
 | `mute` | `--mute` | `TNS_MUTE` | `false`, `true` |
 
 `--config <path>` uses another settings file. **F11** switches between window and fullscreen, **F12** saves a screenshot in the folder `screenshots` beside the default `tns.ini`.
+
+Texture packs are made of `.png` and `.dds` files that are named as in Dolphin (`tex1_<width>x<height>_<hash>_<format>.png`), in any folder below `texture_pack_dir`. The settings window turns them on and off while the game runs, and looks for new files.
 
 Tests that play the real game are in [`tests/scenarios`](tests/scenarios/README.md).
 

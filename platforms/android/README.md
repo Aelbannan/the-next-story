@@ -90,6 +90,7 @@ All are in `Android/data/org.thenextstory/files/`. **Uninstalling the app delete
 | `disc/` | The disc image (`TNS_DISC_IMAGE`) |
 | `saves/` | Saved games (`TNS_SAVE_DIR`) |
 | `tns.ini` | The settings, made on the first run. The comments in it explain them |
+| `texture_packs/` | Texture packs, unless `texture_pack_dir` names another folder |
 | `screenshots/` | The pictures that F12 on a keyboard saves |
 | `tns.log` | The game's output in its last run |
 

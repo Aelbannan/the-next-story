@@ -14,6 +14,7 @@
 #include "atn/PostFxManager.h"
 #include "atn/RenderManager.h"
 #include "atn/StringUtil.h"
+#include "tns/hud_scale.hpp"
 #include "tns/widescreen.hpp"
 
 #include <macros.h>
@@ -152,6 +153,16 @@ void MiniMapTask::Draw() {
     atn::Vector3 rotation(front.x, 0.0f, -front.z);
     atn::DirectionToRotation(rotation);
 
+    // hud_scale: the upper right corner stays
+    const float hudScale = tns::hud::getScale();
+    const atn::Matrix3x4 drawMatrix = atn::DrawHelper::instance_->mMatrix;
+    if (hudScale != 1.0f) {
+        const atn::Vector3 corner(mParam.mX + mParam.mWidth, mParam.mY, 0.0f);
+        atn::DrawHelper::instance_->mMatrix =
+            drawMatrix * (atn::TransMatrix(corner) *
+                          (atn::ScaleMatrix(hudScale, hudScale, 1.0f) * atn::TransMatrix(corner * -1.0f)));
+    }
+
     atn::DrawHelper::instance_->DrawD2UVRotateMaskCenter(
         mParam.mX + 0.5f * mParam.mWidth, mParam.mY + 0.5f * mParam.mHeight, 10.0f, 12.0f, 12.0f,
         -(PlayerManager::instance_->GetCharaTop()->GetRotation().y - M_PI), 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f,
@@ -207,6 +218,10 @@ void MiniMapTask::Draw() {
                                                               icon.mColor.ToArgb(), &mPointTexture, &mPointMask);
             }
         }
+    }
+
+    if (hudScale != 1.0f) {
+        atn::DrawHelper::instance_->mMatrix = drawMatrix;
     }
 
     mCamera.SetProjection(atn::Camera::CAM_PROJECTION_ORTHO);
@@ -453,12 +468,16 @@ void MiniMapTask::Render(atn::RenderManager* render) {
     atn::Font::VertexPosColorUV2 vertices[4];
     float min = 0.0f;
     float max = 1.0f;
-    vertices[0].Set(atn::Vector3(mParam.mX, mParam.mY, 0.0f), 0xFFFFFFFF, atn::Vector4(min, min, 0.0f, 0.0f));
-    vertices[1].Set(atn::Vector3(mParam.mX + mParam.mWidth, mParam.mY, 0.0f), 0xFFFFFFFF,
+    tns::hud::Rect rect = {mParam.mX, mParam.mY, mParam.mWidth, mParam.mHeight};
+    if (tns::hud::getScale() != 1.0f) {
+        rect = tns::hud::scaleRect(rect, mParam.mX + mParam.mWidth, mParam.mY, tns::hud::getScale()); // as in Draw
+    }
+    vertices[0].Set(atn::Vector3(rect.x, rect.y, 0.0f), 0xFFFFFFFF, atn::Vector4(min, min, 0.0f, 0.0f));
+    vertices[1].Set(atn::Vector3(rect.x + rect.width, rect.y, 0.0f), 0xFFFFFFFF,
                     atn::Vector4(max, min, 1.0f, 0.0f));
-    vertices[2].Set(atn::Vector3(mParam.mX + mParam.mWidth, mParam.mY + mParam.mHeight, 0.0f), 0xFFFFFFFF,
+    vertices[2].Set(atn::Vector3(rect.x + rect.width, rect.y + rect.height, 0.0f), 0xFFFFFFFF,
                     atn::Vector4(max, max, 1.0f, 1.0f));
-    vertices[3].Set(atn::Vector3(mParam.mX, mParam.mY + mParam.mHeight, 0.0f), 0xFFFFFFFF,
+    vertices[3].Set(atn::Vector3(rect.x, rect.y + rect.height, 0.0f), 0xFFFFFFFF,
                     atn::Vector4(min, max, 0.0f, 1.0f));
     atn::GraphicsDevice::Order()->SetBlendEnabled(1);
     atn::DrawHelper::ComDrawTextureMask command;

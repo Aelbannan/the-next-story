@@ -14,6 +14,8 @@ SystemProfiler* gSystemProfiler;
 
 int main(int argc, char** argv) {
     tns_tests::testConfig();
+    tns_tests::testHudScale();
+    tns_tests::testButtonGlyphs();
     tns_tests::testResolutionScale();
     tns_tests::testSaveFormat();
     tns_tests::testThp();

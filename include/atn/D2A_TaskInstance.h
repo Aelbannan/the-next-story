@@ -91,6 +91,8 @@ public:
         float last = GetLastFrame();
         return mTimer >= last;
     }
+    // Of the port, see D2A_Task::SetHudAnchor.
+    void SetHudAnchor(const tns::hud::HudAnchor& anchor) { mHudAnchor = anchor; }
     void SetVisible(bool visible) { mVisible = visible; }  // inlined in CosEditProtector::Open, name descriptive
 
 private:
@@ -142,6 +144,7 @@ private:
     float mStep;                           // +0x54
     static_vector<Var, VAR_MAX> mVars;     // +0x58
     static_vector<Text, TEXT_MAX> mTexts;  // +0x1DC for <32, 8>
+    tns::hud::HudAnchor mHudAnchor;        // of the port
 };
 
 // The names of the big and the little one are in LastWorld_tools.rso; the sizes are inferred from them. The loops of

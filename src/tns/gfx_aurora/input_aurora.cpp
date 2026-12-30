@@ -6,6 +6,7 @@
 #include "../ui/tns_ui.hpp"
 #include "screenshot.hpp"
 
+#include <aurora/input.hpp>
 #include <aurora/pad.hpp>
 #include <aurora/wpad.h>
 #include <aurora/wpad.hpp>
@@ -20,6 +21,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -225,7 +227,92 @@ void handleHotkey(const SDL_KeyboardEvent& key) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// The device that was used last
+// ---------------------------------------------------------------------------
+
+constexpr int kStickThreshold = 16000; // of 32767, well above the drift of a worn stick
+
+bool s_isKeyboardLast = false; // though there is a gamepad
+
+// Of the first player; 0 without one.
+SDL_JoystickID getGamepad() {
+    const aurora::input::SourceId source = aurora::pad::port_controller(0);
+    return source != 0 ? aurora::input::gamepad_for_source(source) : 0;
+}
+
+// Whether the first player has this key for something in the game.
+bool isFirstPlayersKey(SDL_Scancode scancode) {
+    using aurora::pad::ProfileTarget;
+    for (ControlId control = 1; aurora::binding::describe_control(control) != nullptr; control++) {
+        for (const Binding& binding : aurora::pad::bindings_for_control(ProfileTarget::keyboard(0), control)) {
+            const auto* key = binding.input.control.get_if<PhysicalInput::Key>();
+            if (key != nullptr && key->scancode == scancode) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+void noteDevice(const SDL_Event& event) {
+    // With these a key is for the system, like Alt+Tab, though Tab alone is a button of the game
+    constexpr SDL_Keymod kSystemModifiers = SDL_KMOD_ALT | SDL_KMOD_GUI;
+
+    switch (event.type) {
+    case SDL_EVENT_KEY_DOWN:
+        if (!event.key.repeat && (event.key.mod & kSystemModifiers) == 0 &&
+            isFirstPlayersKey(event.key.scancode)) {
+            s_isKeyboardLast = true;
+        }
+        break;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        // The Classic Controller has nothing on the mouse
+        if (config::get().controller == config::Controller::Nunchuk && !ui::isOpen()) {
+            s_isKeyboardLast = true;
+        }
+        break;
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        if (event.gbutton.which == getGamepad()) {
+            s_isKeyboardLast = false;
+        }
+        break;
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+        if (std::abs(static_cast<int>(event.gaxis.value)) > kStickThreshold &&
+            event.gaxis.which == getGamepad()) {
+            s_isKeyboardLast = false;
+        }
+        break;
+    default:
+        break;
+    }
+}
+
 } // namespace
+
+Device getLastDevice() {
+    const SDL_JoystickID gamepad = getGamepad();
+    if (gamepad == 0) {
+        s_isKeyboardLast = false; // a gamepad that is plugged in later counts at once
+        return Device::Keyboard;
+    }
+    if (s_isKeyboardLast) {
+        return Device::Keyboard;
+    }
+    switch (SDL_GetGamepadTypeForID(gamepad)) {
+    case SDL_GAMEPAD_TYPE_PS3:
+    case SDL_GAMEPAD_TYPE_PS4:
+    case SDL_GAMEPAD_TYPE_PS5:
+        return Device::PlayStation;
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
+        return Device::Switch;
+    default:
+        return Device::Xbox;
+    }
+}
 
 void init() {
     if (s_initialized) {
@@ -250,6 +337,7 @@ void update() {
 }
 
 void noteEvent(const SDL_Event& event) {
+    noteDevice(event);
     if (event.type == SDL_EVENT_KEY_DOWN) {
         handleHotkey(event.key);
     } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&

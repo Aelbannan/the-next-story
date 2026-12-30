@@ -32,8 +32,13 @@ constexpr struct {
     {"TNS_WINDOW_WIDTH", "window_width"},
     {"TNS_WINDOW_HEIGHT", "window_height"},
     {"TNS_FPS_OVERLAY", "fps_overlay"},
+    {"TNS_ASYNC_SHADERS", "async_shaders"},
+    {"TNS_HUD_SCALE", "hud_scale"},
+    {"TNS_TEXTURE_PACKS", "texture_packs"},
+    {"TNS_TEXTURE_PACK_DIR", "texture_pack_dir"},
     {"TNS_FULLSCREEN", "fullscreen"},
     {"TNS_CONTROLLER", "controller"},
+    {"TNS_BUTTON_PROMPTS", "button_prompts"},
     {"TNS_VOLUME", "volume"},
     {"TNS_MUTE", "mute"},
 };
@@ -50,7 +55,10 @@ constexpr struct {
     {"--window-width", "window_width"},
     {"--window-height", "window_height"},
     {"--fps-overlay", "fps_overlay"},
+    {"--hud-scale", "hud_scale"},
+    {"--texture-pack-dir", "texture_pack_dir"},
     {"--controller", "controller"},
+    {"--button-prompts", "button_prompts"},
     {"--volume", "volume"},
 };
 
@@ -65,12 +73,18 @@ constexpr struct {
     {"--mute", "mute", "true"},
     {"--vsync", "vsync", "true"},
     {"--no-vsync", "vsync", "false"},
+    {"--async-shaders", "async_shaders", "true"},
+    {"--no-async-shaders", "async_shaders", "false"},
+    {"--texture-packs", "texture_packs", "true"},
+    {"--no-texture-packs", "texture_packs", "false"},
 };
 
 // By their values
 constexpr const char* ASPECT_NAMES[] = {"vanilla", "auto", "ultrawide", "standard"};
 constexpr const char* CORNER_NAMES[] = {"off", "top-left", "top-right", "bottom-left",
                                         "bottom-right"};
+constexpr const char* PROMPT_NAMES[] = {"original", "auto", "xbox", "playstation", "switch",
+                                        "keyboard"};
 
 // SCGetAspectRatio says 16:9
 constexpr float WII_ASPECT = 16.0f / 9.0f;
@@ -92,17 +106,23 @@ State& state() {
     return sState.get();
 }
 
-// For getViewExtent, which other threads call
+// For getViewExtent and getHudScale, which other threads call
 std::atomic<AspectMode> gAspectMode{AspectMode::Vanilla};
 std::atomic<float> gRuntimeAspect{WII_ASPECT};
 
-void publish() { gAspectMode.store(state().config.aspect, std::memory_order_relaxed); }
+std::atomic<int> gHudScale{VANILLA_HUD_SCALE};
 
-// All settings of the Wii version, with the paths of `config`.
+void publish() {
+    gAspectMode.store(state().config.aspect, std::memory_order_relaxed);
+    gHudScale.store(state().config.hudScale, std::memory_order_relaxed);
+}
+
+// The defaults, with the paths of `config`.
 Config makeVanilla(const Config& config) {
     Config vanilla;
     vanilla.discPath = config.discPath;
     vanilla.dataDir = config.dataDir;
+    vanilla.texturePackDir = config.texturePackDir;
     return vanilla;
 }
 
@@ -167,7 +187,10 @@ Applied parseName(const std::string& text, const char* const (&names)[N], Enum& 
     return Applied::BadValue;
 }
 
-bool isPath(const std::string& key) { return key == "disc" || key == "data_dir"; }
+// The game has the files of these open
+bool isGamePath(const std::string& key) { return key == "disc" || key == "data_dir"; }
+
+bool isPath(const std::string& key) { return isGamePath(key) || key == "texture_pack_dir"; }
 
 bool startsComment(char c) { return c == ';' || c == '#'; }
 
@@ -206,6 +229,7 @@ const char* getControllerName(Controller controller) {
 // The number that a setting has now, to show what replaced one that is out of range.
 std::string getNumber(const Config& config, const std::string& key) {
     return std::to_string(key == "volume"          ? config.volume
+                          : key == "hud_scale"     ? config.hudScale
                           : key == "window_width"  ? config.windowWidth
                           : key == "window_height" ? config.windowHeight
                                                    : config.resScale);
@@ -248,6 +272,10 @@ bool readFile(const std::string& path, std::string& text) {
 } // namespace
 
 Applied applySetting(Config& config, const std::string& key, const std::string& value) {
+    // A line break would add settings to the file
+    if (isPath(key) && value.find_first_of("\r\n") != std::string::npos) {
+        return Applied::BadValue;
+    }
     if (key == "disc") {
         config.discPath = value;
         return Applied::Yes;
@@ -280,6 +308,19 @@ Applied applySetting(Config& config, const std::string& key, const std::string& 
     if (key == "fps_overlay") {
         return parseName(value, CORNER_NAMES, config.fpsOverlay);
     }
+    if (key == "async_shaders") {
+        return parseBool(value, config.asyncShaders);
+    }
+    if (key == "hud_scale") {
+        return parseInt(value, MIN_HUD_SCALE, MAX_HUD_SCALE, config.hudScale);
+    }
+    if (key == "texture_packs") {
+        return parseBool(value, config.texturePacks);
+    }
+    if (key == "texture_pack_dir") {
+        config.texturePackDir = value;
+        return Applied::Yes;
+    }
     if (key == "fullscreen") {
         return parseBool(value, config.fullscreen);
     }
@@ -292,6 +333,10 @@ Applied applySetting(Config& config, const std::string& key, const std::string& 
             }
         }
         return Applied::BadValue;
+    }
+    if (key == "button_prompts") {
+        return parseName(toLower(value) == "automatic" ? "auto" : value, PROMPT_NAMES,
+                         config.buttonPrompts);
     }
     if (key == "volume") {
         return parseInt(value, 0, MAX_VOLUME, config.volume);
@@ -433,14 +478,28 @@ const char* getHelpText() {
            "  --vsync, --no-vsync             whether to wait for the screen (default: vsync)\n"
            "  --fps-overlay <corner>          frames per second: top-left, top-right, bottom-left,\n"
            "                                  bottom-right or off (default)\n"
+           "  --async-shaders, --no-async-shaders\n"
+           "                                  whether objects may show up late while their shaders\n"
+           "                                  compile (default), or the game waits for them\n"
+           "  --hud-scale <50..125>           size of the displays over the field in percent\n"
+           "                                  (default: 100)\n"
+           "  --texture-packs, --no-texture-packs\n"
+           "                                  whether to replace textures with .png and .dds files\n"
+           "                                  that are named as in Dolphin (default: not)\n"
+           "  --texture-pack-dir <path>       directory of those files (default: texture_packs beside\n"
+           "                                  the default tns.ini)\n"
            "  --controller <classic|nunchuk>  controller that the game sees (default: classic)\n"
+           "  --button-prompts <original|auto|xbox|playstation|switch|keyboard>\n"
+           "                                  buttons in menus and hints (default: original); auto:\n"
+           "                                  those of the device used last\n"
            "  --volume <0..100>               volume in percent (default: 100)\n"
            "  --mute                          no sound\n"
            "  --help, -h                      show this text\n"
            "\n"
            "Environment variables: TNS_DISC_IMAGE, TNS_DATA_DIR, TNS_RES_SCALE, TNS_ASPECT,\n"
            "TNS_FULLSCREEN, TNS_WINDOW_WIDTH, TNS_WINDOW_HEIGHT, TNS_VSYNC, TNS_FPS_OVERLAY,\n"
-           "TNS_CONTROLLER, TNS_VOLUME and TNS_MUTE.\n"
+           "TNS_ASYNC_SHADERS, TNS_HUD_SCALE, TNS_TEXTURE_PACKS, TNS_TEXTURE_PACK_DIR,\n"
+           "TNS_CONTROLLER, TNS_BUTTON_PROMPTS, TNS_VOLUME and TNS_MUTE.\n"
            "\n"
            "Options override environment variables, which override tns.ini.\n"
            "\n"
@@ -450,7 +509,7 @@ const char* getHelpText() {
 
 std::string toIni(const Config& config) {
     std::string text;
-    text += "; Settings of The Next Story. The defaults play like the Wii version.\n"
+    text += "; Settings of The Next Story. The defaults play like the Wii version, but for async_shaders.\n"
             "; Delete this file to get the defaults back.\n"
             "\n"
             "[paths]\n"
@@ -478,10 +537,23 @@ std::string toIni(const Config& config) {
     text += "; Frames per second: off (default), top-left, top-right, bottom-left or bottom-right.\n";
     text += std::string("fps_overlay = ") + CORNER_NAMES[static_cast<size_t>(config.fpsOverlay)] +
             "\n";
+    text += "; Compile new shaders in the background: true (default) leaves objects out until theirs are\n"
+            "; ready. false always shows every object, as on the Wii, but can stutter the first time.\n";
+    text += std::string("async_shaders = ") + getBoolName(config.asyncShaders) + "\n";
+    text += "; Size of the displays over the field and the battle in percent: 50 to 125 (default: 100).\n";
+    text += "hud_scale = " + std::to_string(config.hudScale) + "\n";
+    text += "; Replace textures with .png and .dds files named as in Dolphin: true or false (default).\n";
+    text += std::string("texture_packs = ") + getBoolName(config.texturePacks) + "\n";
+    text += "; Directory of those files. Empty: texture_packs, beside the default tns.ini.\n";
+    text += "texture_pack_dir = " + quotePath(config.texturePackDir) + "\n";
     text += "\n"
             "[input]\n"
             "; Controller that the game sees: classic (default) or nunchuk.\n";
     text += std::string("controller = ") + getControllerName(config.controller) + "\n";
+    text += "; Buttons in menus and hints: original (default, those of the Wii), auto (of the device used\n"
+            "; last), xbox, playstation, switch or keyboard.\n";
+    text += std::string("button_prompts = ") + PROMPT_NAMES[static_cast<size_t>(config.buttonPrompts)] +
+            "\n";
     text += "\n"
             "[audio]\n"
             "; In percent: 0 to 100 (default).\n";
@@ -556,7 +628,7 @@ void setFile(const std::string& path, const Config& contents) {
 const std::string& getFilePath() { return state().filePath; }
 
 bool change(const std::string& key, const std::string& value) {
-    if (isPath(key)) {
+    if (isGamePath(key)) {
         return false;
     }
     const Applied applied = applySetting(state().config, key, value);
@@ -577,6 +649,23 @@ void resetToVanilla() {
 }
 
 bool isVanilla() { return toIni(get()) == toIni(makeVanilla(get())); }
+
+std::vector<std::pair<std::string, std::string>> listSettings(const Config& config) {
+    std::vector<std::pair<std::string, std::string>> settings;
+    const std::string text = toIni(config);
+    for (size_t pos = 0; pos < text.size();) {
+        const size_t end = std::min(text.find('\n', pos), text.size());
+        const std::string line = text.substr(pos, end - pos);
+        pos = end + 1;
+        const size_t equals = line.find(" =");
+        if (line.empty() || startsComment(line[0]) || line[0] == '[' || equals == std::string::npos) {
+            continue;
+        }
+        const std::string key = line.substr(0, equals);
+        settings.emplace_back(key, parseValue(key, trim(line.substr(equals + 2))));
+    }
+    return settings;
+}
 
 bool hasUnsavedChanges() { return state().isUnsaved; }
 
@@ -605,6 +694,8 @@ int getResolutionScale(int resScale, int windowWidth, int windowHeight) {
     }
     return scale;
 }
+
+float getHudScale() { return static_cast<float>(gHudScale.load(std::memory_order_relaxed)) / 100.0f; }
 
 void setRuntimeAspect(float aspect) {
     if (std::isfinite(aspect) && aspect > 0.0f) {

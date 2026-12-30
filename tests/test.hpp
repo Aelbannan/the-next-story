@@ -7,8 +7,10 @@ namespace tns_tests {
 
 inline int gFailures = 0;
 
-// Of config_test.cpp, resolution_scale_test.cpp, save_format_test.cpp and thp_test.cpp
+// Of config_test.cpp, button_glyphs_test.cpp, hud_scale_test.cpp, resolution_scale_test.cpp, save_format_test.cpp and thp_test.cpp
 void testConfig();
+void testHudScale();
+void testButtonGlyphs();
 void testResolutionScale();
 void testSaveFormat();
 void testThp();

@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace tns {
 namespace aurora_host {
@@ -20,6 +21,17 @@ bool pollEvents();
 // False while there is nothing to draw to.
 bool beginFrame();
 void endFrame();
+// --- Texture packs. Only for the thread that runs the window. ---
+
+// Where they are if the setting "texture_pack_dir" is empty. UTF-8. Before start().
+void setDefaultTexturePackDir(const std::string& path);
+// The folder that is used now. Empty if there is none.
+std::string getTexturePackDir();
+// How many textures of the game the packs have replacements for. 0 while they are off.
+size_t getTexturePackSize();
+// Looks for new and removed files with the next frame.
+void requestTexturePackReload();
+
 // Saves the settings and closes the window and the audio device.
 void shutdown();
 [[noreturn]] void shutdownAndExit(int code);
@@ -45,6 +57,8 @@ void configureVideo(const void* renderMode);
 void initGraphics();
 // Waits until Aurora has read everything that the commands so far refer to.
 void drawDone();
+// For tns/blocking_draws.hpp.
+void setDrawsBlocking(bool blocking);
 
 void write8(uint8_t value);
 void write16(uint16_t value);

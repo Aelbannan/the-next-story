@@ -9,6 +9,7 @@
 #include "atn/IRenderLayer.h"
 #include "atn/MemoryManager.h"
 #include "atn/RenderManager.h"
+#include "tns/blocking_draws.hpp"
 #include "tns/widescreen.hpp"
 
 atn::VideoTHP* gVideoTHP;
@@ -137,7 +138,10 @@ void VideoTHP::Render(RenderManager* render) {
         }
     }
     tns::widescreen::toFrameBuffer(x, y, width, height, (float)screenWidth, (float)screenHeight);
-    mFrame = THPSimpleDrawCurrentFrame(&device->mRenderMode, x, y, width, height);
+    {
+        const tns::BlockingDraws blockingDraws;  // or the first pictures are missing
+        mFrame = THPSimpleDrawCurrentFrame(&device->mRenderMode, x, y, width, height);
+    }
     GXDrawDone();
     RenderManager::instance_->GetLayer(RenderManager::LAYER_2D_OBJECT)->Begin();
 }

@@ -138,6 +138,7 @@ tests.
 | `{"cmd": "step", "frames": 8, "buttons": ["a"], "lstick": [0, 1], "rstick": [0, 0]}` | after these frames |
 | `{"cmd": "wait_until", "until": {"game.title_menu": true}, "timeout_frames": 3600}` | when it holds, or with an error |
 | `{"cmd": "screenshot", "path": "/tmp/out.png", "timeout_frames": 600}` | when the file is written |
+| `{"cmd": "get_config"}` | at once, with all settings in `config` and the number of replaced textures in `texture_pack_size` |
 | `{"cmd": "set_config", "key": "aspect", "value": "auto"}` | at once |
 | `{"cmd": "jump", "map": "dg008_01", "position": [0, 20, -540], "yaw": 90, "chapter": 102000, "timeout_frames": 3600}` | when the leader stands there, or with an error |
 | `{"cmd": "set_chapter", "value": 102000}` | at once |

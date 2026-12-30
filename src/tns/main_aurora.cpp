@@ -90,8 +90,8 @@ void loadConfig(const tns::config::CommandLine& commandLine, const char* userPat
     tns::disc::setDataFolder(config.dataDir.c_str());
 }
 
-// The folder that "screenshots" goes in, with a separator at its end.
-std::string getScreenshotParent(const char* userPath) {
+// The folder that "screenshots" and "texture_packs" go in, with a separator at its end.
+std::string getUserFolder(const char* userPath) {
 #ifdef __ANDROID__
     // The user cannot reach the other one. This is where the activity keeps tns.ini and the saves.
     if (const char* external = SDL_GetAndroidExternalStoragePath()) {
@@ -223,7 +223,11 @@ int main(int argc, char* argv[]) {
     // Never freed: Aurora copies it, and the process ends with it
     const char* dataPath = SDL_GetPrefPath(nullptr, "TheNextStory");
     loadConfig(commandLine, dataPath);
-    tns::screenshot::setUserDirectory(getScreenshotParent(dataPath));
+    const std::string userFolder = getUserFolder(dataPath);
+    tns::screenshot::setUserDirectory(userFolder);
+    if (!userFolder.empty()) {
+        tns::aurora_host::setDefaultTexturePackDir(userFolder + "texture_packs");
+    }
 
     AuroraConfig config = {};
     config.appName = "The Next Story";

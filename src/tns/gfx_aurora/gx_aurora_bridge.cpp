@@ -11,6 +11,7 @@
 #include <revolution/VI.h>
 
 #include <tns/arena.hpp>
+#include <tns/blocking_draws.hpp>
 #include <tns/memory_writes.hpp>
 
 #include <algorithm>
@@ -18,6 +19,8 @@
 #include <cstring>
 
 namespace host = tns::aurora_host;
+
+void tns::setDrawsBlocking(bool blocking) { host::setDrawsBlocking(blocking); }
 
 namespace {
 

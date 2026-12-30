@@ -374,6 +374,10 @@ class Session:
         self.steps.append({"play_event": event, **allowed})
         return reply
 
+    def get_config(self):
+        """All settings by their names in tns.ini, as texts."""
+        return self.request({"cmd": "get_config"})["config"]
+
     def set_config(self, settings):
         """Changes settings while the game runs. `settings` is like {"aspect": "auto"}."""
         reply = None

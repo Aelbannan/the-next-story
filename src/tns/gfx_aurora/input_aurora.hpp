@@ -40,8 +40,13 @@ void init();
 // Once a frame, before its events are handled.
 void update();
 
-// The hotkeys. For every event, on the thread that runs the window.
+// The hotkeys, and what getLastDevice needs. For every event, on the thread that runs the window.
 void noteEvent(const SDL_Event& event);
+
+// What the first player used last. A gamepad has the name of the console whose buttons it has.
+// Only for the thread that runs the window, as noteEvent changes it there without a lock.
+enum class Device { Keyboard, Xbox, PlayStation, Switch };
+Device getLastDevice();
 
 // Input for test_rpc, on top of what the devices report.
 struct Override {

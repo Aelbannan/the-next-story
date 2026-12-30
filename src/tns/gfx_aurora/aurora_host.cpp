@@ -4,6 +4,7 @@
 #include "../../../include/tns/config.hpp"
 #include "../audio/audio_output.hpp"
 #include "aurora_abi.hpp"
+#include "button_prompts.hpp"
 #include "input_aurora.hpp"
 #include "resolution_scale.hpp"
 #include "screenshot.hpp"
@@ -17,9 +18,13 @@
 #include <aurora/gfx.h>
 #include <aurora/gfx.hpp>
 #include <dolphin/gx.h>
+#include <dolphin/gx/GXAurora.h>
 #include <dolphin/vi.h>
 #include <revolution/kpad.h>
 #include <revolution/wpad.h>
+
+// After dolphin/gx.h, whose types it uses
+#include <aurora/texture.hpp>
 
 #include <backends/imgui_impl_wgpu.h>
 #include <imgui.h>
@@ -30,9 +35,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 TNS_CHECK_SHARED_ABI();
@@ -90,6 +97,35 @@ uint32_t getMaxFrameBufferSize() {
 bool s_vsyncAllowed = true;
 std::optional<bool> s_requestedFullscreen;
 
+std::string s_defaultTexturePackDir;
+bool s_reloadTexturePacks = false;
+aurora::texture::ReplacementGroup s_texturePacks;
+
+// Files that are named as in Dolphin, in any folder below. Aurora creates the folder.
+void updateTexturePacks() {
+    aurora::texture::unregister_replacements(s_texturePacks);
+    s_texturePacks = {};
+    const std::string directory = getTexturePackDir();
+    if (config::get().texturePacks && !directory.empty()) {
+        s_texturePacks = aurora::texture::load_replacement_directory(
+            std::filesystem::path(reinterpret_cast<const char8_t*>(directory.c_str())));
+    }
+}
+
+bool s_drawsWait = false; // Aurora's default
+
+int s_blockingDepth = 0; // how many scopes of tns/blocking_draws.hpp there are
+
+// Whether a draw waits for its shader, or is left out until that is ready. A command of the graphics FIFO, so only
+// within a frame.
+void updateDrawsBlocking() {
+    const bool wait = s_blockingDepth > 0 || !config::get().asyncShaders;
+    if (wait != s_drawsWait) {
+        AuroraSetDrawsBlocking(wait);
+        s_drawsWait = wait;
+    }
+}
+
 // What applySettings last passed on
 struct Applied {
     int resScale;
@@ -98,6 +134,8 @@ struct Applied {
     bool mute;
     int windowWidth;
     int windowHeight;
+    bool texturePacks;
+    std::string texturePackDir;
 };
 std::optional<Applied> s_applied;
 
@@ -132,7 +170,8 @@ void applySettings() {
     ui::applyChanges();
     const config::Config& config = config::get();
     const Applied wanted = {config.resScale,  config.vsync && s_vsyncAllowed, config.volume,
-                            config.mute,      config.windowWidth,             config.windowHeight};
+                            config.mute,      config.windowWidth,             config.windowHeight,
+                            config.texturePacks, getTexturePackDir()};
 
     if (s_window.width != 0 && s_window.height != 0) {
         config::setRuntimeAspect(static_cast<float>(s_window.width) /
@@ -153,6 +192,14 @@ void applySettings() {
     if (!s_applied || s_applied->volume != wanted.volume || s_applied->mute != wanted.mute) {
         audio::updateOutputVolume();
     }
+    // Between frames, so that no picture is drawn with half of them
+    const bool hadTexturePacks = s_applied && s_applied->texturePacks;
+    if (hadTexturePacks != wanted.texturePacks ||
+        (wanted.texturePacks &&
+         (s_reloadTexturePacks || !s_applied || s_applied->texturePackDir != wanted.texturePackDir))) {
+        updateTexturePacks();
+    }
+    s_reloadTexturePacks = false;
     s_applied = wanted;
 
     if (s_requestedFullscreen) {
@@ -469,6 +516,7 @@ bool pollEvents() {
         }
     }
     applySettings();
+    button_prompts::update();
     return open && !ui::wantsQuit();
 }
 
@@ -476,6 +524,7 @@ bool beginFrame() {
     if (!aurora_begin_frame()) {
         return false;
     }
+    updateDrawsBlocking();
     ui::draw();
     return true;
 }
@@ -505,9 +554,23 @@ PictureSize getPictureSize() {
     return {s_window.width, s_window.height, size.width, size.height};
 }
 
+void setDefaultTexturePackDir(const std::string& path) { s_defaultTexturePackDir = path; }
+
+std::string getTexturePackDir() {
+    const std::string& path = config::get().texturePackDir;
+    return path.empty() ? s_defaultTexturePackDir : path;
+}
+
+size_t getTexturePackSize() { return s_texturePacks.registrations.size(); }
+
+void requestTexturePackReload() { s_reloadTexturePacks = true; }
+
 void shutdown() {
     ui::shutdown();
     audio::shutdown(); // before SDL_Quit takes the device away
+    button_prompts::shutdown();
+    aurora::texture::unregister_replacements(s_texturePacks);
+    s_texturePacks = {};
 
     gfx::synchronize();
     gfx::unregister_draw_type(s_blitType);
@@ -541,6 +604,15 @@ void configureVideo(const void* renderMode) {
 void initGraphics() { GXInit(nullptr, 0); }
 
 void drawDone() { GXDrawDone(); }
+
+void setDrawsBlocking(bool blocking) {
+    if (blocking) {
+        s_blockingDepth++;
+    } else if (s_blockingDepth > 0) {
+        s_blockingDepth--;
+    }
+    updateDrawsBlocking();
+}
 
 void write8(uint8_t value) { GXCmd1u8(value); }
 void write16(uint16_t value) { GXCmd1u16(value); }

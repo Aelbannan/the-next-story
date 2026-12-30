@@ -595,7 +595,8 @@ void disconnect() {
 }
 
 // With the state, unless the request made no sense. An empty `error` stands for success.
-void reply(const std::string& error, bool withState = true) {
+// `extra` is an object whose members the reply gets as well.
+void reply(const std::string& error, bool withState = true, Json extra = Json::object()) {
     Json result = Json::object();
     result.add("ok", Json(error.empty()));
     if (!error.empty()) {
@@ -603,6 +604,9 @@ void reply(const std::string& error, bool withState = true) {
     }
     if (s_hasId) {
         result.add("id", s_id);
+    }
+    for (auto& member : extra.members) {
+        result.members.push_back(std::move(member));
     }
     if (withState) {
         Json state = getState();
@@ -883,6 +887,15 @@ void handle(const std::string& line) {
             s_capture = CaptureStep::Wanted;
             startActivity(Activity::Screenshot, frames);
         }
+    } else if (command == "get_config") {
+        Json settings = Json::object();
+        for (auto& [key, value] : config::listSettings(config::get())) {
+            settings.add(key.c_str(), Json(std::move(value)));
+        }
+        Json extra = Json::object();
+        extra.add("config", std::move(settings));
+        extra.add("texture_pack_size", Json(static_cast<uint32_t>(aurora_host::getTexturePackSize())));
+        reply("", true, std::move(extra));
     } else if (command == "set_config") {
         const Json* key = request.find("key");
         const Json* value = request.find("value");

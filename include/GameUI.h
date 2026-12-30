@@ -394,6 +394,10 @@ public:
     void InitMindows();       // 0x803CFC78, name descriptive, fills the debug folder
     void LoadCommonLayouts();  // 0x803D022C, name descriptive, loads the layouts that are always there
     void LoadBattleLayouts();  // 0x803D0B20, name descriptive
+    // Of the port: what stays in its place when hud_scale changes the size of these layouts
+    void SetCommonHudAnchors();
+    void SetPartyHudAnchors(int friends);  // whenever their number changes
+    void SetBattleHudAnchors();
     void ReleaseBattleLayouts();  // 0x803D11B4, name descriptive, releases them
     int IsLoadingLayouts();   // 0x803D1574, name descriptive, is something still loading
     void StopCommonLayouts();  // 0x803D164C, name descriptive, stops the layouts of LoadCommonLayouts
@@ -743,6 +747,7 @@ public:
     atn::static_vector<CharaSortParam, 32> mCharaSortParams;  // +0x2788
     atn::Color mOnCursor;                                     // +0x288C, debug label "OnCursor"
     atn::Color mOnCursorShadow;                               // +0x289C, debug label "OnCursorShadow"
+    int mPartyHudFriends = -1;                                // of the port, see SetPartyHudAnchors
 };
 
 #endif  // GAMEUI_H

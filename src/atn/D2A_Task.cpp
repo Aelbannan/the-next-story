@@ -159,7 +159,7 @@ void D2A_Task::Draw() {
             mData.Draw();
             DrawHelper::instance_->mMatrix = matrix;
         } else {
-            mData.Draw();
+            DrawParts();
         }
         if (D2A_Manager::instance_ != 0) {
             D2A_Manager::instance_->mDrawTask = 0;
@@ -176,6 +176,33 @@ void D2A_Task::UpdateParts() {
     }
 }
 
+void D2A_Task::DrawParts() {
+    using tns::hud::HudAnchor;
+    const float scale = MIN(tns::hud::getScale(), mHudAnchor.mMaxScale);
+    if (mHudAnchor.mType == HudAnchor::NONE || scale == 1.0f) {
+        mData.Draw();
+        return;
+    }
+    Vector3 anchor(mHudAnchor.mX, mHudAnchor.mY, 0.0f);
+    if (mHudAnchor.mType == HudAnchor::VARIABLE) {
+        const d2a::VarPos* position =
+            mHudAnchor.mVariable != 0 ? mData.mVars.GetVariablePos(mHudAnchor.mVariable) : 0;
+        if (position == 0) {
+            mData.Draw();
+            return;
+        }
+        anchor.Set(position->mValues[0], position->mValues[1], 0.0f);
+    }
+    const Matrix3x4 matrix = DrawHelper::instance_->mMatrix;
+    const Matrix3x4 textMatrix = DrawHelper::instance_->mTextMatrix;
+    const Matrix3x4 change = TransMatrix(anchor) * (ScaleMatrix(scale, scale, 1.0f) * TransMatrix(anchor * -1.0f));
+    DrawHelper::instance_->mMatrix = matrix * change;
+    DrawHelper::instance_->mTextMatrix = textMatrix * change;
+    mData.Draw();
+    DrawHelper::instance_->mMatrix = matrix;
+    DrawHelper::instance_->mTextMatrix = textMatrix;
+}
+
 void D2A_Task::DrawLayout(int asDrawTask) {
     if (mLoaded == 0) {
         return;
@@ -184,7 +211,7 @@ void D2A_Task::DrawLayout(int asDrawTask) {
         D2A_Manager::instance_->mDrawTask = this;
     }
     UpdateParts();
-    mData.Draw();
+    DrawParts();
     if (D2A_Manager::instance_ != 0 && asDrawTask != 0) {
         D2A_Manager::instance_->mDrawTask = 0;
     }

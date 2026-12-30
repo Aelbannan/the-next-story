@@ -520,6 +520,10 @@ constexpr Choice kCorners[] = {{"Off", "off"},
 constexpr Choice kControllers[] = {{"Classic Controller", "classic"},
                                    {"Wii Remote + Nunchuk", "nunchuk"}};
 
+constexpr Choice kButtonPrompts[] = {{"Original (Vanilla)", "original"}, {"Automatic", "auto"},
+                                     {"Xbox", "xbox"},                   {"PlayStation", "playstation"},
+                                     {"Switch", "switch"},               {"Keyboard", "keyboard"}};
+
 void windowSizeRow(const config::Config& c) {
     const config::Config vanilla;
     const bool isFullscreen = host::isFullscreen();
@@ -590,7 +594,30 @@ void drawDisplay(const config::Config& c) {
     toggleRow("VSync", "Shows each picture with a refresh of the display. Avoids tearing.", "vsync", c.vsync,
               true);
 
+    heading("Graphics");
+    toggleRow("Async Shaders",
+              "New objects can show up a moment late, but do not make the game stutter. Off waits for them, so "
+              "that none is ever missing from the picture.",
+              "async_shaders", c.asyncShaders, true);
+    toggleRow("Texture Packs", "Replaces textures with .png and .dds files that are named as in Dolphin (tex1_...).",
+              "texture_packs", c.texturePacks, false);
+    const std::string directory = host::getTexturePackDir();
+    if (c.texturePacks) {
+        const size_t count = host::getTexturePackSize();
+        std::snprintf(text, sizeof(text), count == 1 ? "%zu texture" : "%zu textures", count);
+    } else {
+        std::snprintf(text, sizeof(text), "Off");
+    }
+    infoValueRow("texture_pack_size", "Loaded Textures",
+                 directory.empty() ? "There is no folder for them." : directory.c_str(), text, kDim);
+    if (actionRow("texture_pack_reload", "Reload Texture Packs", "Looks for new and removed files in the folder.",
+                  "Reload", false, directory.empty() || !c.texturePacks)) {
+        host::requestTexturePackReload();
+    }
+
     heading("Overlay");
+    percentRow("HUD Size", "Of the displays over the field and in battles. Menus keep their size.", "hud_scale",
+               c.hudScale, config::MAX_HUD_SCALE, config::MIN_HUD_SCALE, config::VANILLA_HUD_SCALE);
     cycleRow("FPS Overlay", "Shows how many pictures the game finishes per second.", "fps_overlay", kCorners,
              static_cast<int>(c.fpsOverlay));
 }
@@ -657,6 +684,9 @@ void drawInput(const config::Config& c) {
     heading("Controller");
     cycleRow("Controller", "Which controller the game sees. Takes effect at once, as if it was plugged in.",
              "controller", kControllers, static_cast<int>(c.controller));
+    cycleRow("Button Prompts",
+             "Whose buttons menus and hints show. Automatic follows the device that you used last.",
+             "button_prompts", kButtonPrompts, static_cast<int>(c.buttonPrompts));
 
     heading("Mapping");
     if (c.controller == config::Controller::Nunchuk) {
@@ -681,8 +711,8 @@ void drawAudio(const config::Config& c) {
 
 void drawActions(const config::Config&) {
     heading("Settings");
-    if (actionRow("reset", "Reset to Vanilla", "Sets everything here back to how the Wii version is.",
-                  "Reset", false, config::isVanilla() && !host::isFullscreen())) {
+    if (actionRow("reset", "Reset to Vanilla",
+                  "Sets everything here back to how the Wii version is, but for Async Shaders, which are on.", "Reset", false, config::isVanilla() && !host::isFullscreen())) {
         reset();
     }
     heading("Game");

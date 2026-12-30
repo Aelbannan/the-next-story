@@ -12,6 +12,7 @@
 //   {"cmd": "step", "frames": 8, "buttons": ["a"], "lstick": [0, 1], "rstick": [0, 0]}
 //   {"cmd": "wait_until", "until": {"game.title_menu": true, "frame": {"ge": 100}}, "timeout_frames": 3600}
 //   {"cmd": "screenshot", "path": "/tmp/out.png", "timeout_frames": 600}
+//   {"cmd": "get_config"}
 //   {"cmd": "set_config", "key": "aspect", "value": "auto"}
 //   {"cmd": "jump", "map": "dg008_01", "position": [0, 0, 0], "yaw": 90, "chapter": 102000, "timeout_frames": 3600}
 //   {"cmd": "set_chapter", "value": 102000}
