@@ -19,6 +19,7 @@
 #endif
 #include "../recording/recorder.hpp"
 #include "../ui/tns_ui.hpp"
+#include "../update/update_checker.hpp"
 #ifdef TNS_HAS_TEST_RPC
 #include "../test_rpc/test_rpc.hpp"
 #endif
@@ -675,6 +676,7 @@ std::string getRecordingDir() {
 
 void shutdown() {
     ui::shutdown();
+    update::shutdown();
     audio::shutdown(); // before SDL_Quit takes the device away
     button_prompts::shutdown();
     aurora::texture::unregister_replacements(s_texturePacks);

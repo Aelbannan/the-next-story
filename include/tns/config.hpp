@@ -134,6 +134,9 @@ struct Config {
     // Of videos, which F9 starts and stops. No larger than the game's picture.
     int recordingHeight = 1080; // 720, 1080 or 1440
     RecordingQuality recordingQuality = RecordingQuality::Normal;
+
+    // Asks GitHub for a newer release when the game starts. Without it the game never uses the network by itself.
+    bool checkForUpdates = false;
 };
 
 using Warnings = std::vector<std::string>;
@@ -146,6 +149,7 @@ struct CommandLine {
 
     std::string configPath; // empty without --config
     bool help = false;
+    bool version = false;
     std::vector<Setting> settings;
     Warnings warnings;
     std::string error; // not empty if the command line is wrong

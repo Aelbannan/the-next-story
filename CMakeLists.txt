@@ -308,6 +308,8 @@ add_executable(tns_tests EXCLUDE_FROM_ALL
     tests/resolution_scale_test.cpp
     tests/save_format_test.cpp
     tests/thp_test.cpp
+    tests/update_checker_test.cpp
+    src/tns/update/update_checker.cpp
     $<TARGET_OBJECTS:tns_game>
     $<TARGET_OBJECTS:tns_atn>
     $<TARGET_OBJECTS:tns_nw4r>
@@ -316,7 +318,7 @@ add_executable(tns_tests EXCLUDE_FROM_ALL
     ${TNS_PLATFORM_COMMON_SOURCES}
     ${TNS_HEADLESS_BACKEND_SOURCES}
 )
-target_link_libraries(tns_tests PRIVATE tns_common Threads::Threads)
+target_link_libraries(tns_tests PRIVATE tns_common Threads::Threads $<$<PLATFORM_ID:Windows>:winhttp>)
 add_test(NAME tns_tests COMMAND tns_tests)
 
 # ---------------------------------------------------------------------------
@@ -384,6 +386,7 @@ if (TNS_ENABLE_AURORA)
         $<$<BOOL:${WIN32}>:src/tns/gfx_aurora/timer_win32.cpp>
         src/tns/test_rpc/test_rpc.cpp
         src/tns/ui/tns_ui.cpp
+        src/tns/update/update_checker.cpp
         ${TNS_UI_FONT_SOURCE}
     )
     target_compile_definitions(tns_aurora_host PUBLIC TNS_HAS_TEST_RPC=1)
@@ -394,6 +397,7 @@ if (TNS_ENABLE_AURORA)
     if (WIN32)
         target_link_libraries(tns_aurora_host PRIVATE
             ws2_32 # test_rpc.cpp
+            winhttp # update_checker.cpp
             mfplat mfreadwrite mfuuid ole32 # encoder_win32.cpp
         )
         if (MSVC)

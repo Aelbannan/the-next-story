@@ -3,10 +3,17 @@ name: Build
 on:
   push:
     branches: [main]
+    # A release: v and the version in the file VERSION. GitHub ignores paths-ignore for tags.
+    tags: ['v*']
     paths-ignore: ['**.md', LICENSE]
   pull_request:
     paths-ignore: ['**.md', LICENSE]
   workflow_dispatch:
+    inputs:
+      release:
+        description: Publish a release with the version in the file VERSION, and make its tag
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -16,8 +23,52 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    outputs:
+      # v and the version
+      tag: ${{ steps.version.outputs.tag }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v6
+
+      # The builds take their version from the same file. Ends the run before they start if it is wrong.
+      - name: Read the file VERSION
+        id: version
+        env:
+          RELEASE_INPUT: ${{ inputs.release }}
+        run: |
+          # Without the spaces and line breaks around it, as CMake and Gradle read it
+          version="$(< VERSION)"
+          version="${version#"${version%%[![:space:]]*}"}"
+          version="${version%"${version##*[![:space:]]}"}"
+          tag="v$version"
+          number='(0|[1-9][0-9]*)'
+          if [[ ! "$tag" =~ ^v$number\.$number\.$number(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo "::error file=VERSION::'${tag#v}' is not a version like 1.2.3 or 1.2.3-rc1"
+            exit 1
+          fi
+          release=false
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/tags/* ]]; then
+            release=true
+            if [[ "$GITHUB_REF_NAME" != "$tag" ]]; then
+              echo "::error file=VERSION::The tag is $GITHUB_REF_NAME, but the file VERSION says ${tag#v}"
+              exit 1
+            fi
+          elif [[ "$RELEASE_INPUT" == true ]]; then
+            release=true
+            if [[ -n "$(git ls-remote origin "refs/tags/$tag")" ]]; then
+              echo "::error file=VERSION::$tag exists already. Put the next version into the file VERSION."
+              exit 1
+            fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+
   macos:
     name: macOS arm64
+    needs: version
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v6
@@ -60,6 +111,7 @@ jobs:
 
   linux:
     name: Linux x64
+    needs: version
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -107,6 +159,7 @@ jobs:
 
   windows:
     name: Windows x64
+    needs: version
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v6
@@ -152,6 +205,7 @@ jobs:
 
   android:
     name: Android arm64 APK
+    needs: version
     runs-on: ubuntu-24.04
     env:
       # Keep in step with platforms/android/app/build.gradle
@@ -207,3 +261,50 @@ jobs:
           name: TheNextStory-android-arm64
           path: platforms/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    # Waits for the macOS job to end, but does not need it to succeed: GitHub sometimes has no runner for it.
+    # Running that job again also runs this one, which then adds its file.
+    if: >-
+      !cancelled() && needs.version.outputs.release == 'true' &&
+      needs.linux.result == 'success' && needs.windows.result == 'success' && needs.android.result == 'success'
+    needs: [version, macos, linux, windows, android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      # One file for each platform, with the version in its name
+      - name: Collect the files
+        run: |
+          mkdir release
+          macos=artifacts/TheNextStory-macos-arm64/TheNextStory-macos-arm64.tar.gz
+          if [[ -f "$macos" ]]; then
+            cp "$macos" "release/TheNextStory-$TAG-macos-arm64.tar.gz"
+          else
+            echo "::warning::This release has no macOS build. Run the failed job again to add it."
+          fi
+          cp artifacts/TheNextStory-linux-x64/TheNextStory-linux-x64.tar.gz \
+            "release/TheNextStory-$TAG-linux-x64.tar.gz"
+          (cd artifacts/TheNextStory-windows-x64 &&
+            zip -r "$GITHUB_WORKSPACE/release/TheNextStory-$TAG-windows-x64.zip" .)
+          cp artifacts/TheNextStory-android-arm64/app-debug.apk \
+            "release/TheNextStory-$TAG-android-arm64.apk"
+          ls -l release
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          # Where the tag is made if the workflow was started by hand
+          target_commitish: ${{ github.sha }}
+          files: release/*
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          # Such as v1.0.0-rc1. The game's update check does not see these.
+          prerelease: ${{ contains(env.TAG, '-') }}

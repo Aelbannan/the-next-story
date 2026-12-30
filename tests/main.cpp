@@ -24,6 +24,7 @@ int main(int argc, char** argv) {
     tns_tests::testResolutionScale();
     tns_tests::testSaveFormat();
     tns_tests::testThp();
+    tns_tests::testUpdateChecker();
     for (int i = 1; i < argc; i++) {
         tns_tests::testMovie(argv[i]);
     }

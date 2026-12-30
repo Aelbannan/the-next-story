@@ -40,6 +40,7 @@ DEFAULT_CONFIG = {
     "vsync": "false",
     "controller": "classic",
     "mute": "true",
+    "check_for_updates": "false",
 }
 
 INPUT_KEYS = {"buttons", "lstick", "rstick"}

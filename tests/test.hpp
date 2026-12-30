@@ -19,6 +19,7 @@ void testRecordingTimeline();
 void testResolutionScale();
 void testSaveFormat();
 void testThp();
+void testUpdateChecker();
 // Decodes a movie, or all in a folder, of the disc that TNS_DISC_IMAGE or TNS_DATA_DIR gives.
 void testMovie(const char* path);
 

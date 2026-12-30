@@ -55,7 +55,8 @@ bool isEqual(const Config& a, const Config& b) {
            a.fullscreen == b.fullscreen && a.controller == b.controller && a.volume == b.volume &&
            a.mute == b.mute && a.aspect == b.aspect && a.vsync == b.vsync &&
            a.frameRate == b.frameRate && a.recordingHeight == b.recordingHeight &&
-           a.recordingQuality == b.recordingQuality && a.windowWidth == b.windowWidth && a.windowHeight == b.windowHeight &&
+           a.recordingQuality == b.recordingQuality && a.checkForUpdates == b.checkForUpdates &&
+           a.windowWidth == b.windowWidth && a.windowHeight == b.windowHeight &&
            a.fpsOverlay == b.fpsOverlay && a.asyncShaders == b.asyncShaders &&
            a.hudScale == b.hudScale && a.texturePacks == b.texturePacks &&
            a.texturePackDir == b.texturePackDir && a.buttonPrompts == b.buttonPrompts &&
@@ -83,6 +84,7 @@ Config makeUnusual() {
     config.frameRate = tns::config::FrameRate::Uncapped;
     config.recordingHeight = 1440;
     config.recordingQuality = RecordingQuality::High;
+    config.checkForUpdates = true;
     config.windowWidth = 2560;
     config.windowHeight = 1080;
     config.fpsOverlay = OverlayCorner::BottomLeft;
@@ -143,6 +145,7 @@ void testDefaults() {
     CHECK(config.frameRate == tns::config::FrameRate::Vanilla);
     CHECK(config.recordingHeight == 1080);
     CHECK(config.recordingQuality == RecordingQuality::Normal);
+    CHECK(!config.checkForUpdates); // nobody is asked without the player's consent
     CHECK(config.windowWidth == 1280);
     CHECK(config.windowHeight == 720);
     CHECK(config.fpsOverlay == OverlayCorner::Off);
@@ -502,6 +505,18 @@ void testCommandLine() {
     CHECK(parse().error.empty());
     CHECK(parse("--help").help);
     CHECK(parse("-h").help);
+    CHECK(!all.version);
+    CHECK(parse("--version").version);
+    CHECK(parse("--version").error.empty());
+
+    applyCommandLine(config, parse("--check-for-updates"), warnings);
+    CHECK(config.checkForUpdates);
+    applyCommandLine(config, parse("--no-check-for-updates"), warnings);
+    CHECK(!config.checkForUpdates);
+    gVariables = {{"TNS_CHECK_FOR_UPDATES", "1"}};
+    applyEnvironment(config, lookUp, warnings);
+    CHECK(config.checkForUpdates);
+    gVariables.clear();
     CHECK(parse("--disc=--odd.rvz").error.empty());
     CHECK(!parse("--disc").error.empty());
     CHECK(!parse("--disc=").error.empty());
@@ -527,7 +542,8 @@ void testCommandLine() {
                                "--anisotropic-filtering", "--ambient-occlusion", "--per-pixel-lighting",
                                "--no-per-pixel-lighting", "--lod-distance", "--draw-distance", "--glow",
                                "--sharpening", "--picture-brightness", "--picture-contrast",
-                               "--picture-saturation", "--help",
+                               "--picture-saturation", "--check-for-updates", "--no-check-for-updates",
+                               "--version", "--help",
                                "-h"}) {
         CHECK(std::strstr(getHelpText(), option) != nullptr);
     }
@@ -618,7 +634,7 @@ void testList() {
     const Config unusual = makeUnusual();
     Config copy;
     const auto settings = listSettings(unusual);
-    CHECK(settings.size() == 32);
+    CHECK(settings.size() == 33);
     for (const auto& [key, value] : settings) {
         CHECK(applySetting(copy, key, value) == Applied::Yes);
     }
@@ -698,6 +714,8 @@ void testChanges() {
     CHECK(!change("hud_scale", "big"));
     CHECK(getHudScale() == 1.25f);
     CHECK(change("button_prompts", "auto"));
+    CHECK(change("check_for_updates", "true"));
+    CHECK(get().checkForUpdates);
 
     // Resetting keeps where the game is
     resetToVanilla();
@@ -706,6 +724,7 @@ void testChanges() {
     CHECK(get().volume == 100);
     CHECK(get().aspect == AspectMode::Vanilla);
     CHECK(get().asyncShaders);
+    CHECK(!get().checkForUpdates);
     CHECK(getHudScale() == 1.0f);
     CHECK(get().buttonPrompts == ButtonPrompts::Original);
     CHECK(get().texturePackDir == "packs");

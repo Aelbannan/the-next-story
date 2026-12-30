@@ -77,6 +77,7 @@ All enhancements are off by default, so the game plays like the Wii version. The
 | `mute` | `--mute` | `TNS_MUTE` | `false`, `true` |
 | `recording_height` | `--recording-height` | `TNS_RECORDING_HEIGHT` | `1080`, `720`, `1440`: lines of a video, never more than the game's picture has |
 | `recording_quality` | `--recording-quality` | `TNS_RECORDING_QUALITY` | `normal`, `high`: files are twice as large |
+| `check_for_updates` | `--check-for-updates`, `--no-check-for-updates` | `TNS_CHECK_FOR_UPDATES` | `false`, `true`: ask GitHub for a newer release at every start |
 
 `--config <path>` uses another settings file. **F9** starts and stops a video of the game (MP4, in the folder `recordings` beside the default `tns.ini`; Windows and macOS), **F11** switches between window and fullscreen, **F12** saves a screenshot in the folder `screenshots` beside the default `tns.ini`.
 
@@ -91,9 +92,23 @@ A video (**F9**) has the picture and the sound of the game, without the settings
 
 Texture packs are made of `.png` and `.dds` files that are named as in Dolphin (`tex1_<width>x<height>_<hash>_<format>.png`), in any folder below `texture_pack_dir`. The settings window turns them on and off while the game runs, and looks for new files.
 
+The game only uses the network to look for a new version, and only if you turn on `check_for_updates` or choose **Check Now** in the tab **About** of the settings. It then asks GitHub for the latest release of this repository, and nothing is downloaded or installed. Linux needs the program `curl` for that. The Android version cannot look by itself, but opens the page with the releases. With `--test-rpc` the game never asks. `TheNextStory --version` shows the version.
+
 Tests that play the real game are in [`tests/scenarios`](tests/scenarios/README.md).
 
 For Android see [`platforms/android/README.md`](platforms/android/README.md).
+
+---
+
+## Releases
+
+The file [`VERSION`](VERSION) has the version of every build. To release one, commit and push the new version, then push a tag with the same version and a `v` in front, or the workflow fails:
+
+```sh
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+GitHub Actions builds and tests all platforms, and publishes a release with a file for each. Running the workflow **Build** by hand with `release` checked does the same and makes the tag itself. A version like `1.0.0-rc1` becomes a prerelease, which `check_for_updates` does not report.
 
 ---
 

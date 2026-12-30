@@ -12,6 +12,9 @@
 #include "test_rpc/test_rpc.hpp"
 #endif
 #include "ui/tns_ui.hpp"
+#include "update/update_checker.hpp"
+
+#include <tns_version.h>
 
 #include <aurora/aurora.h>
 #include <aurora/main.h>
@@ -39,6 +42,8 @@
 extern "C" int tns_game_main();
 
 namespace {
+
+constexpr const char* kVersion = "The Next Story v" TNS_VERSION_STRING " (" TNS_GIT_HASH ")";
 
 const char* getLevelName(AuroraLogLevel level) {
     switch (level) {
@@ -194,6 +199,7 @@ int main(int argc, char* argv[]) {
 #endif
     const tns::config::CommandLine commandLine = tns::config::parseCommandLine(argc, argv);
     if (commandLine.help) {
+        std::printf("%s\n\n", kVersion);
         std::fputs(tns::config::getHelpText(), stdout);
 #ifdef TNS_HAS_TEST_RPC
         std::fputs("\nFor tests: --test-rpc <port> lets a program on this computer control the game.\n",
@@ -201,15 +207,21 @@ int main(int argc, char* argv[]) {
 #endif
         return EXIT_SUCCESS;
     }
+    if (commandLine.version) {
+        std::printf("%s\n", kVersion);
+        return EXIT_SUCCESS;
+    }
     if (!commandLine.error.empty()) {
         std::fprintf(stderr, "TheNextStory: %s\n\n%s", commandLine.error.c_str(),
                      tns::config::getHelpText());
         return EXIT_FAILURE;
     }
+    std::printf("[tns] %s\n", kVersion);
 
 #ifdef TNS_HAS_TEST_RPC
     // Before the window opens, so that a client can be there from the first frame on
     if (!testRpcEndpoint.empty()) {
+        tns::update::forbid(); // whatever the settings are
         std::string error;
         if (!tns::test_rpc::start(testRpcEndpoint,
                                   {&getWindowSize, &beginCapture, &finishCapture, &cancelCapture},
@@ -255,6 +267,9 @@ int main(int argc, char* argv[]) {
     const AuroraInfo info = aurora_initialize(argc, argv, &config);
     tns::aurora_host::start(info.windowSize.native_fb_width, info.windowSize.native_fb_height);
     tns::ui::start();
+    if (tns::config::get().checkForUpdates) {
+        tns::update::checkNow();
+    }
 
     // SCGetAspectRatio says 16:9, so the game's 640x448 picture is anamorphic. It is drawn as large as
     // the window; aurora_host::copyDisplay gives it its shape.

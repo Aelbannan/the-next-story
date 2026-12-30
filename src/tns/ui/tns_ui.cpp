@@ -11,12 +11,15 @@
 #include "../gfx_aurora/aurora_host.hpp"
 #include "../gfx_aurora/screenshot.hpp"
 #include "../recording/recorder.hpp"
+#include "../update/update_checker.hpp"
 
 #include <tns_version.h>
 
 #include <imgui.h>
 
+#include <SDL3/SDL_error.h>
 #include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_misc.h>
 
 #include <algorithm>
 #include <atomic>
@@ -46,6 +49,8 @@ constexpr std::chrono::milliseconds kFpsWindow{1000};
 constexpr std::chrono::milliseconds kFpsUpdate{250};
 // How long the end of a video is shown
 constexpr std::chrono::seconds kRecordingNoteTime{6};
+// How long the banner of a new version is shown
+constexpr std::chrono::seconds kBannerTime{20};
 
 constexpr float kTextSize = 17.5f;
 constexpr float kSmallTextSize = 15.0f;
@@ -97,6 +102,9 @@ float s_frameMs = 0.0f;
 uint32_t s_recordingsEnded = 0;
 std::optional<Clock::time_point> s_recordingEnded; // while that is shown
 
+bool s_updateDismissed = false;
+std::optional<Clock::time_point> s_bannerShown; // for the first time
+
 ImVec4 withAlpha(ImVec4 color, float alpha) {
     color.w = alpha;
     return color;
@@ -135,6 +143,17 @@ void reset() {
 void changeFullscreen(bool fullscreen) {
     change("fullscreen", fullscreen ? "true" : "false");
     host::requestFullscreen(fullscreen);
+}
+
+// Only pages with releases of this project: an address may come from the network.
+void openUrl(const std::string& url) {
+    if (url != update::kReleasesPage && !update::isReleasePage(url)) {
+        std::fprintf(stderr, "[ui] not a page of this project: %s\n", url.c_str());
+        return;
+    }
+    if (!SDL_OpenURL(url.c_str())) {
+        std::fprintf(stderr, "[ui] cannot open %s: %s\n", url.c_str(), SDL_GetError());
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -837,6 +856,47 @@ void drawActions(const config::Config&) {
     }
 }
 
+void drawAbout(const config::Config& c) {
+    heading(kVersion);
+    infoValueRow("releases_url", "Releases Page", update::kReleasesPage, "GitHub", kDim);
+
+    heading("Updates");
+    if (!update::isSupported()) {
+        if (actionRow("open_releases", "Updates", "The Android version cannot look for updates itself.",
+                      "Open Releases")) {
+            openUrl(update::kReleasesPage);
+        }
+        return;
+    }
+    toggleRow("Check for Updates",
+              "Asks GitHub for a newer version at every start. While this is off, the game only uses the network for Check Now.",
+              "check_for_updates", c.checkForUpdates, false);
+
+    const update::Status status = update::getStatus();
+    const bool checking = status.state == update::State::Checking;
+    const char* statusDesc = "Nothing is downloaded or installed automatically.";
+    std::string statusText;
+    ImVec4 statusCol = kDim;
+    switch (status.state) {
+    case update::State::Idle: statusText = "Not checked yet"; break;
+    case update::State::Checking: statusText = "Checking..."; break;
+    case update::State::UpToDate: statusText = "Up to date"; statusCol = kLimeGlow; break;
+    case update::State::Available: statusText = "Update available: v" + status.version; statusCol = kCyan; break;
+    case update::State::NoRelease: statusText = "No release yet"; break;
+    case update::State::Failed: statusText = "Failed: " + status.error; statusCol = kRedHovered; break;
+    }
+    infoValueRow("update_status", "Update Status", statusDesc, statusText.c_str(), statusCol);
+    if (actionRow("check_now", "Check for New Version", statusDesc, checking ? "Checking..." : "Check Now",
+                  false, checking || !update::isAllowed())) {
+        update::checkNow();
+    }
+    if (status.state == update::State::Available) {
+        if (actionRow("open_release", "Download Page", status.url.c_str(), "Open Release")) {
+            openUrl(status.url);
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Settings window
 // ---------------------------------------------------------------------------
@@ -853,6 +913,7 @@ constexpr TabDef kTabs[] = {
     {"Audio", &drawAudio},
     {"Recording", &drawRecording},
     {"Actions", &drawActions},
+    {"About", &drawAbout},
 };
 constexpr int kTabCount = static_cast<int>(std::size(kTabs));
 
@@ -1211,6 +1272,46 @@ bool drawRecordingNote() {
     return true;
 }
 
+// Not while the settings are open, which show the same. False if there is nothing to tell.
+bool drawUpdateBanner(float top) {
+    if (s_open || s_updateDismissed) {
+        return false;
+    }
+    const update::Status status = update::getStatus();
+    if (status.state != update::State::Available) {
+        return false;
+    }
+    if (!s_bannerShown) {
+        s_bannerShown = Clock::now();
+    } else if (Clock::now() - *s_bannerShown >= kBannerTime) {
+        s_updateDismissed = true;
+        return false;
+    }
+    ImGui::SetNextWindowPos({ImGui::GetIO().DisplaySize.x / 2.0f, top + 12.0f}, ImGuiCond_Always,
+                            {0.5f, 0.0f});
+    ImGui::SetNextWindowBgAlpha(0.88f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {14.0f, 8.0f});
+    if (ImGui::Begin("##update", nullptr,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                         ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing |
+                         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(kGold, "Update available: v%s", status.version.c_str());
+        ImGui::SameLine();
+        if (ImGui::Button("Open Release")) {
+            openUrl(status.url);
+            s_updateDismissed = true;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Dismiss")) {
+            s_updateDismissed = true;
+        }
+    }
+    ImGui::End();
+    ImGui::PopStyleVar();
+    return true;
+}
+
 // ---------------------------------------------------------------------------
 // Style
 // ---------------------------------------------------------------------------
@@ -1359,7 +1460,8 @@ void draw() {
         drawFps(corner, top);
     }
     const bool recordingNote = drawRecordingNote();
-    s_visible = s_menuBarShown || s_open || recordingNote || corner != config::OverlayCorner::Off;
+    const bool updateBanner = drawUpdateBanner(top);
+    s_visible = s_menuBarShown || s_open || recordingNote || updateBanner || corner != config::OverlayCorner::Off;
 
     if (config::hasUnsavedChanges() && Clock::now() - s_lastChange >= kSaveDelay) {
         save();

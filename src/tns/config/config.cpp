@@ -57,6 +57,7 @@ constexpr struct {
     {"TNS_MUTE", "mute"},
     {"TNS_RECORDING_HEIGHT", "recording_height"},
     {"TNS_RECORDING_QUALITY", "recording_quality"},
+    {"TNS_CHECK_FOR_UPDATES", "check_for_updates"},
 };
 
 // Options with a value.
@@ -109,6 +110,8 @@ constexpr struct {
     {"--no-per-pixel-lighting", "per_pixel_lighting", "false"},
     {"--texture-packs", "texture_packs", "true"},
     {"--no-texture-packs", "texture_packs", "false"},
+    {"--check-for-updates", "check_for_updates", "true"},
+    {"--no-check-for-updates", "check_for_updates", "false"},
 };
 
 // By their values
@@ -514,6 +517,9 @@ Applied applySetting(Config& config, const std::string& key, const std::string& 
     if (key == "recording_quality") {
         return parseName(value, RECORDING_QUALITY_NAMES, config.recordingQuality);
     }
+    if (key == "check_for_updates") {
+        return parseBool(value, config.checkForUpdates);
+    }
     return Applied::UnknownKey;
 }
 
@@ -577,6 +583,10 @@ CommandLine parseCommandLine(int argc, const char* const* argv) {
         const std::string argument = argv[i];
         if (argument == "--help" || argument == "-h") {
             result.help = true;
+            continue;
+        }
+        if (argument == "--version") {
+            result.version = true;
             continue;
         }
         if (argument.compare(0, 2, "--") != 0) {
@@ -709,6 +719,10 @@ const char* getHelpText() {
            "                                  lines of the videos that F9 records (default: 1080)\n"
            "  --recording-quality <normal|high>\n"
            "                                  high makes files twice as large (default: normal)\n"
+           "  --check-for-updates, --no-check-for-updates\n"
+           "                                  whether to ask GitHub for a newer release at the start\n"
+           "                                  (default: not); nothing is downloaded or installed\n"
+           "  --version                       show the version\n"
            "  --help, -h                      show this text\n"
            "\n"
            "Environment variables: TNS_DISC_IMAGE, TNS_DATA_DIR, TNS_RES_SCALE, TNS_ASPECT,\n"
@@ -719,7 +733,7 @@ const char* getHelpText() {
            "TNS_LOD_DISTANCE, TNS_DRAW_DISTANCE, TNS_GLOW, TNS_SHARPENING,\n"
            "TNS_PICTURE_BRIGHTNESS, TNS_PICTURE_CONTRAST, TNS_PICTURE_SATURATION,\n"
            "TNS_TEXTURE_PACKS, TNS_TEXTURE_PACK_DIR, TNS_CONTROLLER, TNS_BUTTON_PROMPTS,\n"
-           "TNS_VOLUME and TNS_MUTE.\n"
+           "TNS_VOLUME, TNS_MUTE and TNS_CHECK_FOR_UPDATES.\n"
            "\n"
            "Options override environment variables, which override tns.ini.\n"
            "\n"
@@ -820,6 +834,11 @@ std::string writeSettings(const Config& config, int preset) {
     text += "; normal (default) or high, with files twice as large.\n";
     text += std::string("recording_quality = ") +
             RECORDING_QUALITY_NAMES[static_cast<size_t>(config.recordingQuality)] + "\n";
+    text += "\n"
+            "[updates]\n"
+            "; Ask GitHub for a newer release at every start: true or false (default). Nothing is downloaded\n"
+            "; or installed.\n";
+    text += std::string("check_for_updates = ") + getBoolName(config.checkForUpdates) + "\n";
     return text;
 }
 
