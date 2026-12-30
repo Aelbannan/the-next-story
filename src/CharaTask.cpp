@@ -5182,7 +5182,8 @@ void CharaTask::EquipArms(int kind, int id, int slot) {
         int player = db::GetPlayerTypeFromCharaId(mCharaId);
         if (0 <= player && player < 7 && mArms.size() < 2 && kind == 0) {
             int number = MP::Manager2::instance_->GetPlayerWeapon(this, slot);
-            if (number >= 0) {
+            // The number may come from another console.
+            if (number >= 0 && GetArmsParam(0, number % 1000) != 0) {
                 if (number >= 1000 && GetArmsParam(0, number) == 0) {
                     db::CreateUpgradeItem(db::GetItem(GetItemIdByWeapon(GetArmsParam(0, number % 1000))),
                                           number / 1000);
@@ -5229,6 +5230,9 @@ void CharaTask::ReplaceArms(int index, int kind, int id) {
 void CharaTask::EquipSpecialArms(int kind, int id, int notify) {
     RemoveSpecialArms(0);
     Arms* arms = CreateArms(kind, id, 0, this, 0);
+    if (arms == 0) {
+        return;  // the number may come from another console
+    }
     mTempArms = arms;
     arms->mUseNum = 5;
     arms->mIsUseLimited = 1;
@@ -5402,8 +5406,10 @@ void CharaTask::EquipProtector(int kind, int number, int hide) {
     if (kind < EquipParam::CATEGORY_SHIELD) {
         if (MP::Manager2::instance_ != 0) {
             int player = db::GetPlayerTypeFromCharaId(mCharaId);
-            if (0 <= player && player < 7 && MP::Manager2::instance_->GetPlayerProtector(this, kind) != 0) {
-                MP::Equip* info = MP::Manager2::instance_->GetPlayerProtector(this, kind);
+            MP::Equip* info = MP::Manager2::instance_->GetPlayerProtector(this, kind);
+            // The number may come from another console.
+            if (0 <= player && player < 7 && info != 0 && info->mNumber >= 0 &&
+                db::GetEquipParam(kind, info->mNumber % 1000) != 0) {
                 number = info->mNumber;
                 if (number >= 1000 && db::GetEquipParam(kind, number) == 0) {
                     db::CreateUpgradeItem(db::GetItem(db::GetItemIdByArmor(db::GetEquipParam(kind, number % 1000))),

@@ -31,7 +31,7 @@ const char* CryptMP::GetKey() {
     int offset = 0;
     mKey[idx] = '\0';
 
-    unsigned int key = DWC_GetLastMatchingType();
+    unsigned int key = tns::dwc::GetLastMatchingType();
     for (int i = 0; i < GetKeySize() / 4; i++, offset += 4) {
         unsigned int* block = (unsigned int*)(mKey + offset);
         *block ^= key;
@@ -71,14 +71,20 @@ int CryptMP::VerifyChecksum(char* buffer, int size) {
     if (ManagerMP::Instance() == 0) {
         return 0;
     }
+    // The data come from another console: no message may go beyond them, nor the checksum behind the end.
+    atn::net::PacketPack* pack = ManagerMP::Instance()->GetPacketPack();
     char* cursor = buffer;
     for (;;) {
-        if (ManagerMP::Instance()->GetPacketPack()->ReadMessage(&cursor, 0) ==
-            ManagerMP::Instance()->GetPacketPack()->GetEndId()) {
-            break;
-        }
-        if (cursor - buffer > size) {
+        int rest = size - (int)(cursor - buffer);
+        if (rest < 3) {
             return 0;
+        }
+        atn::net::FuncMessage* message = pack->GetMessage(*cursor);
+        if (message != 0 && rest < (int)sizeof(atn::net::FuncMessageRecord) + message->GetPayloadSize() + 3) {
+            return 0;
+        }
+        if (pack->ReadMessage(&cursor, 0) == pack->GetEndId()) {
+            break;
         }
     }
     cursor++;

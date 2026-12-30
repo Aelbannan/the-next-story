@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
 
 namespace tns {
 namespace config {
@@ -57,6 +58,9 @@ constexpr struct {
     {"TNS_MUTE", "mute"},
     {"TNS_RECORDING_HEIGHT", "recording_height"},
     {"TNS_RECORDING_QUALITY", "recording_quality"},
+    {"TNS_MULTIPLAYER_MODE", "multiplayer_mode"},
+    {"TNS_MULTIPLAYER_HOST", "multiplayer_host"},
+    {"TNS_MULTIPLAYER_PORT", "multiplayer_port"},
     {"TNS_CHECK_FOR_UPDATES", "check_for_updates"},
 };
 
@@ -91,6 +95,9 @@ constexpr struct {
     {"--volume", "volume"},
     {"--recording-height", "recording_height"},
     {"--recording-quality", "recording_quality"},
+    {"--mp-mode", "multiplayer_mode"},
+    {"--mp-host", "multiplayer_host"},
+    {"--mp-port", "multiplayer_port"},
 };
 
 // Options without one.
@@ -118,6 +125,7 @@ constexpr struct {
 constexpr const char* ASPECT_NAMES[] = {"vanilla", "auto", "ultrawide", "standard"};
 constexpr const char* FRAME_RATE_NAMES[] = {"vanilla", "60", "uncapped"};
 constexpr const char* RECORDING_QUALITY_NAMES[] = {"normal", "high"};
+constexpr const char* MULTIPLAYER_MODE_NAMES[] = {"off", "lan", "direct"};
 constexpr const char* ANTI_ALIASING_NAMES[] = {"off", "fxaa", "smaa"};
 constexpr const char* ANISOTROPIC_FILTERING_NAMES[] = {"off", "8x", "16x"};
 constexpr const char* AMBIENT_OCCLUSION_NAMES[] = {"off", "standard", "gtao"};
@@ -129,6 +137,9 @@ constexpr const char* PROMPT_NAMES[] = {"original", "auto", "xbox", "playstation
 // SCGetAspectRatio says 16:9
 constexpr float WII_ASPECT = 16.0f / 9.0f;
 constexpr float ULTRAWIDE_ASPECT = 21.0f / 9.0f;
+
+// Of the names of the DNS
+constexpr size_t MAX_HOST_LENGTH = 253;
 
 // About 4K: 2560x1440 is not to get four times as many pixels, but the borders of a window do not count
 constexpr double MAX_AUTO_PIXELS = 3840.0 * 2160.0 * 1.125;
@@ -164,9 +175,19 @@ std::atomic<int> gPictureBrightness{VANILLA_PICTURE_COLOR};
 std::atomic<int> gPictureContrast{VANILLA_PICTURE_COLOR};
 std::atomic<int> gPictureSaturation{VANILLA_PICTURE_COLOR};
 
+std::mutex gMultiplayerMutex;
+Multiplayer& multiplayer() {
+    static NeverDestroyed<Multiplayer> sMultiplayer;
+    return sMultiplayer.get();
+}
+
 void publish() {
     constexpr auto RELAXED = std::memory_order_relaxed;
     const Config& config = state().config;
+    {
+        const std::lock_guard<std::mutex> lock(gMultiplayerMutex);
+        multiplayer() = config.multiplayer;
+    }
     gAspectMode.store(config.aspect, RELAXED);
     gFrameRate.store(config.frameRate, RELAXED);
     gHudScale.store(config.hudScale, RELAXED);
@@ -283,6 +304,14 @@ std::string formatFactor(float value) {
         text += std::to_string(hundredths % 10);
     }
     return text;
+}
+
+// An IPv4 address or a name. Not whether it exists.
+bool isHostName(const std::string& text) {
+    return text.size() <= MAX_HOST_LENGTH && std::all_of(text.begin(), text.end(), [](char c) {
+               return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' ||
+                      c == '-' || c == '_';
+           });
 }
 
 // Sets `out` to the value whose name is `text`.
@@ -517,6 +546,20 @@ Applied applySetting(Config& config, const std::string& key, const std::string& 
     if (key == "recording_quality") {
         return parseName(value, RECORDING_QUALITY_NAMES, config.recordingQuality);
     }
+    if (key == "multiplayer_mode") {
+        return parseName(value, MULTIPLAYER_MODE_NAMES, config.multiplayer.mode);
+    }
+    if (key == "multiplayer_host") {
+        const std::string host = trim(value);
+        if (!isHostName(host)) {
+            return Applied::BadValue;
+        }
+        config.multiplayer.host = host;
+        return Applied::Yes;
+    }
+    if (key == "multiplayer_port") {
+        return parseInt(value, MIN_MULTIPLAYER_PORT, MAX_MULTIPLAYER_PORT, config.multiplayer.port);
+    }
     if (key == "check_for_updates") {
         return parseBool(value, config.checkForUpdates);
     }
@@ -719,6 +762,11 @@ const char* getHelpText() {
            "                                  lines of the videos that F9 records (default: 1080)\n"
            "  --recording-quality <normal|high>\n"
            "                                  high makes files twice as large (default: normal)\n"
+           "  --mp-mode <off|lan|direct>      multiplayer without Nintendo's servers (default: off):\n"
+           "                                  lan finds rooms in the local network, direct the one\n"
+           "                                  at --mp-host\n"
+           "  --mp-host <address>             IPv4 address or name of the player with the room\n"
+           "  --mp-port <1024..65535>         UDP port of the rooms (default: 45200)\n"
            "  --check-for-updates, --no-check-for-updates\n"
            "                                  whether to ask GitHub for a newer release at the start\n"
            "                                  (default: not); nothing is downloaded or installed\n"
@@ -733,7 +781,8 @@ const char* getHelpText() {
            "TNS_LOD_DISTANCE, TNS_DRAW_DISTANCE, TNS_GLOW, TNS_SHARPENING,\n"
            "TNS_PICTURE_BRIGHTNESS, TNS_PICTURE_CONTRAST, TNS_PICTURE_SATURATION,\n"
            "TNS_TEXTURE_PACKS, TNS_TEXTURE_PACK_DIR, TNS_CONTROLLER, TNS_BUTTON_PROMPTS,\n"
-           "TNS_VOLUME, TNS_MUTE and TNS_CHECK_FOR_UPDATES.\n"
+           "TNS_VOLUME, TNS_MUTE, TNS_MULTIPLAYER_MODE, TNS_MULTIPLAYER_HOST,\n"
+           "TNS_MULTIPLAYER_PORT and TNS_CHECK_FOR_UPDATES.\n"
            "\n"
            "Options override environment variables, which override tns.ini.\n"
            "\n"
@@ -834,6 +883,17 @@ std::string writeSettings(const Config& config, int preset) {
     text += "; normal (default) or high, with files twice as large.\n";
     text += std::string("recording_quality = ") +
             RECORDING_QUALITY_NAMES[static_cast<size_t>(config.recordingQuality)] + "\n";
+    text += "\n"
+            "[multiplayer]\n"
+            "; Play the matches of the \"Network\" menu without Nintendo's servers, which are gone:\n"
+            "; off (default) never uses the network, lan finds the rooms in the local network by itself,\n"
+            "; direct looks for the one at multiplayer_host. Used from the next login in that menu on.\n";
+    text += std::string("multiplayer_mode = ") + MULTIPLAYER_MODE_NAMES[static_cast<size_t>(config.multiplayer.mode)] +
+            "\n";
+    text += "; IPv4 address or name of the player with the room, for direct. The one with the room leaves it empty.\n";
+    text += "multiplayer_host = " + config.multiplayer.host + "\n";
+    text += "; UDP port of the rooms: 1024 to 65535 (default: 45200). The same for all players.\n";
+    text += "multiplayer_port = " + std::to_string(config.multiplayer.port) + "\n";
     text += "\n"
             "[updates]\n"
             "; Ask GitHub for a newer release at every start: true or false (default). Nothing is downloaded\n"
@@ -1005,6 +1065,11 @@ PictureFinish getPictureFinish() {
 float getLodDistance() { return gLodDistance.load(std::memory_order_relaxed); }
 
 float getDrawDistance() { return gDrawDistance.load(std::memory_order_relaxed); }
+
+Multiplayer getMultiplayer() {
+    const std::lock_guard<std::mutex> lock(gMultiplayerMutex);
+    return multiplayer();
+}
 
 int getDrawBufferScale(const Config& config) {
     // With both settings at their maximum the towns and the ship need up to a tenth of this. But too little ends the

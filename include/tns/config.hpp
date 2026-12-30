@@ -49,6 +49,13 @@ enum class FrameRate {
 
 enum class RecordingQuality { Normal, High };
 
+// The multiplayer of the game over the native network (src/tns/net/). See tns/net_dwc.hpp.
+enum class MultiplayerMode {
+    Off,    // as today on the Wii: its servers are gone, so the game cannot log in. Opens no sockets.
+    Lan,    // finds the rooms in the local network
+    Direct, // the room at the address `Multiplayer::host`
+};
+
 enum class OverlayCorner { Off, TopLeft, TopRight, BottomLeft, BottomRight };
 
 // The largest multiple that is no larger than about 4K
@@ -70,6 +77,9 @@ constexpr float MAX_LOD_DISTANCE = 8.0f;
 constexpr float MAX_DRAW_DISTANCE = 4.0f;
 constexpr int MIN_WINDOW_SIZE = 320;
 constexpr int MAX_WINDOW_SIZE = 16384;
+constexpr int MIN_MULTIPLAYER_PORT = 1024;
+constexpr int MAX_MULTIPLAYER_PORT = 65535;
+constexpr int DEFAULT_MULTIPLAYER_PORT = 45200;
 
 // The last changes to the picture of the world, before the displays and menus are drawn over it. All in percent.
 struct PictureFinish {
@@ -83,6 +93,14 @@ struct PictureFinish {
         return glow == 0 && sharpening == 0 && brightness == VANILLA_PICTURE_COLOR &&
                contrast == VANILLA_PICTURE_COLOR && saturation == VANILLA_PICTURE_COLOR;
     }
+};
+
+struct Multiplayer {
+    MultiplayerMode mode = MultiplayerMode::Off;
+    // IPv4 address or name of the computer with the room, for MultiplayerMode::Direct. Empty: only to have a room for
+    // others.
+    std::string host;
+    int port = DEFAULT_MULTIPLAYER_PORT; // of the rooms (UDP)
 };
 
 struct Config {
@@ -135,7 +153,11 @@ struct Config {
     int recordingHeight = 1080; // 720, 1080 or 1440
     RecordingQuality recordingQuality = RecordingQuality::Normal;
 
-    // Asks GitHub for a newer release when the game starts. Without it the game never uses the network by itself.
+    // Used from the next login in the "Network" menu of the game on
+    Multiplayer multiplayer;
+
+    // Asks GitHub for a newer release when the game starts. Without it and `multiplayer` the game never uses the
+    // network by itself.
     bool checkForUpdates = false;
 };
 
@@ -248,6 +270,8 @@ PictureFinish getPictureFinish();
 // Both are exactly 1 for the distances of the Wii version, and never less.
 float getLodDistance();
 float getDrawDistance();
+
+Multiplayer getMultiplayer();
 
 // How much room the graphics settings need for what is drawn, in multiples of Aurora's own size.
 int getDrawBufferScale(const Config& config);

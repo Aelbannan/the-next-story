@@ -67,7 +67,9 @@ bool isEqual(const Config& a, const Config& b) {
            a.pictureFinish.sharpening == b.pictureFinish.sharpening &&
            a.pictureFinish.brightness == b.pictureFinish.brightness &&
            a.pictureFinish.contrast == b.pictureFinish.contrast &&
-           a.pictureFinish.saturation == b.pictureFinish.saturation;
+           a.pictureFinish.saturation == b.pictureFinish.saturation &&
+           a.multiplayer.mode == b.multiplayer.mode && a.multiplayer.host == b.multiplayer.host &&
+           a.multiplayer.port == b.multiplayer.port;
 }
 
 Config makeUnusual() {
@@ -100,6 +102,7 @@ Config makeUnusual() {
     config.lodDistance = 2.25f;
     config.drawDistance = 1.1f;
     config.pictureFinish = {35, 40, 90, 110, 125};
+    config.multiplayer = {MultiplayerMode::Direct, "story.example-2.org", 5000};
     return config;
 }
 
@@ -146,6 +149,9 @@ void testDefaults() {
     CHECK(config.recordingHeight == 1080);
     CHECK(config.recordingQuality == RecordingQuality::Normal);
     CHECK(!config.checkForUpdates); // nobody is asked without the player's consent
+    CHECK(config.multiplayer.mode == MultiplayerMode::Off);
+    CHECK(config.multiplayer.host.empty());
+    CHECK(config.multiplayer.port == 45200);
     CHECK(config.windowWidth == 1280);
     CHECK(config.windowHeight == 720);
     CHECK(config.fpsOverlay == OverlayCorner::Off);
@@ -476,6 +482,49 @@ void testGraphicsSettings() {
     CHECK(getDrawBufferScale(wanted) > 1);
 }
 
+void testMultiplayerSettings() {
+    CHECK(readIni("multiplayer_mode = lan").multiplayer.mode == MultiplayerMode::Lan);
+    CHECK(readIni("multiplayer_mode = Direct").multiplayer.mode == MultiplayerMode::Direct);
+    CHECK(readIni("multiplayer_mode = direct\nmultiplayer_mode = off").multiplayer.mode == MultiplayerMode::Off);
+    CHECK(readIni("multiplayer_mode = online", 1).multiplayer.mode == MultiplayerMode::Off);
+    CHECK(readIni("multiplayer_port = 1024").multiplayer.port == 1024);
+    CHECK(readIni("multiplayer_port = 1023", 1).multiplayer.port == 1024);
+    CHECK(readIni("multiplayer_port = -1", 1).multiplayer.port == 1024);
+    CHECK(readIni("multiplayer_port = 65535").multiplayer.port == 65535);
+    CHECK(readIni("multiplayer_port = 65536", 1).multiplayer.port == 65535);
+    CHECK(readIni("multiplayer_port = many", 1).multiplayer.port == 45200);
+    CHECK(readIni("multiplayer_host = 192.168.0.7 ; at home").multiplayer.host == "192.168.0.7");
+    CHECK(readIni("multiplayer_host =").multiplayer.host.empty());
+
+    Config config;
+    config.multiplayer.host = "old";
+    for (const std::string& host : {std::string("a b"), std::string("a\nmute = true"), std::string("http://a"),
+                                    std::string("a:1"), std::string("\xC3\xA9"), std::string(254, 'a')}) {
+        CHECK(applySetting(config, "multiplayer_host", host) == Applied::BadValue);
+        CHECK(config.multiplayer.host == "old");
+    }
+    CHECK(applySetting(config, "multiplayer_host", std::string(253, 'a')) == Applied::Yes);
+
+    // The command line wins over the environment
+    gVariables = {{"TNS_MULTIPLAYER_MODE", "lan"}, {"TNS_MULTIPLAYER_HOST", "env"}, {"TNS_MULTIPLAYER_PORT", "2000"}};
+    Warnings warnings;
+    config = load("", parse("--mp-mode", "direct", "--mp-port=3000"), lookUp, warnings);
+    CHECK(config.multiplayer.mode == MultiplayerMode::Direct && config.multiplayer.host == "env");
+    CHECK(config.multiplayer.port == 3000);
+    config = load("", parse("--mp-host", "127.0.0.1"), lookUp, warnings);
+    CHECK(config.multiplayer.mode == MultiplayerMode::Lan && config.multiplayer.host == "127.0.0.1");
+    CHECK(config.multiplayer.port == 2000);
+    CHECK(warnings.empty());
+    CHECK(!parse("--mp-mode", "online").error.empty());
+    CHECK(!parse("--mp-host", "a b").error.empty());
+    gVariables.clear();
+
+    set(config);
+    CHECK(getMultiplayer().mode == MultiplayerMode::Lan && getMultiplayer().port == 2000);
+    set(Config());
+    CHECK(getMultiplayer().mode == MultiplayerMode::Off);
+}
+
 void testCommandLine() {
     const CommandLine all =
         parse("--disc", "a b.rvz", "--data-dir=files", "--res-scale", "2", "--fullscreen",
@@ -543,6 +592,7 @@ void testCommandLine() {
                                "--no-per-pixel-lighting", "--lod-distance", "--draw-distance", "--glow",
                                "--sharpening", "--picture-brightness", "--picture-contrast",
                                "--picture-saturation", "--check-for-updates", "--no-check-for-updates",
+                               "--mp-mode", "--mp-host", "--mp-port",
                                "--version", "--help",
                                "-h"}) {
         CHECK(std::strstr(getHelpText(), option) != nullptr);
@@ -634,7 +684,7 @@ void testList() {
     const Config unusual = makeUnusual();
     Config copy;
     const auto settings = listSettings(unusual);
-    CHECK(settings.size() == 33);
+    CHECK(settings.size() == 36);
     for (const auto& [key, value] : settings) {
         CHECK(applySetting(copy, key, value) == Applied::Yes);
     }
@@ -798,6 +848,7 @@ void tns_tests::testConfig() {
     testPictureSettings();
     testPresentationSettings();
     testGraphicsSettings();
+    testMultiplayerSettings();
     testCommandLine();
     testPrecedence();
     testFile();

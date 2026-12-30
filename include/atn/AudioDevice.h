@@ -107,6 +107,8 @@ public:
     unsigned int GetSoundId(const char* name);  // 0x80049B74
     int IsFxSendOff(const char* name);  // 0x80049C3C, name descriptive: last column of the table
     const char* GetSoundName(unsigned int sound) const;  // 0x80049CDC: name of a sound
+    // Not in the original. The largest number of a sound, as they start at 1. 0 without an archive.
+    unsigned int GetSoundCount() const { return mIsOpen != 0 ? mArchive.GetSoundCount() : 0; }
     unsigned int GetBankId(const char* name);       // 0x80049D74, name descriptive: like GetSoundId for a group
     // 0x80049E3C, always 1; called before a sound starts, the result is not used
     int fn_80049E3C(unsigned int sound);

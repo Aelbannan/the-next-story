@@ -8,6 +8,10 @@ namespace net {
 // Encrypts (mode 0) or decrypts the buffer. The size becomes that of the encrypted data with the initialization vector
 // behind it, also when it decrypts.
 int Crypt::Process(unsigned int mode, char* buffer, int* size) {
+    // Data from another console: whole blocks, at least one of them before the initialization vector.
+    if (mode != 0 && (*size < 32 || *size > mBufferSize || *size % 16 != 0)) {
+        return 0;
+    }
     int result = 1;
     if (mode == 0) {
         if (!AddChecksum(buffer, mBufferSize, buffer, *size)) {

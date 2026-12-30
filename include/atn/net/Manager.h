@@ -14,6 +14,7 @@
 #include "atn/static_vector.h"
 #include "dwc/dwc.h"
 #include "dwc/dwc_account.h"
+#include "tns/net_dwc.hpp"
 #include "std/basic_string.h"
 
 namespace atn {
@@ -397,7 +398,7 @@ public:
     // Number of this console in the session.
     unsigned char GetMyId() const {
         if (mIsLan == 0) {
-            return mOffline ? 0 : DWC_GetMyAID();
+            return mOffline ? 0 : tns::dwc::GetMyAID();
         }
         return mOffline ? 0 : LanMatchGetMyPlayer();
     }
@@ -405,7 +406,7 @@ public:
     // Number of the console that runs the shared objects.
     unsigned char GetHostId() const {
         if (mIsLan == 0) {
-            return mOffline ? 0 : DWC_GetServerAID();
+            return mOffline ? 0 : tns::dwc::GetServerAID();
         }
         return 0;
     }
@@ -481,7 +482,7 @@ public:
     // Number of connected consoles, 0x804D6304.
     int GetMemberNum() const {
         if (mIsLan == 0) {
-            return mOffline ? 1 : DWC_GetNumConnectionHost();
+            return mOffline ? 1 : tns::dwc::GetNumConnectionHost();
         }
         return mOffline ? 1 : LanMatchGetPlayerNum();
     }
@@ -584,24 +585,24 @@ protected:
         }
         mErrors.push_back(Error(kind, value));
     }
-    int IsConnected(unsigned char id) const { return mIsLan == 0 ? DWC_IsValidAID(id) : 1; }
+    int IsConnected(unsigned char id) const { return mIsLan == 0 ? tns::dwc::IsValidAID(id) : 1; }
     // Measures the latency, see OnPing.
     void SendPing(unsigned char id) const {
         if (id != GetMyId() && mIsLan == 0) {
-            DWC_Ping(id);
+            tns::dwc::Ping(id);
         }
     }
     void SetTimeoutDisabled(int disabled) {
         if (mState >= STATE_REGISTERED) {
             mTimeoutDisabled = disabled;
             if (disabled) {
-                DWC_SetConnectionKeepAliveTime(0x19999999);
+                tns::dwc::SetConnectionKeepAliveTime(0x19999999);
             } else {
-                DWC_SetConnectionKeepAliveTime(15000);
+                tns::dwc::SetConnectionKeepAliveTime(15000);
             }
         }
     }
-    void UpdateMatchingType() { mMatchingType = DWC_GetLastMatchingType(); }
+    void UpdateMatchingType() { mMatchingType = tns::dwc::GetLastMatchingType(); }
     // Like HasJoined, but inlined with an int result in net::Manager::ThreadMain: the code differs.
     int IsJoined() const { return mJoinStarted == 1 && mJoined == 1; }
     int Open(int send);
@@ -758,6 +759,7 @@ public:
     int Cancel();                                                      // 0x8050CDAC, name descriptive
 
     void Abort();
+    int ReceiveNothing();  // only of the port
 
     int mState;                         // +0x000: STATE_
     int mTimes[4];                      // +0x004: frame of the last call of each kind, -1 after an error

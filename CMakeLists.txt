@@ -221,6 +221,12 @@ set(TNS_PLATFORM_COMMON_SOURCES
     src/tns/fs/disc_nod.cpp
     src/tns/fs/dvd.cpp
     src/tns/fs/nand.cpp
+    src/tns/net/net_dwc.cpp
+    src/tns/net/protocol.cpp
+    src/tns/net/reliable_channel.cpp
+    src/tns/net/secure_random.cpp
+    src/tns/net/session.cpp
+    src/tns/net/udp_socket.cpp
     src/tns/save/save_format.cpp
     src/tns/sys/cx.cpp
     src/tns/sys/enc.cpp
@@ -231,6 +237,12 @@ set(TNS_PLATFORM_COMMON_SOURCES
     src/tns/sys/thp.cpp
     src/tns/sys/tpl.cpp
 )
+
+# src/tns/net/udp_socket.cpp and secure_random.cpp
+set(TNS_PLATFORM_LIBRARIES Threads::Threads)
+if (WIN32)
+    list(APPEND TNS_PLATFORM_LIBRARIES bcrypt ws2_32)
+endif ()
 
 # What the graphics backends share
 set(TNS_GFX_COMMON_SOURCES
@@ -290,7 +302,7 @@ add_executable(TheNextStory_headless
     ${TNS_PLATFORM_COMMON_SOURCES}
     ${TNS_HEADLESS_BACKEND_SOURCES}
 )
-target_link_libraries(TheNextStory_headless PRIVATE tns_common Threads::Threads)
+target_link_libraries(TheNextStory_headless PRIVATE tns_common ${TNS_PLATFORM_LIBRARIES})
 
 # Tests of the platform code, against the classes of the game: cmake --build <dir> --target tns_tests, then run it or
 # ctest. They need no disc.
@@ -303,6 +315,7 @@ add_executable(tns_tests EXCLUDE_FROM_ALL
     tests/frame_rate_test.cpp
     tests/graphics_presets_test.cpp
     tests/hud_scale_test.cpp
+    tests/net_test.cpp
     tests/normalized_view_test.cpp
     tests/recording_timeline_test.cpp
     tests/resolution_scale_test.cpp
@@ -318,7 +331,7 @@ add_executable(tns_tests EXCLUDE_FROM_ALL
     ${TNS_PLATFORM_COMMON_SOURCES}
     ${TNS_HEADLESS_BACKEND_SOURCES}
 )
-target_link_libraries(tns_tests PRIVATE tns_common Threads::Threads $<$<PLATFORM_ID:Windows>:winhttp>)
+target_link_libraries(tns_tests PRIVATE tns_common ${TNS_PLATFORM_LIBRARIES} $<$<PLATFORM_ID:Windows>:winhttp>)
 add_test(NAME tns_tests COMMAND tns_tests)
 
 # ---------------------------------------------------------------------------
@@ -459,7 +472,7 @@ if (TNS_ENABLE_AURORA)
         add_executable(TheNextStory ${TNS_WINDOWED_SOURCES})
     endif ()
     target_compile_definitions(TheNextStory PRIVATE TNS_USE_AURORA_MAIN=1)
-    target_link_libraries(TheNextStory PRIVATE tns_common tns_aurora_host Threads::Threads)
+    target_link_libraries(TheNextStory PRIVATE tns_common tns_aurora_host ${TNS_PLATFORM_LIBRARIES})
 
     # nod reads disc images (src/tns/fs/disc_nod.cpp). Aurora finds the prebuilt package in its own
     # directory scope, where the imported target stays: find it again for this one.

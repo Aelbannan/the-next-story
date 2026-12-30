@@ -209,7 +209,7 @@ void D2AMpMenuFriendRoom::UpdateList() {
     } else {
         Manager2::instance_->UpdateFriendNames();
         SetRows(1);
-        mUpdateTime = 150;
+        mUpdateTime = tns::dwc::isActive() ? 30 : 150;
     }
     if (!D2ACommonDialog::instance_->IsClosed()) {
         if (D2ACommonDialog::instance_->IsAnswered()) {
@@ -288,13 +288,12 @@ void D2AMpMenuFriendRoom::UpdateList() {
             if (Manager2::instance_->GetMode() != GAME_MODE_RAID) {
                 D2AMpMenu::instance_->mMode = D2AMpMenu::MODE_PLAYER;
             }
-        } else if (mCursor <= mFriends.size()) {
+        } else if (mTop + mCursor <= (int)mFriends.size()) {
             atn::d2a::VarString* var = mList[mCursor - 1]->GetVariableString("string0027(1)");
-            // BUG: the pointer refers to a string that is gone already.
-            const wchar_t* text = var->GetValue(0, 0).c_str();
+            const std::basic_string<wchar_t> text = var->GetValue(0, 0).c_str();
             int num = Manager2::instance_->GetFriendPlayerNum(mFriends[mTop + mCursor - 1]);
             int max = Manager2::instance_->GetFriendPlayerMax(mFriends[mTop + mCursor - 1]);
-            if (wcscmp(text, L"") != 0 && num < max) {
+            if (!text.empty() && num < max) {
                 gNetManager->SetGameServer(false);
                 isStart = true;
                 gNetManager->SetServerIndex(mFriends[mTop + mCursor - 1]);
@@ -372,6 +371,16 @@ void D2AMpMenuFriendRoom::DrawList() {
 
 inline void D2AMpMenuFriendRoom::ReadFriends() {
     mFriends.clear();
+    if (tns::dwc::isActive()) {
+        // The rooms that were found, for GetFriendStatus as well.
+        tns::dwc::updateRooms();
+        for (int i = 0; i < tns::dwc::MAX_ROOMS; i++) {
+            if (Manager2::instance_->GetFriendStatus(i) != -1) {
+                mFriends.push_back(i);
+            }
+        }
+        return;
+    }
     atn::net::UserData* user = gNetManager->GetUserData();
     for (int i = user->GetFirstFriend(0); i != -1; i = user->GetNextFriend(0)) {
         if (user->IsFriendAccepted(i) && Manager2::instance_->GetFriendStatus(i) != -1) {
@@ -416,8 +425,14 @@ void D2AMpMenuFriendRoom::SetRows(int isUpdate) {
             int status = Manager2::instance_->GetFriendStatus(mFriends[index]);
             float frame = 10.0f;
             if (status >= 0) {
-                user->GetFriendKey(mFriends[index]);
-                mList[i]->GetVars().SetVariableString("string0028(1)", user->GetFriendName(mFriends[index]));
+                tns::dwc::Room room;
+                if (tns::dwc::isActive()) {
+                    tns::dwc::getRoom(mFriends[index], room);
+                    mList[i]->GetVars().SetVariableString("string0028(1)", room.name);
+                } else {
+                    user->GetFriendKey(mFriends[index]);
+                    mList[i]->GetVars().SetVariableString("string0028(1)", user->GetFriendName(mFriends[index]));
+                }
                 int textNo;
                 if (status == FRIEND_STATUS_RECRUITING) {
                     int num = Manager2::instance_->GetFriendPlayerNum(mFriends[index]);

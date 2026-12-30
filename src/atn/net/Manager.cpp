@@ -98,6 +98,9 @@ int Manager::Shutdown() {
 }
 
 int Manager::StartNetwork() {
+    if (mIsLan == 0 && tns::dwc::start()) {
+        return 1;  // the native multiplayer has its own sockets
+    }
     SOLibraryConfig config;
     memset(&config, 0, sizeof(config));
     config.alloc = AllocSocket;
@@ -157,8 +160,8 @@ int Manager::Update() {
             return 1;
         case STATE_REGISTER:
             gNetManager->mLanStarted = 0;
-            gNetManager->mThread.StartCommand(SessionThread::COMMAND_START_LOGIN, 0);
             mState = STATE_REGISTER2;
+            gNetManager->mThread.StartCommand(SessionThread::COMMAND_START_LOGIN, 0);
             break;
         case STATE_REGISTER2:
             if (gNetManager->mThread.mIdle == 1) {
@@ -192,7 +195,7 @@ int Manager::Update() {
 
     if (mIsLan == 0) {
         if (gNetManager->mThread.mIdle == 1) {
-            DWC_ProcessFriendsMatch();
+            tns::dwc::ProcessFriendsMatch();
         }
     } else if (mLanPlayerNum > 1 && gNetManager->mLanStarted == 1) {
         LanMatchProcess();
@@ -200,7 +203,7 @@ int Manager::Update() {
 
     int code;
     u32 type;
-    int error = DWC_GetLastErrorEx(&code, &type);
+    int error = tns::dwc::GetLastErrorEx(&code, &type);
     if (error != 0) {
         AddError(17, error);
         mState = STATE_ERROR;
@@ -209,9 +212,9 @@ int Manager::Update() {
     switch (mState) {
         case STATE_JOIN:
             if (mIsLan == 0) {
-                if (SearchSession()) {
-                    mState = STATE_JOINING;
-                } else {
+                // Before the thread starts, which goes on with STATE_JOINED.
+                mState = STATE_JOINING;
+                if (!SearchSession()) {
                     AddError(18, 0);
                     mState = STATE_ERROR;
                 }
@@ -308,13 +311,13 @@ inline int Manager::Open(int send) {
         if (mSuspendMatchReady == 0) {
             return 0;
         }
-        if (DWC_GetSuspendMatch() == 0 && mSuspendMatch == 0) {
+        if (tns::dwc::GetSuspendMatch() == 0 && mSuspendMatch == 0) {
             return 0;
         }
         mSuspendMatch = 0;
         mSuspendMatchReady = 0;
         if (mIsLan == 0) {
-            int result = DWC_RequestSuspendMatchAsync(0, OnSuspendMatch, 0);
+            int result = tns::dwc::RequestSuspendMatchAsync(0, OnSuspendMatch, 0);
             gNetManager->mSuspendMatchReady = 1;
             gNetManager->mMatchSuspended = 0;
             if (result == 0) {
@@ -339,13 +342,13 @@ inline int Manager::Close(int send) {
         if (mSuspendMatchReady == 0) {
             return 0;
         }
-        if (DWC_GetSuspendMatch() == 1 && mSuspendMatch == 1) {
+        if (tns::dwc::GetSuspendMatch() == 1 && mSuspendMatch == 1) {
             return 0;
         }
         mSuspendMatch = 1;
         mSuspendMatchReady = 0;
         if (mIsLan == 0) {
-            int result = DWC_RequestSuspendMatchAsync(1, OnSuspendMatch, 0);
+            int result = tns::dwc::RequestSuspendMatchAsync(1, OnSuspendMatch, 0);
             if (result == 0) {
                 mSuspendMatchReady = 1;
             }
@@ -382,7 +385,7 @@ int Manager::LeaveSession() {
     if (mJoinStarted == 1) {
         Open(0);
         if (mIsLan == 0) {
-            DWC_CloseAllConnectionsHard();
+            tns::dwc::CloseAllConnectionsHard();
         }
         mJoinStarted = 0;
         mState = STATE_REGISTERED;
@@ -401,7 +404,7 @@ int Manager::CloseConnection() {
 }
 
 void Manager::ClearError() {
-    DWC_ClearError();
+    tns::dwc::ClearError();
     mLastError = 0;
     mLastErrorCode = 0;
     mLastErrorType = 0;
@@ -410,19 +413,25 @@ void Manager::ClearError() {
 inline void Manager::Disconnect() {
     if (mJoinStarted == 1) {
         if (mIsLan == 0) {
-            DWC_CloseAllConnectionsHard();
+            tns::dwc::CloseAllConnectionsHard();
         }
         mJoinStarted = 0;
     }
     if (mUnk01F8_2 == 1) {
         mUnk01F8_2 = 0;
     }
+    // Before anything below can end it: then the sockets of the console were never started.
+    const bool wasNative = tns::dwc::isActive();
     if (mFriendsMatchStarted == 1) {
-        DWC_ShutdownFriendsMatch();
+        tns::dwc::ShutdownFriendsMatch();
         mFriendsMatchStarted = 0;
     }
     ClearError();
     mErrors.clear();
+    if (wasNative) {
+        tns::dwc::stop();
+        return;
+    }
     SOCleanup();
     SOFinish();
 }
@@ -433,10 +442,10 @@ int Manager::StartLogin() {
         return 0;
     }
     if (mIsLan == 0) {
-        DWC_InitFriendsMatch(&mUserData.mUserData, 0x32B9, "2sapf3", 0, 0, mUserData.mFriends, 32);
+        tns::dwc::InitFriendsMatch(&mUserData.mUserData, 0x32B9, "2sapf3", 0, 0, mUserData.mFriends, 32);
         wchar_t name[16];
         wcscpy(name, mUserData.GetName());
-        if (!DWC_LoginAsync(name, 0, OnLogin, 0)) {
+        if (!tns::dwc::LoginAsync(name, 0, OnLogin, 0)) {
             return 0;
         }
         gNetManager->mFriendsMatchStarted = 1;
@@ -468,19 +477,19 @@ int Manager::SearchSession() {
     memset(mFilter, 0, sizeof(mFilter));
     mMatchingType = 0;
     mAcceptNum = 0;
-    DWC_AddMatchKeyInt(0, MP::ManagerMP::GetVersionKey(), &gMatchVersion);
+    tns::dwc::AddMatchKeyInt(0, MP::ManagerMP::GetVersionKey(), &gMatchVersion);
     ResetFilter();
     for (int i = 0; i < 8; i++) {
         SessionKey& condition = mSearchKeys[i];
         char text[0x80];
         text[0] = '\0';
         if (condition.mType == SessionKey::TYPE_STRING) {
-            DWC_AddMatchKeyString(0, condition.mKey.c_str(), condition.mString.c_str());
+            tns::dwc::AddMatchKeyString(0, condition.mKey.c_str(), condition.mString.c_str());
             if ((condition.mFlags & SessionKey::FLAG_NO_SEARCH) != SessionKey::FLAG_NO_SEARCH) {
                 sprintf(text, "%s = %s\0", condition.mKey.c_str(), condition.mString.c_str());
             }
         } else if (condition.mType == SessionKey::TYPE_NUMBER) {
-            DWC_AddMatchKeyInt(0, condition.mKey.c_str(), &condition.mNumber);
+            tns::dwc::AddMatchKeyInt(0, condition.mKey.c_str(), &condition.mNumber);
             if ((condition.mFlags & SessionKey::FLAG_NO_SEARCH) != SessionKey::FLAG_NO_SEARCH) {
                 sprintf(text, "%s = %d\0", condition.mKey.c_str(), condition.mNumber);
             }
@@ -493,7 +502,10 @@ int Manager::SearchSession() {
         }
     }
 
+    // Before the thread starts: it changes them as well.
     gNetManager->mConnectStarted = 1;
+    gNetManager->mJoinStarted = 1;
+    gNetManager->mOffline = 0;
     int started = 0;
     if (mConnectType == CONNECT_TYPE_ANYBODY) {
         if (gNetManager->mIsLan == 0) {
@@ -504,13 +516,7 @@ int Manager::SearchSession() {
         gNetManager->mJoined = 0;
         started = gNetManager->mThread.StartCommand(SessionThread::COMMAND_GAME_SERVER, 0);
     }
-    if (!started) {
-        return 0;
-    }
-    gNetManager->mJoinStarted = 1;
-    gNetManager->mJoined = 0;
-    gNetManager->mOffline = 0;
-    return 1;
+    return started != 0;
 }
 
 int Manager::OpenSession(int send) {
@@ -522,7 +528,7 @@ int Manager::CloseSession(int send) {
 }
 
 void Manager::ResetSuspendMatch() {
-    if (DWC_GetSuspendMatch() == 0) {
+    if (tns::dwc::GetSuspendMatch() == 0) {
         mSuspendMatch = 0;
         mMatchSuspended = 0;
         mSuspendMatchReady = 1;
@@ -533,13 +539,13 @@ int Manager::RequestSuspendMatch(int closed) {
     if (mSuspendMatchReady == 0) {
         return 0;
     }
-    if (closed == DWC_GetSuspendMatch() && mSuspendMatch == (closed != 0)) {
+    if (closed == tns::dwc::GetSuspendMatch() && mSuspendMatch == (closed != 0)) {
         return 0;
     }
     mSuspendMatch = closed != 0;
     mSuspendMatchReady = 0;
     if (mIsLan == 0) {
-        int result = DWC_RequestSuspendMatchAsync(closed, OnSuspendMatch, 0);
+        int result = tns::dwc::RequestSuspendMatchAsync(closed, OnSuspendMatch, 0);
         if (closed == 0) {
             gNetManager->mSuspendMatchReady = 1;
             gNetManager->mMatchSuspended = 0;
@@ -564,6 +570,7 @@ void Manager::OnPlayerInfo(unsigned int index, const Player* player) {
     }
     int old = gNetManager->mPlayers[index].mLatency;
     gNetManager->mPlayers[index] = *player;
+    gNetManager->mPlayers[index].mName[15] = 0;
     gNetManager->mPlayers[index].mLatency = old;
 }
 
@@ -588,7 +595,7 @@ void Manager::OnJoined(unsigned int index, const unsigned char* data) {
 void Manager::OnCloseConnection(unsigned int index, const unsigned char* data) {
     unsigned char id = *data;
     if (index < gNetManager->mPlayers.size() && gNetManager->GetMyId() == gNetManager->GetHostId()) {
-        DWC_CloseConnectionHard(id);
+        tns::dwc::CloseConnectionHard(id);
     }
 }
 
@@ -624,16 +631,16 @@ void Manager::FinishLogin(int error, int profile) {
         return;
     }
     if (error == 0) {
-        if (DWC_GetIngamesnCheckResult() == DWC_INGAMESN_INVALID) {
+        if (!tns::dwc::isNameAccepted()) {
             gNetManager->AddError(7, 0);
             gNetManager->mState = STATE_ERROR;
             return;
         }
         gNetManager->mLoginDone = 1;
-        DWC_SetBuddyFriendCallback(OnSetFriend, 0);
+        tns::dwc::SetBuddyFriendCallback(OnSetFriend, 0);
         if (gNetManager->mState == STATE_REGISTERING) {
             gNetManager->mUnk01F8_3 = 1;
-            if (!DWC_UpdateServersAsync(0, OnUpdateServers, 0, OnFriendStatus, 0, OnDeleteFriend, 0)) {
+            if (!tns::dwc::UpdateServersAsync(0, OnUpdateServers, 0, OnFriendStatus, 0, OnDeleteFriend, 0)) {
                 gNetManager->AddError(10, 0);
                 gNetManager->mState = STATE_ERROR;
             } else {
@@ -704,7 +711,7 @@ void Manager::OnRecvTimeout(u8 id, void* param) {
 // Removed by the linker. Reconstructed from the empty text 0x8075B0C4, which the string pool has between the texts of
 // 0x8050A104 and 0x8050B96C; the name and body are not proven.
 BOOL ClearOwnStatus() {
-    return DWC_SetOwnStatusString("");
+    return tns::dwc::SetOwnStatusString("");
 }
 
 void Manager::OnFriendStatus(int index, u8 status, const char* statusString, void* param) {}
@@ -732,8 +739,7 @@ void Manager::OnConnect(int error, BOOL cancel, BOOL self, BOOL isServer, int in
                 memset(player.mName, 0, sizeof(player.mName));
                 player.mExp = 0;
             }
-            // BUG: the number that is equal to the size is too large as well.
-            if (gNetManager->GetMyId() > gNetManager->mPlayers.size()) {
+            if (gNetManager->GetMyId() >= gNetManager->mPlayers.size()) {
                 gNetManager->AddError(13, 0);
                 gNetManager->mState = STATE_ERROR;
                 return;
@@ -741,11 +747,11 @@ void Manager::OnConnect(int error, BOOL cancel, BOOL self, BOOL isServer, int in
             gNetManager->SendPlayerInfo();
             gNetManager->SetReceiveBuffers();
             if (gNetManager->mIsLan == 0) {
-                DWC_SetUserSendCallback(OnSend, 0);
-                DWC_SetUserRecvCallback(OnRecv, 0);
-                DWC_SetUserRecvTimeoutCallback(OnRecvTimeout, 0);
-                DWC_SetConnectionClosedCallback(OnConnectionClosed, 0);
-                DWC_SetUserPingCallback(OnPing, 0);
+                tns::dwc::SetUserSendCallback(OnSend, 0);
+                tns::dwc::SetUserRecvCallback(OnRecv, 0);
+                tns::dwc::SetUserRecvTimeoutCallback(OnRecvTimeout, 0);
+                tns::dwc::SetConnectionClosedCallback(OnConnectionClosed, 0);
+                tns::dwc::SetUserPingCallback(OnPing, 0);
             }
             gNetManager->UpdateMatchingType();
             gNetManager->mJoined = 1;
@@ -770,13 +776,13 @@ void Manager::OnLanConnect(int error) {
 inline void Manager::SetReceiveBuffers() {
     if (mIsLan == 0) {
         unsigned char* ids;
-        int num = DWC_GetAIDList(&ids);
+        int num = tns::dwc::GetAIDList(&ids);
         for (int i = 0, skipped = 0; i < num; i++) {
             if (ids[i] == GetMyId()) {
                 skipped++;
             } else {
-                DWC_SetRecvBuffer(ids[i], mReceive[i - skipped], sizeof(mReceive[0]));
-                DWC_SetSendSplitMax(ids[i], 15000);
+                tns::dwc::SetRecvBuffer(ids[i], mReceive[i - skipped], sizeof(mReceive[0]));
+                tns::dwc::SetSendSplitMax(ids[i], 15000);
             }
         }
     }
@@ -811,23 +817,26 @@ int Manager::Send(const unsigned char* data, int size, unsigned char id, int rel
     if (mOffline) {
         return -4;
     }
-    if (mIsLan == 0 && !DWC_IsValidAID(id)) {
+    if (size <= 0 || size > (int)sizeof(mSend[0].mData)) {
+        return -3;
+    }
+    if (mIsLan == 0 && !tns::dwc::IsValidAID(id)) {
         return -1;
     }
     int result;
     if (reliable == 0) {
         if (mIsLan == 0) {
-            result = DWC_SendUnreliable(id, data, size);
+            result = tns::dwc::SendUnreliable(id, data, size);
         } else {
             result = LanMatchSend(id, data, size, 0);
         }
     } else {
-        if (mIsLan == 0 && !DWC_IsSendableReliable(id)) {
+        if (mIsLan == 0 && !tns::dwc::IsSendableReliable(id)) {
             return -2;
         }
         memcpy(mSend[mSendIndex].mData, data, size);
         if (mIsLan == 0) {
-            result = DWC_SendReliable(id, mSend[mSendIndex].mData, size);
+            result = tns::dwc::SendReliable(id, mSend[mSendIndex].mData, size);
         } else {
             result = LanMatchSend(id, mSend[mSendIndex].mData, size, 1);
         }
@@ -873,7 +882,7 @@ const char* Manager::GetStateName(int state) const {
 
 int Manager::GetIdList(unsigned char** ids) {
     if (gNetManager->mIsLan == 0) {
-        return DWC_GetAIDList(ids);
+        return tns::dwc::GetAIDList(ids);
     }
     *ids = sIds;
     for (int i = 0; i < gNetManager->mLanPlayerNum; i++) {
@@ -976,7 +985,7 @@ int Manager::PopError(int* value) {
 bool Manager::HasServiceError() const {
     int code;
     u32 type;
-    int error = DWC_GetLastErrorEx(&code, &type);
+    int error = tns::dwc::GetLastErrorEx(&code, &type);
     gNetManager->mLastErrorCode = code - code * 2;
     gNetManager->mLastError = error;
     gNetManager->mLastErrorType = type;
@@ -1020,17 +1029,29 @@ static bool CheckRankingResult(unsigned int result) {
 }
 
 inline void Ranking::Abort() {
-    DWC_RnkCancelProcess();
-    DWC_RnkShutdown();
+    if (!tns::dwc::isActive()) {
+        DWC_RnkCancelProcess();
+        DWC_RnkShutdown();
+    }
     if (mKind != -1) {
         mTimes[mKind] = -1;
     }
     mState = STATE_ERROR;
 }
 
+// Ends a request with an empty list, for the native multiplayer.
+inline int Ranking::ReceiveNothing() {
+    mEntries.clear();
+    mTimes[mKind] = gNetManager->GetFrame();
+    mState = STATE_RECEIVED;
+    return 1;
+}
+
 int Ranking::Start(const UserData* userData) {
     mState = STATE_READY;
-    if (!CheckRankingResult(DWC_RnkInitialize("ObYnBUEJZyZjEVrjqxjJ00005695000079650000004030025acblaststorywii",
+    // The native multiplayer has no server for rankings: the lists are empty and nothing is sent.
+    if (!tns::dwc::isActive() &&
+        !CheckRankingResult(DWC_RnkInitialize("ObYnBUEJZyZjEVrjqxjJ00005695000079650000004030025acblaststorywii",
                                               &userData->mUserData))) {
         Abort();
         return 0;
@@ -1116,7 +1137,9 @@ int Ranking::End() {
     if (mState == STATE_NONE) {
         return 0;
     }
-    DWC_RnkShutdown();
+    if (!tns::dwc::isActive()) {
+        DWC_RnkShutdown();
+    }
     mEntries.clear();
     mState = STATE_NONE;
     return 1;
@@ -1135,6 +1158,9 @@ int Ranking::CanRequest(unsigned int kind) {
 int Ranking::RequestTop(int category, int num, int since, Callback callback) {
     mKind = KIND_TOPLIST;
     mCallback = callback;
+    if (tns::dwc::isActive()) {
+        return ReceiveNothing();
+    }
     DWCRnkGetParam request;
     request.size = sizeof(request.toplist);
     request.toplist.sort = DWC_RNK_ORDER_DES;
@@ -1154,6 +1180,9 @@ int Ranking::RequestTop(int category, int num, int since, Callback callback) {
 int Ranking::RequestNear(int category, int num, int since, Callback callback) {
     mKind = KIND_NEAR;
     mCallback = callback;
+    if (tns::dwc::isActive()) {
+        return ReceiveNothing();
+    }
     DWCRnkGetParam request;
     request.size = sizeof(request.near);
     request.near.sort = DWC_RNK_ORDER_DES;
@@ -1173,6 +1202,9 @@ int Ranking::RequestNear(int category, int num, int since, Callback callback) {
 int Ranking::RequestFriends(int category, int num, int since, Callback callback) {
     mKind = KIND_FRIENDS;
     mCallback = callback;
+    if (tns::dwc::isActive()) {
+        return ReceiveNothing();
+    }
     DWCRnkGetParam request;
     memset(&request, 0, sizeof(request));
     request.size = sizeof(request.friends);
@@ -1207,6 +1239,10 @@ inline int Ranking::CheckName(int category, int score, const wchar_t* name, int 
 
 int Ranking::SendScore(int category, int score, const wchar_t* name, int size) {
     mKind = KIND_SEND;
+    if (tns::dwc::isActive()) {
+        mState = STATE_SENT;
+        return 1;
+    }
     int result = CheckName(category, score, name, size);
     if (result) {
         mState = STATE_CHECK_NAME;
@@ -1218,8 +1254,10 @@ int Ranking::SendScore(int category, int score, const wchar_t* name, int size) {
 }
 
 int Ranking::Cancel() {
-    DWC_RnkCancelProcess();
-    DWC_RnkShutdown();
+    if (!tns::dwc::isActive()) {
+        DWC_RnkCancelProcess();
+        DWC_RnkShutdown();
+    }
     return 1;
 }
 
@@ -1248,10 +1286,13 @@ int SessionThread::StartCommand(int command, SessionArgument* arg) {
     if (OSIsThreadSuspended(&mThread) == 1) {
         OSResumeThread(&mThread);
     }
+    // The thread must not fall asleep between the command and the wakeup, nor say that it is idle after it.
+    BOOL enabled = OSDisableInterrupts();
     mArg = arg;
     mCommand = command;
-    OSWakeupThread(&mQueue);
     mIdle = 0;
+    OSWakeupThread(&mQueue);
+    OSRestoreInterrupts(enabled);
     return 1;
 }
 
@@ -1291,8 +1332,9 @@ int Manager::ThreadMain() {
                 next = true;
                 break;
             case SessionThread::COMMAND_CONNECT_ANYBODY: {
-                int result = DWC_ConnectToAnybodyAsync(gNetManager->GetMatchType(), 6, gNetManager->mFilter, OnConnect,
-                                                       0, OnNewClient, 0, OnEvalPlayer, 0, OnReservation, 0, 0);
+                int result = tns::dwc::ConnectToAnybodyAsync(gNetManager->GetMatchType(), 6, gNetManager->mFilter,
+                                                             OnConnect, 0, OnNewClient, 0, OnEvalPlayer, 0,
+                                                             OnReservation, 0, 0);
                 gNetManager->mJoinStarted = 1;
                 gNetManager->mJoined = 0;
                 gNetManager->mOffline = 0;
@@ -1304,11 +1346,12 @@ int Manager::ThreadMain() {
             case SessionThread::COMMAND_GAME_SERVER: {
                 int result;
                 if (gNetManager->mIsGameServer == 1) {
-                    result = DWC_SetupGameServer(gNetManager->mMatchType, 6, OnConnect, 0, OnNewClient, 0,
+                    result = tns::dwc::SetupGameServer(gNetManager->mMatchType, 6, OnConnect, 0, OnNewClient, 0,
                                                  OnReservation, 0, 0);
                 } else {
-                    result = DWC_ConnectToGameServerAsync(gNetManager->mMatchType, gNetManager->mServerIndex, OnConnect,
-                                                          0, OnNewClient, 0, 0, gNetManager->mSessionMode, 0);
+                    result = tns::dwc::ConnectToGameServerAsync(gNetManager->mMatchType, gNetManager->mServerIndex,
+                                                                OnConnect, 0, OnNewClient, 0, 0,
+                                                                gNetManager->mSessionMode, 0);
                 }
                 gNetManager->mJoinStarted = 1;
                 gNetManager->mJoined = 0;
@@ -1326,7 +1369,7 @@ int Manager::ThreadMain() {
                     gNetManager->GetNetThread()->mCommand = SessionThread::COMMAND_IDLE;
                 } else {
                     gNetManager->mIsProcessing = 1;
-                    DWC_ProcessFriendsMatch();
+                    tns::dwc::ProcessFriendsMatch();
                     gNetManager->mIsProcessing = 0;
                     OSSleepTicks(OS_USEC_TO_TICKS((s64)16666));
                 }
@@ -1334,13 +1377,20 @@ int Manager::ThreadMain() {
                 break;
             case SessionThread::COMMAND_END:
                 goto end;
-            default:
-                gNetManager->GetNetThread()->mCancel = 0;
-                gNetManager->GetNetThread()->mIdle = 1;
-                OSSleepThread(&gNetManager->GetNetThread()->mQueue);
-                gNetManager->GetNetThread()->mIdle = 0;
+            default: {
+                SessionThread* thread = gNetManager->GetNetThread();
+                BOOL enabled = OSDisableInterrupts();
+                // A command may have come since the switch.
+                if (thread->mCommand == SessionThread::COMMAND_NONE || thread->mCommand == SessionThread::COMMAND_IDLE) {
+                    thread->mCancel = 0;
+                    thread->mIdle = 1;
+                    OSSleepThread(&thread->mQueue);
+                    thread->mIdle = 0;
+                }
+                OSRestoreInterrupts(enabled);
                 next = true;
                 break;
+            }
         }
         if (!next) {
             OSSleepTicks(OS_MSEC_TO_TICKS((s64)100));

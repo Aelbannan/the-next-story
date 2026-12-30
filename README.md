@@ -77,6 +77,9 @@ All enhancements are off by default, so the game plays like the Wii version. The
 | `mute` | `--mute` | `TNS_MUTE` | `false`, `true` |
 | `recording_height` | `--recording-height` | `TNS_RECORDING_HEIGHT` | `1080`, `720`, `1440`: lines of a video, never more than the game's picture has |
 | `recording_quality` | `--recording-quality` | `TNS_RECORDING_QUALITY` | `normal`, `high`: files are twice as large |
+| `multiplayer_mode` | `--mp-mode` | `TNS_MULTIPLAYER_MODE` | `off`, `lan`, `direct`: multiplayer without Nintendo's servers, see [Multiplayer](#multiplayer) |
+| `multiplayer_host` | `--mp-host` | `TNS_MULTIPLAYER_HOST` | IPv4 address or name of the player with the room, for `direct` |
+| `multiplayer_port` | `--mp-port` | `TNS_MULTIPLAYER_PORT` | UDP port of the rooms, `1024` to `65535` (`45200`). The same for all players |
 | `check_for_updates` | `--check-for-updates`, `--no-check-for-updates` | `TNS_CHECK_FOR_UPDATES` | `false`, `true`: ask GitHub for a newer release at every start |
 
 `--config <path>` uses another settings file. **F9** starts and stops a video of the game (MP4, in the folder `recordings` beside the default `tns.ini`; Windows and macOS), **F11** switches between window and fullscreen, **F12** saves a screenshot in the folder `screenshots` beside the default `tns.ini`.
@@ -92,11 +95,29 @@ A video (**F9**) has the picture and the sound of the game, without the settings
 
 Texture packs are made of `.png` and `.dds` files that are named as in Dolphin (`tex1_<width>x<height>_<hash>_<format>.png`), in any folder below `texture_pack_dir`. The settings window turns them on and off while the game runs, and looks for new files.
 
-The game only uses the network to look for a new version, and only if you turn on `check_for_updates` or choose **Check Now** in the tab **About** of the settings. It then asks GitHub for the latest release of this repository, and nothing is downloaded or installed. Linux needs the program `curl` for that. The Android version cannot look by itself, but opens the page with the releases. With `--test-rpc` the game never asks. `TheNextStory --version` shows the version.
+Without `multiplayer_mode` the game only uses the network to look for a new version, and only if you turn on `check_for_updates` or choose **Check Now** in the tab **About** of the settings. It then asks GitHub for the latest release of this repository, and nothing is downloaded or installed. Linux needs the program `curl` for that. The Android version cannot look by itself, but opens the page with the releases. With `--test-rpc` the game never asks. `TheNextStory --version` shows the version.
 
 Tests that play the real game are in [`tests/scenarios`](tests/scenarios/README.md).
 
 For Android see [`platforms/android/README.md`](platforms/android/README.md).
+
+---
+
+## Multiplayer
+
+The matches of the game (everybody for themselves, teams, and together against bosses) were played over servers that Nintendo has turned off. With `multiplayer_mode` up to six players play them directly with each other, on any of the supported systems. The default `off` is the game as it was: it cannot connect, and opens no sockets.
+
+Set the mode before you choose **Nintendo Wi-Fi Connection** in the game, with the options above or in the tab **Multiplayer** of the settings window (**F1**), which also shows the state of the connection. All players need the same version of this port and the same `multiplayer_port`. In the title, **Multiplayer** is only there once you have a save. From there use the menus of the game:
+
+- **Friends**: one player chooses **Host a match**. The others see the group in the list, without friend codes, and join it.
+- **Random**: the first player who finds nobody opens a room by itself, and the next ones with the same rules enter it.
+
+| Mode | Rooms |
+| --- | --- |
+| `lan` | All rooms in the local network, found by broadcast. Nothing else to set. |
+| `direct` | The room at `multiplayer_host`: over the internet, or a VPN such as Tailscale or ZeroTier. The player with the room leaves `multiplayer_host` empty, and has to forward the UDP port `multiplayer_port` in the router or allow it in the firewall. The others need neither. |
+
+The room ends when the player who opened it leaves. The messages between the players are not encrypted in a way that protects them, so play over the internet with people you trust, or over a VPN. There are no rankings.
 
 ---
 

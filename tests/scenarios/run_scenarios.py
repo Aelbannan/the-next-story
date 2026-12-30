@@ -41,6 +41,7 @@ DEFAULT_CONFIG = {
     "controller": "classic",
     "mute": "true",
     "check_for_updates": "false",
+    "multiplayer_mode": "off",
 }
 
 INPUT_KEYS = {"buttons", "lstick", "rstick"}

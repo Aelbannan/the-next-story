@@ -8,6 +8,7 @@
 
 #include "../../../include/tns/config.hpp"
 #include "../../../include/tns/graphics_presets.hpp"
+#include "../../../include/tns/net_status.hpp"
 #include "../gfx_aurora/aurora_host.hpp"
 #include "../gfx_aurora/screenshot.hpp"
 #include "../recording/recorder.hpp"
@@ -525,6 +526,36 @@ void infoValueRow(const char* id, const char* name, const char* description, con
     dl->AddText({row.ctrlMax.x - sz.x - 6.0f, midY - sz.y * 0.5f}, toU32(valueColor), valueText);
 }
 
+// A text that a small window asks for.
+void textRow(const char* name, const char* description, const char* key, const std::string& value,
+             const char* emptyText, bool changed, ImGuiInputTextFlags flags, bool disabled = false) {
+    static char s_text[256];
+    const RowInteraction row = beginSettingRow(key, name, description, changed, disabled);
+    drawValueBox(ImGui::GetWindowDrawList(), row, value.empty() ? emptyText : value.c_str(), false, disabled);
+    ImGui::PushID(key);
+    if (row.activate) {
+        std::snprintf(s_text, sizeof(s_text), "%s", value.c_str());
+        ImGui::OpenPopup("edit");
+        ImGui::SetNextWindowPos({row.ctrlMin.x, row.ctrlMax.y + 4.0f});
+    }
+    if (ImGui::BeginPopup("edit")) {
+        ImGui::TextColored(kGold, "%s", name);
+        if (ImGui::IsWindowAppearing()) {
+            ImGui::SetKeyboardFocusHere();
+        }
+        ImGui::SetNextItemWidth(320.0f);
+        const bool isEntered =
+            ImGui::InputText("##text", s_text, sizeof(s_text), flags | ImGuiInputTextFlags_EnterReturnsTrue);
+        ImGui::SameLine();
+        if (ImGui::Button("OK") || isEntered) {
+            change(key, s_text); // one that makes no sense changes nothing
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    ImGui::PopID();
+}
+
 // ---------------------------------------------------------------------------
 // Tabs
 // ---------------------------------------------------------------------------
@@ -545,6 +576,7 @@ constexpr Choice kAspects[] = {{"Vanilla (16:9)", "vanilla"},
 constexpr Choice kFrameRates[] = {{"Vanilla (30)", "vanilla"}, {"60", "60"}, {"Uncapped", "uncapped"}};
 constexpr Choice kRecordingHeights[] = {{"720p", "720"}, {"1080p", "1080"}, {"1440p", "1440"}};
 constexpr Choice kRecordingQualities[] = {{"Normal", "normal"}, {"High", "high"}};
+constexpr Choice kMultiplayerModes[] = {{"Off (Vanilla)", "off"}, {"Local Network", "lan"}, {"Direct", "direct"}};
 constexpr Choice kCorners[] = {{"Off", "off"},
                                {"Top Left", "top-left"},
                                {"Top Right", "top-right"},
@@ -840,6 +872,61 @@ void drawRecording(const config::Config& c) {
                  "recordings", kDim);
 }
 
+void drawMultiplayer(const config::Config& c) {
+    using State = net::NetStatus::State;
+    heading("Connection");
+    cycleRow("Multiplayer",
+             "Plays the matches of \"Nintendo Wi-Fi Connection\" without Nintendo's servers. Local Network finds rooms by "
+             "itself, Direct uses the address below. Counts from the next login in that menu on.",
+             "multiplayer_mode", kMultiplayerModes, static_cast<int>(c.multiplayer.mode));
+    textRow("Host Address",
+            "IPv4 address or name of the player with the room, also in a VPN. The player with the room leaves it empty.",
+            "multiplayer_host", c.multiplayer.host, "None", !c.multiplayer.host.empty(), ImGuiInputTextFlags_CharsNoBlank,
+            c.multiplayer.mode != config::MultiplayerMode::Direct);
+    textRow("Port", "UDP port of the rooms, the same for all players: 1024 to 65535. Over the internet, the router of "
+                    "the player with the room has to forward it.",
+            "multiplayer_port", std::to_string(c.multiplayer.port), "",
+            c.multiplayer.port != config::DEFAULT_MULTIPLAYER_PORT, ImGuiInputTextFlags_CharsDecimal,
+            c.multiplayer.mode == config::MultiplayerMode::Off);
+
+    heading("Status");
+    const net::NetStatus status = net::getStatus();
+    char text[96];
+    ImVec4 color = kText;
+    switch (status.state) {
+    case State::Off:
+        std::snprintf(text, sizeof(text), "%s",
+                      c.multiplayer.mode == config::MultiplayerMode::Off ? "Off" : "Not logged in");
+        color = kDim;
+        break;
+    case State::LoggedIn:
+        std::snprintf(text, sizeof(text), "Logged in, %d %s found", status.rooms, status.rooms == 1 ? "room" : "rooms");
+        break;
+    case State::Searching:
+        std::snprintf(text, sizeof(text), "Looking for players...");
+        break;
+    case State::Joining:
+        std::snprintf(text, sizeof(text), "Joining...");
+        break;
+    case State::Hosting:
+        std::snprintf(text, sizeof(text), "Has the room, %d of 6 players", status.members);
+        color = kLimeGlow;
+        break;
+    case State::Connected:
+        std::snprintf(text, sizeof(text), "In a room, %d of 6 players", status.members);
+        color = kLimeGlow;
+        break;
+    }
+    infoValueRow("multiplayer_status", "Status", "What the game does in the network at the moment.", text, color);
+    if (status.state == State::Hosting || status.state == State::Connected) {
+        std::snprintf(text, sizeof(text), "%d ms", status.roundTrip);
+        infoValueRow("multiplayer_ping", "Ping", "The way to the other players and back; the longest one.", text);
+    }
+    if (!status.error.empty()) {
+        infoValueRow("multiplayer_error", "Last Problem", status.error.c_str(), "See below", kRedHovered);
+    }
+}
+
 void drawActions(const config::Config&) {
     heading("Settings");
     if (actionRow("reset", "Reset to Vanilla",
@@ -869,7 +956,7 @@ void drawAbout(const config::Config& c) {
         return;
     }
     toggleRow("Check for Updates",
-              "Asks GitHub for a newer version at every start. While this is off, the game only uses the network for Check Now.",
+              "Asks GitHub for a newer version at every start. While this is off, the game only uses the network for Check Now and Multiplayer.",
               "check_for_updates", c.checkForUpdates, false);
 
     const update::Status status = update::getStatus();
@@ -912,6 +999,7 @@ constexpr TabDef kTabs[] = {
     {"Input", &drawInput},
     {"Audio", &drawAudio},
     {"Recording", &drawRecording},
+    {"Multiplayer", &drawMultiplayer},
     {"Actions", &drawActions},
     {"About", &drawAbout},
 };
@@ -921,15 +1009,19 @@ void drawSettings(float top) {
     // Handle global controller/keyboard shortcuts BEFORE SetNextWindow* so closing never leaks
     // window size constraints onto subsequent ImGui windows (such as the FPS overlay).
     updatePrompts();
-    if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false) || ImGui::IsKeyPressed(ImGuiKey_PageUp, false)) {
+    const bool isEditing = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup); // see textRow
+    if (isEditing) {
+        // The keys are for its text
+    } else if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false) || ImGui::IsKeyPressed(ImGuiKey_PageUp, false)) {
         s_activeTab = (s_activeTab + kTabCount - 1) % kTabCount;
         s_focusFirstRow = true;
     }
-    if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) || ImGui::IsKeyPressed(ImGuiKey_PageDown, false)) {
+    if (!isEditing && (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) || ImGui::IsKeyPressed(ImGuiKey_PageDown, false))) {
         s_activeTab = (s_activeTab + 1) % kTabCount;
         s_focusFirstRow = true;
     }
-    if (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+    if (!isEditing &&
+        (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) || ImGui::IsKeyPressed(ImGuiKey_Escape, false))) {
         toggle();
         return;
     }

@@ -12,6 +12,8 @@
     <uses-feature android:name="android.hardware.type.pc" android:required="false" />
 
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Only used with multiplayer_mode -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- No backup: the disc image is far over its size limit -->
     <application

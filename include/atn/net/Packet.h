@@ -28,7 +28,8 @@ struct PacketHeader {
 // One message with its data. 0x804D8118 and 0x804D81D4 are constructors.
 template <typename T>
 struct Packet : PacketHeader {
-    Packet(unsigned short id = 0) : PacketHeader(id) {
+    // Clears the contents: not all senders set everything, and the rest of the stack is not for the others.
+    Packet(unsigned short id = 0) : PacketHeader(id), mData() {
         PacketShared::GetInstance().mUnk00 = 0;
         mSize = sizeof(T) + sizeof(unsigned short);
     }

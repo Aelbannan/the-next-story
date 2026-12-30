@@ -900,7 +900,10 @@ void Manager2::Execute() {
         if (mStatusTextSent == 0 && MP::Manager2::Instance()->SendFirstStatus() == 1) {
             mStatusTextSent = 1;
         }
-        ManagerMP::Instance()->GetPacketPack()->Update();
+        // While the thread of the network joins a room, it may add messages itself (Manager::OnConnect).
+        if (!tns::dwc::isActive() || ManagerMP::Instance()->GetNetThread()->GetIdle() == 1) {
+            ManagerMP::Instance()->GetPacketPack()->Update();
+        }
         fn_804F5A98();
     } else {
         mStatusTextSent = 0;
@@ -1273,6 +1276,14 @@ void Manager2::Execute() {
                         SetError(ID_ERROR_MESSAGE_10000, 9);
                         break;
                     }
+                }
+                mLobbyHostId = hostId;
+            } else if (tns::dwc::isActive()) {
+                // Here the room ends with its host, also that of a search: nobody else takes it over.
+                unsigned char hostId = ManagerMP::Instance()->GetHostId();
+                if (mLobbyHostId != PLAYER_ID_NONE && hostId != mLobbyHostId) {
+                    SetError(ID_ERROR_MESSAGE_10000, 9);
+                    break;
                 }
                 mLobbyHostId = hostId;
             }
@@ -2570,6 +2581,18 @@ int Manager2::SplitFields(char* text, char** fields) {
 }
 
 int Manager2::GetFriendFields(int no, char* text, char** fields, int* state) {
+    // The native multiplayer has rooms instead of friends.
+    if (tns::dwc::isActive()) {
+        tns::dwc::Room room;
+        if (!tns::dwc::getRoom(no, room)) {
+            return 0;
+        }
+        sprintf(text, "%d,%d,,%d,%d,", room.status, room.mode, room.members, room.maxMembers);
+        if (state != 0) {
+            *state = 1;
+        }
+        return SplitFields(text, fields);
+    }
     atn::net::UserData list = *gNetManager->GetUserData();
     if (list.GetFriendStatus(no, text, state)) {
         return SplitFields(text, fields);
@@ -2606,6 +2629,9 @@ int Manager2::GetFriendStatus(int no) {
     }
     const char* own = GetModeText();
     const char* mode = fields[FIELD_MODE];
+    if (mode == 0 || own == 0 || fields[FIELD_STATUS] == 0) {
+        return -1;
+    }
     if (strcmp(mode, "9") == 0 || strcmp(own, "9") == 0) {
         return -1;
     }
@@ -2651,8 +2677,8 @@ int Manager2::UpdateServerStatus(int status) {
     }
     char text[256];
     char* fields[FIELD_NUM_OF];
-    DWC_GetOwnStatusString(text);
-    if (!SplitFields(text, fields)) {
+    tns::dwc::GetOwnStatusString(text);
+    if (!SplitFields(text, fields) || fields[FIELD_STATUS] == 0) {
         return 0;
     }
     if (status == FRIEND_STATUS_RECRUITING) {
@@ -2688,7 +2714,7 @@ int Manager2::SendStatus(int status) {
                                       list->GetFriendKeyText().size() * sizeof(wchar_t));
     sprintf(text, "%s,%s,%s,%s,%s,%s", statusText != 0 ? statusText : "", modeText != 0 ? modeText : "", name, numText,
             max, key);
-    return DWC_SetOwnStatusString(text);
+    return tns::dwc::SetOwnStatusString(text);
 }
 
 bool Manager2::SendFirstStatus() {
@@ -2708,7 +2734,7 @@ bool Manager2::SendFirstStatus() {
                                       list->GetFriendKeyText().size() * sizeof(wchar_t));
     const char* mode = "9";
     sprintf(text, "%s,%s,%s,%s,%s,%s", sStatusTexts[FRIEND_STATUS_NONE], mode, name, "", "", key);
-    return DWC_SetOwnStatusString(text) != 0;
+    return tns::dwc::SetOwnStatusString(text) != 0;
 }
 
 int Manager2::GetFriendPlayerNum(int no) {
@@ -2745,6 +2771,9 @@ inline bool Manager2::CheckFriendKey(int no) {
 
 // Takes over the names that the friends have now.
 void Manager2::UpdateFriendNames() {
+    if (tns::dwc::isActive()) {
+        return;
+    }
     atn::net::UserData* list = gNetManager->GetUserData();
     bool changed = false;
     for (int i = list->GetFirstFriend(0); i != -1; i = list->GetNextFriend(0)) {
@@ -2885,6 +2914,10 @@ void Manager2::AddComPlayers() {
                         console = j;
                     }
                 }
+                if (console < 0) {
+                    // Nobody is in that team. The number of no player would follow, and nobody would move this one.
+                    console = gNetManager->GetHostId();
+                }
                 mSlotIds[i] = ((i + 1) << 4) | console;
             }
             int healer = 0;
@@ -2931,7 +2964,7 @@ int Manager2::GetSlotTeam(int id) {
             }
         } else {
             int number = 1;
-            if (player->mTeam == TEAM_RED) {
+            if (player != 0 && player->mTeam == TEAM_RED) {
                 number = 2;
             }
             return number;
@@ -4621,6 +4654,11 @@ void Manager2::RemoveLeftPlayers() {
 void Manager2::AssignEnemies() {
     int own = gNetManager->GetMemberIndex(gNetManager->GetMyId());
     int consoleNum = gNetManager->GetMemberNum();
+    if (consoleNum < 1) {
+        // The room has just been left. PowerPC does not mind a division by 0, other processors do.
+        consoleNum = 1;
+        own = 0;
+    }
     int num = 0;
     mEntries.clear();
     for (EnemyTask* enemy = EnemyManager::instance_->GetCharaTop(); enemy != 0; enemy = enemy->GetNext()) {
@@ -5162,7 +5200,7 @@ struct SkillEffectData : atn::net::FuncMessagePayload {
     int mSkill;                 // +0x00
     atn::Vector3 mPosition;     // +0x04
     atn::Vector3 mDirection;    // +0x10
-    unsigned short mUseOwnSkill : 1;  // +0x1C, the effect is that of mSkill, not that of its sub skill
+    unsigned char mUseOwnSkill : 1;  // +0x1C, the effect is that of mSkill, not that of its sub skill
     TargetId mChara;            // +0x1D
 };
 
@@ -5180,10 +5218,11 @@ struct DamageData : atn::net::FuncMessagePayload {
 struct EnemyHitData : atn::net::FuncMessagePayload {
     int mSkill;                // +0x00
     int mResultFlags;          // +0x04
-    unsigned int mKind : 4;  // +0x08
-    unsigned int mArmsCategory : 4;
-    unsigned int mDamageSphereNo : 8;
-    unsigned int mIsGuarded : 1;
+    // Bytes: with int the bit fields have 4 bytes here, and 3 with the Wii compiler.
+    unsigned char mKind : 4;  // +0x08
+    unsigned char mArmsCategory : 4;
+    unsigned char mDamageSphereNo;  // +0x09
+    unsigned char mIsGuarded : 1;  // +0x0A
     TargetId mAttacker;        // +0x0B
     TargetId mTarget;          // +0x0D
 };
@@ -5546,7 +5585,7 @@ int CheckUserSetting(atn::net::UserSetting* data, int write) {
 int EvaluateMatch(int server, void* param) {
     int result = 128 << 16;
     const atn::net::UserData* list = gNetManager->GetUserData();
-    int version = DWC_GetMatchIntValue(server, ManagerMP::GetVersionKey(), 66666);
+    int version = tns::dwc::GetMatchIntValue(server, ManagerMP::GetVersionKey(), 66666);
     if (version == 66666 || version != gMatchVersion) {
         goto error;
     }
@@ -5556,7 +5595,7 @@ int EvaluateMatch(int server, void* param) {
             if ((key.mFlags & atn::net::Manager::SessionKey::FLAG_NO_SEARCH) !=
                 atn::net::Manager::SessionKey::FLAG_NO_SEARCH) {
                 const char* none = "notexiststring";
-                const char* value = DWC_GetMatchStringValue(server, key.mKey.c_str(), none);
+                const char* value = tns::dwc::GetMatchStringValue(server, key.mKey.c_str(), none);
                 if (strcmp(none, value) == 0 || strcmp(key.mString.c_str(), value) != 0) {
                     goto error;
                 }
@@ -5564,7 +5603,7 @@ int EvaluateMatch(int server, void* param) {
         } else if (key.mType == atn::net::Manager::SessionKey::TYPE_NUMBER) {
             if ((key.mFlags & atn::net::Manager::SessionKey::FLAG_NO_SEARCH) !=
                 atn::net::Manager::SessionKey::FLAG_NO_SEARCH) {
-                int value = DWC_GetMatchIntValue(server, key.mKey.c_str(), 66666);
+                int value = tns::dwc::GetMatchIntValue(server, key.mKey.c_str(), 66666);
                 if (value == 66666 || value != key.mNumber) {
                     goto error;
                 }
@@ -5574,7 +5613,7 @@ int EvaluateMatch(int server, void* param) {
         }
     }
     if (gNetManager->GetConnectType() != atn::net::Manager::CONNECT_TYPE_FRIEND) {
-        int value = DWC_GetMatchIntValue(server, list->GetKeyName(3), 66666);
+        int value = tns::dwc::GetMatchIntValue(server, list->GetKeyName(3), 66666);
         if (value == 66666) {
             goto error;
         }
@@ -5683,6 +5722,8 @@ void OnReadyFlag(unsigned int id);
 void OnStart();
 void OnTimeRequest(unsigned int id);
 void OnEnterSetting(unsigned int id);
+// Only of the port: whether the message in the buffer has contents that a console can send.
+bool IsValidMessage(unsigned int id, unsigned char message);
 
 // 0x804EE4E4 to 0x804EE4F0: four places in OnReceive that do nothing. They get the data that arrives, the data before
 // it is decrypted, data that is damaged and the decrypted data. What they did is unknown.
@@ -5735,7 +5776,7 @@ int OnReceive(unsigned int id, const unsigned char* data, unsigned int size) {
                 continue;
             }
         }
-        if (player == 0) {
+        if (player == 0 || !IsValidMessage(id, message)) {
             continue;
         }
         switch (message) {
@@ -6066,10 +6107,8 @@ void OnHomingBullet() {
     }
     const HomingBulletData* data = (const HomingBulletData*)ManagerMP::Instance()->GetPacketPack()->GetBuffer();
     CharaTask* owner = MP::Manager2::Instance()->GetTarget(data->mOwner);
-    // BUG: the events stay switched off if there is no skill or no free bullet.
-    EventHookList::GetInstance()->SetEnabled(0);
     const db::Skill* skill = db::GetSkill(data->mSkill);
-    if (skill == 0) {
+    if (owner == 0 || skill == 0) {
         return;
     }
     BulletParam param;
@@ -6085,6 +6124,7 @@ void OnHomingBullet() {
     homing.mTargetNode = data->mTargetNode;
     HomingBullet* bullet = BattleTask::instance_->GetFreeHomingBullet();
     if (bullet != 0) {
+        EventHookList::GetInstance()->SetEnabled(0);
         bullet->Fire(param, data->mPosition, data->mDirection, owner, homing, data->mFlags | Bullet::FLAG_NO_DAMAGE);
         EventHookList::GetInstance()->SetEnabled(1);
     }
@@ -7267,6 +7307,215 @@ void OnTimeRequest(unsigned int id) {
     ManagerMP::Instance()->GetPacketPack()->AddMessage(id, MESSAGE_ACK, answer, 1);
 }
 
+static_assert(sizeof(NumberData) == 4 && sizeof(ByteData) == 1 && sizeof(SequenceData) == 1, "message size");
+static_assert(sizeof(LobbyData) == 109 && sizeof(PlayerStateData) == 32 && sizeof(LobbyStateData) == 48, "message size");
+static_assert(sizeof(EquipData) == 80 && sizeof(WeaponData) == 8 && sizeof(PlayerStatus) == 124, "message size");
+static_assert(sizeof(PlayerMoveData) == 53 && sizeof(CharaMoveData) == 58, "message size");
+static_assert(sizeof(CharaData) == 21 && sizeof(EnemyData) == 37 && sizeof(StatusData) == 10, "message size");
+static_assert(sizeof(HitData) == 140 && sizeof(GimmickData) == 31 && sizeof(DamageData) == 38, "message size");
+static_assert(sizeof(BulletData) == 38 && sizeof(HomingBulletData) == 68, "message size");
+static_assert(sizeof(SkillEffectData) == 31 && sizeof(EnemyHitData) == 15, "message size");
+static_assert(sizeof(RuleData) == 60 && sizeof(SlotData) == 16 && sizeof(ScoreData) == 20, "message size");
+static_assert(sizeof(AnswerData) == 9 && sizeof(TimeAnswerData) == 9 && sizeof(TeamData) == 2, "message size");
+static_assert(sizeof(VoiceData) == 8 && sizeof(VoiceNoData) == 4 && sizeof(ResultItemData) == 8, "message size");
+static_assert(sizeof(PlayerFlagData) == 2 && sizeof(PlayerLifeData) == 3 && sizeof(DamagedData) == 2, "message size");
+static_assert(sizeof(SpecialArmsData) == 5, "message size");
+
+// Neither infinite nor NaN, and inside of any map.
+static bool IsUsable(float value) {
+    return value > -1.0e6f && value < 1.0e6f;
+}
+
+static bool IsUsable(const atn::Vector3& vector) {
+    return IsUsable(vector.x) && IsUsable(vector.y) && IsUsable(vector.z);
+}
+
+static bool IsUsable(const MoveData& data) {
+    return IsUsable(data.mPosition) && IsUsable(data.mMove) && IsUsable(data.mAngle) && IsUsable(data.mTurn) &&
+           IsUsable(atn::Vector3(data.mReferenceTranslation)) && IsUsable(atn::Vector3(data.mAimDirection));
+}
+
+// Whether a computer player or an enemy with this number is there.
+static bool HasNetChara(int id, int isEntry) {
+    if (isEntry) {
+        return id >= 0 && id < (int)Manager2::instance_->mEntries.size();
+    }
+    return Manager2::instance_->FindComputerPlayer(id) != 0;
+}
+
+static bool IsCharaNumber(int chara) {
+    return chara >= -1 && chara <= 23;
+}
+
+static bool IsTeamNumber(int team) {
+    return team >= 0 && team <= TEAM_BLUE;
+}
+
+// The contents come from another console, which may be damaged or hostile. The handlers use many of them as indices.
+bool IsValidMessage(unsigned int id, unsigned char message) {
+    const unsigned char* buffer = ManagerMP::Instance()->GetPacketPack()->GetBuffer();
+    Manager2* manager = Manager2::instance_;
+    const bool isFromHost = id == gNetManager->GetHostId();
+    switch (message) {
+    case FUNC_GAME_START:
+    case FUNC_GAME_END:
+    case FUNC_GAME_CLOSE:
+    case FUNC_GAME_OPEN:
+    case FUNC_ENTER_SETTING:
+    case FUNC_RULE_SCORE_LIMIT:
+    case FUNC_RULE_PLAYER_NUMBER:
+        return isFromHost;
+    case FUNC_RULE_MATCH_TYPE:
+        return isFromHost && *buffer <= 5;
+    case FUNC_RESPONCE_GAME_START:
+        return isFromHost && (manager->mState.GetState() == STATE_WAIT_SYNC || manager->mState.GetState() == 27);
+    case FUNC_CLIENT_TIMEOUT:
+        // The native multiplayer notices itself who is gone.
+        return !tns::dwc::isActive();
+    case FUNC_RULE_STAGE: {
+        const int stage = ((const NumberData*)buffer)->mValue;
+        return isFromHost && stage >= 0 && stage <= 10;
+    }
+    case FUNC_RULE_TIME_LIMIT: {
+        const int seconds = ((const NumberData*)buffer)->mValue;
+        return seconds >= -1 && seconds <= 36000;
+    }
+    case FUNC_RULE_GAMESTART: {
+        const RuleData* data = (const RuleData*)buffer;
+        for (int i = 0; i < 8; i++) {
+            if (data->mStartPoints[i] < -1 || data->mStartPoints[i] >= 32) {
+                return false;
+            }
+        }
+        for (int i = 0; i < 3; i++) {
+            if (data->mItemIndices[i] < 0 || data->mItemIndices[i] >= 32) {
+                return false;
+            }
+        }
+        return isFromHost && data->mStage >= 0 && data->mStage <= 9 && data->mTimeLimit >= -1 &&
+               data->mTimeLimit <= 36000;
+    }
+    case FUNC_START_RESULT: {
+        const int result = ((const ScoreData*)buffer)->mResult;
+        return isFromHost && result >= MatchResult::RESULT_NONE && result <= MatchResult::RESULT_RAID_WON;
+    }
+    case FUNC_BOT_ON_TEAM: {
+        const SlotData* data = (const SlotData*)buffer;
+        for (int i = 0; i < 8; i++) {
+            // The console in the low half, the number of the computer player from 1 on in the high one. 0: none.
+            const int computer = data->mIds[i] >> 4;
+            if (data->mIds[i] != 0 &&
+                (computer < 1 || computer > 8 || (data->mIds[i] & 0x0F) >= tns::dwc::MAX_MEMBERS)) {
+                return false;
+            }
+            if (!IsCharaNumber((signed char)data->mCharas[i])) {
+                return false;
+            }
+        }
+        return isFromHost;
+    }
+    case FUNC_SYNCALLMESSAGE_HOST:
+    case FUNC_SYNCALLMESSAGE_LOBBY_HOST: {
+        const LobbyData* data = (const LobbyData*)buffer;
+        for (int i = 0; i < 8; i++) {
+            if (!IsTeamNumber(data->mTeams[i]) || !IsTeamNumber(data->mPrevTeams[i]) ||
+                !IsCharaNumber(data->mCharas[i]) || !IsCharaNumber(data->mPrevCharas[i])) {
+                return false;
+            }
+        }
+        return isFromHost && data->mStage >= 0 && data->mStage <= 10 && data->mTimeLimit >= -1 &&
+               data->mTimeLimit <= 36000 && data->mMode <= GAME_MODE_RAID && data->mLifeRule <= 5 &&
+               IsCharaNumber(data->mSetting.mChara) && IsTeamNumber(data->mFlags.mTeam);
+    }
+    case FUNC_PLAYER_INFO:
+    case FUNC_PLAYER_INFO_FOR_HOST: {
+        const LobbyStateData* data = (const LobbyStateData*)buffer;
+        if (message == FUNC_PLAYER_INFO_FOR_HOST) {
+            for (int i = 0; i < 8; i++) {
+                if (!IsTeamNumber(data->mTeams[i]) || !IsCharaNumber(data->mCharas[i])) {
+                    return false;
+                }
+            }
+            if (!isFromHost) {
+                return false;
+            }
+        }
+        // Of the others the character and the team are not read.
+        return !isFromHost || (IsCharaNumber(data->mSetting.mChara) && IsTeamNumber(data->mFlags.mTeam));
+    }
+    case FUNC_PLAYER_TEAM:
+        return IsTeamNumber(((const NumberData*)buffer)->mValue);
+    case FUNC_QUERY_TEAM_REQUEST:
+        return IsTeamNumber(((const TeamData*)buffer)->mTeam);
+    case FUNC_NOTIFY_CHARACTER:
+        return IsCharaNumber(((const ByteData*)buffer)->mValue);
+    case FUNC_PLAYER_INFO_WEAPON: {
+        const int slot = ((const WeaponData*)buffer)->mSlot;
+        return slot >= 0 && slot < 4;
+    }
+    case FUNC_PLAYER_UPDATE_LOC_MOT1:
+        return IsUsable(*(const PlayerMoveData*)buffer);
+    case FUNC_PLAYER_STATUS:
+        return ((const CharaData*)buffer)->mChara.mArms >= -1;
+    case FUNC_ENEMY_STATUS:
+    case FUNC_ENEMY_STATUS_SP: {
+        const CharaData* data = (const CharaData*)buffer;
+        return data->mChara.mArms >= -1 && HasNetChara(data->mId, data->mChara.mIsEntry);
+    }
+    case FUNC_ENEMY_SYNC: {
+        const StatusData* data = (const StatusData*)buffer;
+        return HasNetChara(data->mId, data->mIsEntry);
+    }
+    // FUNC_ENEMY_UPDATE_LOC is shorter than what its handler reads, and nothing sends it.
+    case FUNC_ENEMY_UPDATE_LOC:
+        return false;
+    case FUNC_ENEMY_UPDATE_LOC_MOT1: {
+        const CharaMoveData* data = (const CharaMoveData*)buffer;
+        return IsUsable(*data) && HasNetChara(data->mId, data->mIsEntry);
+    }
+    case FUNC_BULLET_REGISTER: {
+        const BulletData* data = (const BulletData*)buffer;
+        return IsUsable(data->mPosition) && IsUsable(data->mDirection);
+    }
+    case FUNC_HOMING_BULLET_REGISTER: {
+        const HomingBulletData* data = (const HomingBulletData*)buffer;
+        return IsUsable(data->mPosition) && IsUsable(data->mDirection) && IsUsable(data->mAcceleration) &&
+               IsUsable(data->mSpeed) && IsUsable(data->mSpeedAddMax) && IsUsable(data->mTurnAngleMax) &&
+               IsUsable(data->mHomingTime);
+    }
+    case FUNC_GIMMICK_TRIGGER:
+        return IsUsable(((const GimmickData*)buffer)->mPosition);
+    case FUNC_HIT_FORCE: {
+        const DamageData* data = (const DamageData*)buffer;
+        return IsUsable(data->mPosition) && IsUsable(data->mDirection);
+    }
+    case FUNC_EXPLODE_FX:
+    case FUNC_EXPLODE_FX_RELIABLE: {
+        const SkillEffectData* data = (const SkillEffectData*)buffer;
+        return IsUsable(data->mPosition) && IsUsable(data->mDirection);
+    }
+    case FUNC_PLAY_MESSAGE: {
+        const VoiceData* data = (const VoiceData*)buffer;
+        // GetSoundName() knows no names while the game has its own table of sounds, so it cannot tell. The offset is in
+        // milliseconds.
+        return data->mVoice > 0 && (unsigned int)data->mVoice <= atn::AudioDevice::Order()->GetSoundCount() &&
+               data->mStartOffset >= 0 && data->mStartOffset <= 60000;
+    }
+    case FUNC_APPLY_SKILL:
+    case FUNC_APPLY_ITEM: {
+        const HitData* data = (const HitData*)buffer;
+        for (int i = 0; i < 6; i++) {
+            const int type = data->mSPs[i].mType;
+            if (type < db::wp::SP_TYPE_NONE || type > db::wp::SP_TYPE_PIERCING) {
+                return false;
+            }
+        }
+        return IsUsable(data->mAttackPowerRate) && data->mComboCount >= 0;
+    }
+    }
+    return true;
+}
+
 // 0x804F50C8, name descriptive: message FUNC_ENTER_SETTING.
 void OnEnterSetting(unsigned int id) {
     if (D2AMpMenuLobby::instance_ != 0) {
@@ -7320,14 +7569,14 @@ int Manager2::ShowMessage(PlayerInfo* player, unsigned short chara, unsigned sho
                 }
             } else if (type == 1) {
                 PlayerInfo* attacker = FindPlayerById(no >> 8);
-                ListEntry* target = &mEntries[no & 0xFF];
+                ListEntry* target = (no & 0xFF) < (int)mEntries.size() ? &mEntries[no & 0xFF] : 0;
                 if (attacker != 0 && target != 0 && attacker->mChara != 0 && target->mChara != 0) {
                     atn::swprintf(text, GameTextList::instance_->GetText(ID_LOG_ENEMY_DEAD),
                                   attacker->mChara->GetCharaIdTable()->mName,
                                   target->mChara->GetCharaIdTable()->mName);
                 }
             } else if (type == 2) {
-                ListEntry* attacker = &mEntries[no >> 8];
+                ListEntry* attacker = (no >> 8) < (int)mEntries.size() ? &mEntries[no >> 8] : 0;
                 PlayerInfo* target = FindPlayerById(no & 0xFF);
                 own = 1;
                 if (attacker != 0 && target != 0 && attacker->mChara != 0 && target->mChara != 0) {

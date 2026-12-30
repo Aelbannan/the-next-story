@@ -315,7 +315,8 @@ void D2AMpMenu::SetState(int state) {
                 atn::D2A_Task::Play(mProfile, 1.0f, 0);
                 D2AMpMenuRankMark::instance_->PlayMark(0, 1.0f, 0);
                 D2AMpMenuRankMark::instance_->ShowMark(0);
-                mHasFriend = gNetManager->GetUserData()->GetFirstFriend(0) != -1;
+                // The native multiplayer has rooms without friends.
+                mHasFriend = tns::dwc::isActive() || gNetManager->GetUserData()->GetFirstFriend(0) != -1;
                 if (mHasFriend) {
                     mMatchBase->SetVColorRGB("col0006", 255.0f, 255.0f, 255.0f);
                 } else {
@@ -354,6 +355,8 @@ void D2AMpMenu::SetState(int state) {
             mConnect->GetVars().SetVariableString("string0003(1)", Text::instance_->GetText(ID_CONNECT_MESSAGE_02));
             atn::D2A_Task::Play(mInfoCancel, 1.0f, 0);
             SetModeRule(mMode);
+            // Left over from a friend room, it would take this console for the host at once.
+            gNetManager->SetGameServer(false);
             Manager2::instance_->StartMatching();
             mCancelTime = 0;
             break;
@@ -692,7 +695,8 @@ void D2AMpMenu::UpdateMatch() {
             atn::D2A_Task::Play(mProfile, 1.0f, 0);
             D2AMpMenuRankMark::instance_->PlayMark(0, 1.0f, 0);
             D2AMpMenuRankMark::instance_->ShowMark(0);
-            mHasFriend = gNetManager->GetUserData()->GetFirstFriend(0) != -1;
+            // The native multiplayer has rooms without friends.
+            mHasFriend = tns::dwc::isActive() || gNetManager->GetUserData()->GetFirstFriend(0) != -1;
             if (mHasFriend) {
                 mMatchBase->SetVColorRGB("col0006", 255.0f, 255.0f, 255.0f);
             } else {

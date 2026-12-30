@@ -25,6 +25,22 @@
 
 namespace MP {
 
+// The console of a player as it was at the end of the match. 0 for a computer player, whose number is no index.
+static const atn::net::Manager::Player* GetResultConsole(const PlayerInfo* player) {
+    if (Manager2::instance_->IsComPlayer(player) || player->mId >= PLAYER_MAX) {
+        return 0;
+    }
+    return &Manager2::instance_->mResultConsoles[player->mId];
+}
+
+static const wchar_t* GetResultName(const PlayerInfo* player) {
+    if (Manager2::instance_->IsComPlayer(player)) {
+        return Text::instance_->GetText(ID_RESULT_MESSAGE_06);
+    }
+    const atn::net::Manager::Player* console = GetResultConsole(player);
+    return console != 0 ? console->mName : L"";
+}
+
 D2AMpMenuResult* D2AMpMenuResult::CreateInstance(atn::Task* parent) {
     if (instance_ == 0) {
         instance_ = new (MEMORY_TAG_1, "", "", 0) D2AMpMenuResult(parent);
@@ -478,7 +494,7 @@ void D2AMpMenuResult::SetOwnResult() {
             int teamHealer = Manager2::instance_->GetHealerChara(GAME_MODE_TEAM);
             int raidHealer = Manager2::instance_->GetHealerChara(GAME_MODE_RAID);
             if (teamHealer != players[i].mSetting.mChara && raidHealer != players[i].mSetting.mChara) {
-                const atn::net::Manager::Player& console = Manager2::instance_->mResultConsoles[players[i].mId];
+                const atn::net::Manager::Player* console = GetResultConsole(&players[i]);
                 const db::CharaIdTable* chara =
                     db::GetCharaIdTableFromCharaId(players[i].mSetting.mChara + db::CHARA_ID_MP_ELZA);
                 const PlayerInfo* player = &players[i];
@@ -487,7 +503,7 @@ void D2AMpMenuResult::SetOwnResult() {
                 if (player->mIsOwn) {
                     exp = result->mTotalExp;
                 } else {
-                    exp = console.mExp + gain;
+                    exp = (console != 0 ? console->mExp : 0) + gain;
                 }
                 int max = Manager2::instance_->mSettingTable.LimitPoint(exp);
                 if (exp > max) {
@@ -500,9 +516,7 @@ void D2AMpMenuResult::SetOwnResult() {
                     gain = 0;
                 }
                 mShown[count] = 1;
-                mPlayers[count]->GetVars().SetVariableString("string0027(2)",
-                                                             !Manager2::instance_->IsComPlayer(player) ? console.mName
-                                                             : Text::instance_->GetText(ID_RESULT_MESSAGE_06));
+                mPlayers[count]->GetVars().SetVariableString("string0027(2)", GetResultName(player));
                 mPlayers[count]->GetVars().SetVariableString(
                     "string0001(1)(1)",
                     !Manager2::instance_->IsComPlayer(player) ? Manager2::instance_->GetRankName(exp - gain) : L"");
@@ -556,13 +570,13 @@ void D2AMpMenuResult::SetRanking() {
     for (int i = 0; i < (int)players.size(); i++) {
         if (players[i].mValid == 1) {
             const PlayerInfo* player = &players[i];
-            const atn::net::Manager::Player& console = Manager2::instance_->mResultConsoles[player->mId];
+            const atn::net::Manager::Player* console = GetResultConsole(player);
             int gain = Manager2::instance_->GetGainedExp(player);
             int exp;
             if (player->mIsOwn) {
                 exp = result->mTotalExp;
             } else {
-                exp = console.mExp + gain;
+                exp = (console != 0 ? console->mExp : 0) + gain;
             }
             int max = Manager2::instance_->mSettingTable.LimitPoint(exp);
             if (exp > max) {
@@ -581,9 +595,7 @@ void D2AMpMenuResult::SetRanking() {
                 } else {
                     mRankList[i]->SetVInt("string0006(1)", place + 1, 0);
                 }
-                mRankList[i]->GetVars().SetVariableString("string0028(1)(1)",
-                                                          !Manager2::instance_->IsComPlayer(player) ? console.mName
-                                                          : Text::instance_->GetText(ID_RESULT_MESSAGE_06));
+                mRankList[i]->GetVars().SetVariableString("string0028(1)(1)", GetResultName(player));
                 mRankList[i]->GetVars().SetVariableString(
                     "string0029(1)",
                     !Manager2::instance_->IsComPlayer(player) ? Manager2::instance_->GetRankName(exp - gain) : L"");
@@ -633,9 +645,8 @@ void D2AMpMenuResult::SetItemRanking() {
     for (int i = 0; i < (int)players.size(); i++) {
         if (players[i].mValid == 1) {
             const PlayerInfo* player = &players[i];
-            const atn::net::Manager::Player& console = Manager2::instance_->mResultConsoles[players[i].mId];
             if (player != 0) {
-                int itemId = result->mPlayerItemIds[player->mId];
+                int itemId = player->mId < PLAYER_MAX ? result->mPlayerItemIds[player->mId] : 0;
                 if (players[i].mIsOwn == 1) {
                     itemId = result->mItemId;
                 }
@@ -645,14 +656,12 @@ void D2AMpMenuResult::SetItemRanking() {
                 } else {
                     mItemList[i]->SetVInt("string0006(1)", place + 1, 0);
                 }
-                mItemList[i]->GetVars().SetVariableString("string0028(1)(1)",
-                                                          !Manager2::instance_->IsComPlayer(player) ? console.mName
-                                                          : Text::instance_->GetText(ID_RESULT_MESSAGE_06));
+                mItemList[i]->GetVars().SetVariableString("string0028(1)(1)", GetResultName(player));
                 mItemList[i]->SetVString("string0029(1)", "");
                 if (!Manager2::instance_->IsComPlayer(player) && itemId > 0) {
                     const db::Item* item = db::GetItem(itemId);
-                    int cell = Inventory::instance_->GetIconCell(item);
                     if (item != 0) {
+                        int cell = Inventory::instance_->GetIconCell(item);
                         atn::swprintf(text, L"%s", item->mName);
                         mItemList[i]->GetVars().SetVariableString("string0029(1)", text);
                         if (player->mIsOwn == 1) {

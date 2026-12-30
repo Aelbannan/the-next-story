@@ -35,6 +35,10 @@ void SoundArchive::Shutdown() {
     mExtFileRoot[1] = '\0';
 }
 
+u32 SoundArchive::GetSoundCount() const {
+    return mFileReader->GetSoundCount();
+}
+
 u32 SoundArchive::GetPlayerCount() const {
     return mFileReader->GetPlayerCount();
 }

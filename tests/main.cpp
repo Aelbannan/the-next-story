@@ -18,6 +18,7 @@ int main(int argc, char** argv) {
     tns_tests::testFrameRate();
     tns_tests::testGraphicsPresets();
     tns_tests::testHudScale();
+    tns_tests::testNet();
     tns_tests::testNormalizedView();
     tns_tests::testButtonGlyphs();
     tns_tests::testRecordingTimeline();

@@ -14,6 +14,7 @@
 //   {"cmd": "screenshot", "path": "/tmp/out.png", "timeout_frames": 600}
 //   {"cmd": "get_config"}
 //   {"cmd": "set_config", "key": "aspect", "value": "auto"}
+//   {"cmd": "net_status"}
 //   {"cmd": "jump", "map": "dg008_01", "position": [0, 0, 0], "yaw": 90, "chapter": 102000, "timeout_frames": 3600}
 //   {"cmd": "set_chapter", "value": 102000}
 //   {"cmd": "play_event", "event": 405, "point": 0, "timeout_frames": 3600}

@@ -13,6 +13,7 @@ void testDrawDistance();
 void testFrameRate();
 void testGraphicsPresets();
 void testHudScale();
+void testNet();
 void testNormalizedView();
 void testButtonGlyphs();
 void testRecordingTimeline();

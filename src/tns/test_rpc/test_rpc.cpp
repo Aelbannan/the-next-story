@@ -29,6 +29,7 @@
 #include "../gfx_aurora/aurora_host.hpp"
 #include "../gfx_aurora/input_aurora.hpp"
 #include "../../../include/tns/config.hpp"
+#include "../../../include/tns/net_status.hpp"
 #include "../recording/recorder.hpp"
 #include "../ui/tns_ui.hpp"
 
@@ -968,6 +969,21 @@ void handle(const std::string& line) {
             }
             reply("");
         }
+    } else if (command == "net_status") {
+        const net::NetStatus status = net::getStatus();
+        Json values = Json::object();
+        values.add("state", Json(std::string(net::getStateName(status.state))));
+        values.add("members", Json(static_cast<uint32_t>(status.members)));
+        values.add("rooms", Json(static_cast<uint32_t>(status.rooms)));
+        values.add("round_trip", Json(static_cast<uint32_t>(status.roundTrip)));
+        values.add("sent", Json(static_cast<double>(status.sent)));
+        values.add("received", Json(static_cast<double>(status.received)));
+        values.add("rejected", Json(static_cast<double>(status.rejected)));
+        values.add("resent", Json(static_cast<double>(status.resent)));
+        values.add("error", Json(std::string(status.error)));
+        Json extra = Json::object();
+        extra.add("net", std::move(values));
+        reply("", true, std::move(extra));
     } else if (command == "jump") {
         Jump jump;
         if (readJump(request, jump, error) &&

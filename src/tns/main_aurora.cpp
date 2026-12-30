@@ -4,6 +4,7 @@
 // --help lists the options. They are settings of tns/config.hpp.
 
 #include "../../include/tns/config.hpp"
+#include "../../include/tns/net_status.hpp"
 #include "fs/disc_nod.hpp"
 #include "gfx_aurora/aurora_host.hpp"
 #include "gfx_aurora/screenshot.hpp"
@@ -281,6 +282,7 @@ int main(int argc, char* argv[]) {
     tns::test_rpc::shutdown();
 #endif
     tns::vi_aurora::stop();
+    tns::net::shutdown();
 
     tns::aurora_host::shutdown();
     return result;

@@ -174,7 +174,7 @@ void UserData::SendName() {
     text += mName;
     char sjis[0x100];
     atn::Font::instance_->ConvertSjis(sjis, text.c_str(), text.size() * sizeof(wchar_t));
-    DWC_SavePublicDataAsync(sjis, 0);
+    tns::dwc::SavePublicDataAsync(sjis, 0);
 }
 
 const wchar_t* UserData::GetFriendStatusName(const DWCAccount* account, char* status, int* state) const {

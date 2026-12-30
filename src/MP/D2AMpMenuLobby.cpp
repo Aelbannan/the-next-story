@@ -500,7 +500,7 @@ void D2AMpMenuLobby::Execute() {
         UpdateReady();
         break;
     case STATE_START_GAME: {
-        int isSuspended = DWC_GetSuspendMatch();
+        int isSuspended = tns::dwc::GetSuspendMatch();
         if (--mConnectTime < 0 && (isSuspended == 1 || gNetManager->IsOffline())) {
             Manager2::instance_->PrepareTeams();
             SetState(STATE_CHOOSE_MAP);
@@ -1020,7 +1020,7 @@ void D2AMpMenuLobby::UpdateTeamSelect() {
             mTeamRequest = -1;
         } else if (state == 1) {
             int* answer = Manager2::instance_->GetPendingData(mTeamRequest);
-            if (answer != 0) {
+            if (answer != 0 && *answer >= 0 && *answer <= TEAM_BLUE) {
                 player->mTeam = *answer;
             }
             Manager2::instance_->ReleasePending(mTeamRequest);
@@ -1432,7 +1432,7 @@ void D2AMpMenuLobby::ChooseVotedMap() {
     for (int i = 0; i < gNetManager->GetMemberNum(); i++) {
         PlayerInfo* player = Manager2::instance_->FindPlayer(gNetManager->GetMemberId(i));
         if (player != 0 && player->mValid == 1) {
-            if (player->mMapVote != Manager2::instance_->GetStageNum(Manager2::instance_->GetMode()) &&
+            if (player->mMapVote < Manager2::instance_->GetStageNum(Manager2::instance_->GetMode()) &&
                 mMapVoted[player->mMapVote] == 0) {
                 mMapVoted[player->mMapVote] = 1;
                 count++;
@@ -1474,7 +1474,7 @@ void D2AMpMenuLobby::ChooseVotedMap() {
             Manager2::instance_->GetMyPlayerInfo()->mMapNumber = number;
         } else {
             PlayerInfo* host = Manager2::instance_->FindPlayer(gNetManager->GetHostId());
-            if (host != 0) {
+            if (host != 0 && host->mMapNumber < Manager2::instance_->GetStageNum(Manager2::instance_->GetMode())) {
                 number = host->mMapNumber;
             }
         }
@@ -1509,6 +1509,10 @@ void D2AMpMenuLobby::UpdateMapRoulette(int count) {
 void D2AMpMenuLobby::ShowMapPicture(int map) {
     const int pictures[9] = {0, 0, 1, 0, 0, 0, 2, 0, 0};
     const int raidPictures[5] = {0, 0, 0, 0, 2};
+    // The number comes from the host.
+    if (map < 0 || map >= (D2AMpMenu::instance_->GetMode() == D2AMpMenu::MODE_RAID ? 5 : 9)) {
+        map = 0;
+    }
     mMapPicture = D2AMpMenu::instance_->GetMode() == D2AMpMenu::MODE_RAID ? raidPictures[map] : pictures[map];
 
     const char* names[3] = {"draw1", "draw2", "draw3"};
