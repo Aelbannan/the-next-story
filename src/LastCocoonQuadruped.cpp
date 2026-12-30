@@ -703,7 +703,7 @@ void LastCocoonQuadruped::ControlMotion() {
         walkSpeed = 0.0f;
         runSpeed = 0.1f * (speed / run - 1.0f) + 1.0f;
     }
-    if ((atn::RenderManager::instance_->GetCamera().GetPosition() - mPosition).GetSquareLength() > 62500.0f) {
+    if (atn::RenderManager::instance_->GetViewSquareDistance(mPosition) > 62500.0f) {
         mModel.SetActiveSetNum(1);
         mModel.SetMotionWeight(0, 1.0f);
         if (rate < 0.5f) {

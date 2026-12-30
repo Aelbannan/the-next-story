@@ -31,6 +31,7 @@
 #include "CharaTask.h"
 #include "ChaseManager.h"
 #include "Config.h"
+#include "CoopPlayers.h"
 #include "EnemyManager.h"
 #include "Event/Manager.h"
 #include "FriendManager.h"
@@ -244,6 +245,7 @@ GameUI::GameUI(atn::Task* parent)
     mNewFlashCountMax = 5;
     mNewFlashInfinity = 0;
     mRotateRing = 0;
+    mWasRotateRingShown = 0;
     mIsRotateRingShown = 0;
     mRotateRingSize = 64.0f;
     mReplay.mAnimes[REPLAY_OPEN] = 0;
@@ -304,7 +306,10 @@ GameUI::GameUI(atn::Task* parent)
 }
 
 GameUI::~GameUI() {
-    instance_ = 0;
+    if (instance_ == this) {
+        instance_ = 0;
+    }
+    CoopPlayers::Forget(this);
 }
 
 bool GameUI::Query() {
@@ -643,6 +648,9 @@ void GameUI::SetCommonHudAnchors() {
     for (atn::D2A_TaskInstance* task : mBossHp) {
         set(task, boss);
     }
+
+    const HudAnchor bottom = {HudAnchor::EDGE, 320.0f, 448.0f};
+    set(mInfoBar, bottom);
 }
 
 void GameUI::SetPartyHudAnchors(int friends) {
@@ -2733,16 +2741,18 @@ void GameUI::UpdateBattleLayouts() {
         return;
     }
 
-    if (GameTask::Order()->GetGlobalFlag(GLOBAL_FLAG_ROTATE_RING_SHOWN) == 1) {
+    const bool isSecond = CoopPlayers::IsSecondTurn();
+    if (!isSecond && GameTask::Order()->GetGlobalFlag(GLOBAL_FLAG_ROTATE_RING_SHOWN) == 1) {
         GameTask::Order()->SetGlobalFlag(GLOBAL_FLAG_ROTATE_RING_SHOWN, 0, 0);
     }
     mRotateRing->FreezeTask();
     if (mIsRotateRingShown != 0) {
         mRotateRing->MeltTask();
-        if (GameTask::Order()->GetGlobalFlag(GLOBAL_FLAG_ROTATE_RING_SHOWN) == 0) {
+        if (!isSecond && GameTask::Order()->GetGlobalFlag(GLOBAL_FLAG_ROTATE_RING_SHOWN) == 0) {
             GameTask::Order()->SetGlobalFlag(GLOBAL_FLAG_ROTATE_RING_SHOWN, 1, 0);
         }
     }
+    mWasRotateRingShown = mIsRotateRingShown;
     mIsRotateRingShown = 0;
     for (int i = 0; i < 16; i++) {
         for (int j = 0; j < 5; j++) {
@@ -4548,6 +4558,9 @@ void GameUI::SetPlayerInfo(CharaTask* chara, PlayerInfo* info, int index) {
 }
 
 void GameUI::PlayOneshotIcon(int type, CharaTask* chara) {
+    if (GameUI* other = CoopPlayers::GetOtherUI(this)) {
+        other->PlayOneshotIcon(type, chara);
+    }
     if (chara->IsFriend()) {
         OneshotParam param = {type, chara};
         mOneshotParams.push_back(param);
@@ -5160,6 +5173,13 @@ void GameUI::OpenMessage(const GameMessage* message, int time, float priority) {
 }
 
 void GameUI::AddAccessPoint(const AccessPoint& point) {
+    if (GameUI* other = CoopPlayers::GetOtherUI(this)) {
+        AccessPoint copy = point;
+        copy.mIsSelected = 0;  // the first player talks to people
+        if (copy.mType != AccessPoint::TYPE_NONE) {
+            other->AddAccessPoint(copy);
+        }
+    }
     if (point.mType == AccessPoint::TYPE_NONE) {
         if (point.mIsSelected != 0) {
             ClearCurrentAccessPoint();
@@ -5303,6 +5323,9 @@ void GameUI::HideNewMap() {
 }
 
 void GameUI::ShowPlaceName(int show, int place, int time) {
+    if (GameUI* other = CoopPlayers::GetOtherUI(this)) {
+        other->ShowPlaceName(show, place, time);
+    }
     if (show != 0) {
         mIsMapNameShown = 1;
         mMapNameId = place;
@@ -5547,6 +5570,9 @@ bool GameUI::IsArenaClear() const {
 }
 
 void GameUI::StartCenterMessage(int type, int time, int skillId) {
+    if (GameUI* other = CoopPlayers::GetOtherUI(this)) {
+        other->StartCenterMessage(type, time, skillId);
+    }
     if (type < 0) {
         return;
     }
@@ -5630,6 +5656,9 @@ void GameUI::StartRestChantTime(CharaTask* chara) {
 }
 
 void GameUI::StartItemGet(int itemId, int num, int showName) {
+    if (GameUI* other = CoopPlayers::GetOtherUI(this)) {
+        other->StartItemGet(itemId, num, showName);
+    }
     const db::Item* item = itemId > 0 ? db::GetItem(itemId) : 0;
     if (item == 0) {
         return;
@@ -5846,12 +5875,18 @@ void GameUI::UpdateTownPictures() {
 }
 
 void GameUI::AddBarrierCount(const CharaTask* chara, int count, int max, int a) {
+    if (GameUI* other = CoopPlayers::GetOtherUI(this)) {
+        other->AddBarrierCount(chara, count, max, a);
+    }
     if (!mBarrierParams.full()) {
         mBarrierParams.push_back(BarrierParam(chara, count, max, a));
     }
 }
 
 void GameUI::AddDiffuseMessage(CharaTask* chara, const db::SkillBase* skill) {
+    if (GameUI* other = CoopPlayers::GetOtherUI(this)) {
+        other->AddDiffuseMessage(chara, skill);
+    }
     if (mDiffuseParams.full() || skill == 0) {
         return;
     }
@@ -5948,6 +5983,9 @@ void GameUI::SetPlayerTarget(CharaTask* chara) {
 }
 
 void GameUI::AddEnemyHeal(CharaTask* chara, int value) {
+    if (GameUI* other = CoopPlayers::GetOtherUI(this)) {
+        other->AddEnemyHeal(chara, value);
+    }
     for (unsigned int i = 0; i < mEnemyHealPopups.size(); i++) {
         if (mEnemyHealPopups[i].mChara == chara) {
             mEnemyHealPopups[i].mFrame = 0;

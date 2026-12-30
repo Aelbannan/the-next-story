@@ -542,6 +542,10 @@ public:
     void EndDissolve();
     float GetDissolveHeight();
     void DrawRegister();                                 // 0x80149A30, the common part of every Draw, 59 calls
+    bool IsShownToCamera(float cameraSquareDistance);
+    bool HasOverheadTexts() const;
+    void DrawOverheadTexts();       // states like poison, and the mark of somebody who has noticed the player
+    void DrawOverheadTextsAgain();  // not in the game: for the second player (CoopPlayers), whose camera is current
     // 0x8014C0B4, name descriptive: sets an entry of mBaseMotions and its speed
     void SetBaseMotion(int index, int motionNo);
     // 0x8014FD30, name descriptive: called after the common motions are set

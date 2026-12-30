@@ -73,6 +73,8 @@ All enhancements are off by default, so the game plays like the Wii version. The
 | `texture_pack_dir` | `--texture-pack-dir` | `TNS_TEXTURE_PACK_DIR` | Folder of the texture packs. Empty: `texture_packs` beside the default `tns.ini` |
 | `controller` | `--controller` | `TNS_CONTROLLER` | `classic`, `nunchuk` |
 | `button_prompts` | `--button-prompts` | `TNS_BUTTON_PROMPTS` | `original` (Wii), `auto` (the device used last), `xbox`, `playstation`, `switch`, `keyboard`: the buttons in menus, hints and tutorials |
+| `coop` | `--coop` | `TNS_COOP` | `off`, `left_right` (side by side), `top_bottom`: two players in the story on a split screen, see [Co-op](#co-op) |
+| `coop_player1`, `coop_player2` | `--coop-player1`, `--coop-player2` | `TNS_COOP_PLAYER1`, `TNS_COOP_PLAYER2` | `auto`, `keyboard`, `gamepad1`, `gamepad2`: what each player of `coop` plays with |
 | `volume` | `--volume` | `TNS_VOLUME` | `100` down to `0` |
 | `mute` | `--mute` | `TNS_MUTE` | `false`, `true` |
 | `recording_height` | `--recording-height` | `TNS_RECORDING_HEIGHT` | `1080`, `720`, `1440`: lines of a video, never more than the game's picture has |
@@ -102,6 +104,23 @@ Without `multiplayer_mode` the game only uses the network to look for a new vers
 Tests that play the real game are in [`tests/scenarios`](tests/scenarios/README.md).
 
 For Android see [`platforms/android/README.md`](platforms/android/README.md).
+
+---
+
+## Co-op
+
+With `coop`, or the tab **Co-op** of the settings window (**F1**), a second player joins the story on the same screen. They play an ally in place of the computer, with a camera and displays of their own: moving, fighting, guarding and diving, hiding, magic and skills work as they do for the first player. The default `off` is the game for one player, as it was.
+
+- The screen is split as soon as an ally is there whom somebody can play. When Zael is alone, and in events, movies, dialogues, tutorials and menus, there is one picture for both, and Player 1 controls it. Afterwards the split comes back by itself.
+- With `auto` two gamepads belong to Player 1 and Player 2. With a single gamepad Player 1 has the keyboard and Player 2 the gamepad. Both players use the same buttons.
+- If a character falls, the player goes on with another ally until it is back. If the leader of the story falls, the first player has them, with the rules and lives of the game.
+- A second player who stays too far behind is put next to the first one: after three seconds, or at once if they are very far away.
+- While the screen is split, the motion blur of the game is off.
+
+| Button (keyboard) | Both players |
+| --- | --- |
+| D-pad Right (Right arrow) | Play the next member of the party. The character of the other player is always left out |
+| D-pad Left (Left arrow) | Choose the next skill or magic circle for the charge. With a crossbow it is still the first bolt, as in the original game |
 
 ---
 

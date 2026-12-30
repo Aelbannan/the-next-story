@@ -9,6 +9,7 @@ inline int gFailures = 0;
 
 // Of the files with these names, e.g. draw_distance_test.cpp
 void testConfig();
+void testCoop();
 void testDrawDistance();
 void testFrameRate();
 void testGraphicsPresets();

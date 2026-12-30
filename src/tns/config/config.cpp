@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <mutex>
 
 namespace tns {
@@ -54,6 +55,9 @@ constexpr struct {
     {"TNS_FULLSCREEN", "fullscreen"},
     {"TNS_CONTROLLER", "controller"},
     {"TNS_BUTTON_PROMPTS", "button_prompts"},
+    {"TNS_COOP", "coop"},
+    {"TNS_COOP_PLAYER1", "coop_player1"},
+    {"TNS_COOP_PLAYER2", "coop_player2"},
     {"TNS_VOLUME", "volume"},
     {"TNS_MUTE", "mute"},
     {"TNS_RECORDING_HEIGHT", "recording_height"},
@@ -94,6 +98,9 @@ constexpr struct {
     {"--texture-pack-dir", "texture_pack_dir"},
     {"--controller", "controller"},
     {"--button-prompts", "button_prompts"},
+    {"--coop", "coop"},
+    {"--coop-player1", "coop_player1"},
+    {"--coop-player2", "coop_player2"},
     {"--volume", "volume"},
     {"--recording-height", "recording_height"},
     {"--recording-quality", "recording_quality"},
@@ -130,6 +137,8 @@ constexpr const char* ASPECT_NAMES[] = {"vanilla", "auto", "ultrawide", "standar
 constexpr const char* FRAME_RATE_NAMES[] = {"vanilla", "60", "uncapped"};
 constexpr const char* RECORDING_QUALITY_NAMES[] = {"normal", "high"};
 constexpr const char* MULTIPLAYER_MODE_NAMES[] = {"off", "lan", "direct", "wfc", "wiimmfi"};
+constexpr const char* COOP_NAMES[] = {"off", "left_right", "top_bottom"};
+constexpr const char* COOP_DEVICE_NAMES[] = {"auto", "keyboard", "gamepad1", "gamepad2"};
 constexpr const char* ANTI_ALIASING_NAMES[] = {"off", "fxaa", "smaa"};
 constexpr const char* ANISOTROPIC_FILTERING_NAMES[] = {"off", "8x", "16x"};
 constexpr const char* AMBIENT_OCCLUSION_NAMES[] = {"off", "standard", "gtao"};
@@ -179,6 +188,9 @@ std::atomic<int> gPictureBrightness{VANILLA_PICTURE_COLOR};
 std::atomic<int> gPictureContrast{VANILLA_PICTURE_COLOR};
 std::atomic<int> gPictureSaturation{VANILLA_PICTURE_COLOR};
 
+std::atomic<Coop> gCoop{Coop::Off};
+std::atomic<Coop> gSplit{Coop::Off};
+
 std::mutex gMultiplayerMutex;
 Multiplayer& multiplayer() {
     static NeverDestroyed<Multiplayer> sMultiplayer;
@@ -195,6 +207,7 @@ void publish() {
     gAspectMode.store(config.aspect, RELAXED);
     gFrameRate.store(config.frameRate, RELAXED);
     gHudScale.store(config.hudScale, RELAXED);
+    gCoop.store(config.coop, RELAXED);
     gAntiAliasing.store(config.antiAliasing, RELAXED);
     gAmbientOcclusion.store(config.ambientOcclusion, RELAXED);
     gPerPixelLighting.store(config.perPixelLighting, RELAXED);
@@ -533,6 +546,17 @@ Applied applySetting(Config& config, const std::string& key, const std::string& 
         return parseName(toLower(value) == "automatic" ? "auto" : value, PROMPT_NAMES,
                          config.buttonPrompts);
     }
+    if (key == "coop") {
+        const std::string name = toLower(value);
+        return parseName(name == "horizontal" || name == "side_by_side" ? "left_right" : name == "vertical" ? "top_bottom" : name,
+                         COOP_NAMES, config.coop);
+    }
+    if (key == "coop_player1") {
+        return parseName(value, COOP_DEVICE_NAMES, config.coopPlayer1);
+    }
+    if (key == "coop_player2") {
+        return parseName(value, COOP_DEVICE_NAMES, config.coopPlayer2);
+    }
     if (key == "volume") {
         return parseInt(value, 0, MAX_VOLUME, config.volume);
     }
@@ -772,6 +796,12 @@ const char* getHelpText() {
            "  --button-prompts <original|auto|xbox|playstation|switch|keyboard>\n"
            "                                  buttons in menus and hints (default: original); auto:\n"
            "                                  those of the device used last\n"
+           "  --coop <off|left_right|top_bottom>\n"
+           "                                  two players in the story, each with a half of the screen\n"
+           "                                  (default: off); the second one steers an ally\n"
+           "  --coop-player1 <auto|keyboard|gamepad1|gamepad2>\n"
+           "  --coop-player2 <auto|keyboard|gamepad1|gamepad2>\n"
+           "                                  what they play with (default: auto)\n"
            "  --volume <0..100>               volume in percent (default: 100)\n"
            "  --mute                          no sound\n"
            "  --recording-height <720|1080|1440>\n"
@@ -802,6 +832,7 @@ const char* getHelpText() {
            "TNS_LOD_DISTANCE, TNS_DRAW_DISTANCE, TNS_GLOW, TNS_SHARPENING,\n"
            "TNS_PICTURE_BRIGHTNESS, TNS_PICTURE_CONTRAST, TNS_PICTURE_SATURATION,\n"
            "TNS_TEXTURE_PACKS, TNS_TEXTURE_PACK_DIR, TNS_CONTROLLER, TNS_BUTTON_PROMPTS,\n"
+           "TNS_COOP, TNS_COOP_PLAYER1, TNS_COOP_PLAYER2,\n"
            "TNS_VOLUME, TNS_MUTE, TNS_MULTIPLAYER_MODE, TNS_MULTIPLAYER_HOST,\n"
            "TNS_MULTIPLAYER_PORT, TNS_WFC_SERVER, TNS_WFC_NAND_DIR and\n"
            "TNS_CHECK_FOR_UPDATES.\n"
@@ -891,6 +922,15 @@ std::string writeSettings(const Config& config, int preset) {
             "; last), xbox, playstation, switch or keyboard.\n";
     text += std::string("button_prompts = ") + PROMPT_NAMES[static_cast<size_t>(config.buttonPrompts)] +
             "\n";
+    text += "\n"
+            "[coop]\n"
+            "; Two players in the story: off (default), left_right or top_bottom for the halves of the screen. The\n"
+            "; second one steers an ally. Menus, events and places without allies fill the screen, for player 1.\n";
+    text += std::string("coop = ") + COOP_NAMES[static_cast<size_t>(config.coop)] + "\n";
+    text += "; What they play with: auto (default), keyboard, gamepad1 or gamepad2. auto gives the keyboard to player 1\n"
+            "; and the gamepad to player 2, or a gamepad to each.\n";
+    text += std::string("coop_player1 = ") + COOP_DEVICE_NAMES[static_cast<size_t>(config.coopPlayer1)] + "\n";
+    text += std::string("coop_player2 = ") + COOP_DEVICE_NAMES[static_cast<size_t>(config.coopPlayer2)] + "\n";
     text += "\n"
             "[audio]\n"
             "; In percent: 0 to 100 (default).\n";
@@ -1101,15 +1141,57 @@ Multiplayer getMultiplayer() {
 }
 
 int getDrawBufferScale(const Config& config) {
+    // A split screen draws the world twice.
     // With both settings at their maximum the towns and the ship need up to a tenth of this. But too little ends the
     // game, and Aurora only makes the buffers larger between frames
-    return config.lodDistance > VANILLA_DISTANCE || config.drawDistance > VANILLA_DISTANCE ? 2 : 1;
+    return config.lodDistance > VANILLA_DISTANCE || config.drawDistance > VANILLA_DISTANCE ||
+                   config.coop != Coop::Off
+               ? 2
+               : 1;
 }
 
 void setRuntimeAspect(float aspect) {
     if (std::isfinite(aspect) && aspect > 0.0f) {
         gRuntimeAspect.store(aspect, std::memory_order_relaxed);
     }
+}
+
+Coop getCoop() { return gCoop.load(std::memory_order_relaxed); }
+
+CoopDevices getCoopDevices(const Config& config, int gamepads) {
+    const auto choose = [](CoopDevice wanted, CoopDevice taken, std::initializer_list<CoopDevice> order) {
+        if (wanted != CoopDevice::Auto && wanted != taken) {
+            return wanted;
+        }
+        return *std::find_if(order.begin(), order.end(), [&](CoopDevice device) { return device != taken; });
+    };
+    using D = CoopDevice;
+    const bool hasBoth = gamepads >= 2;
+    const D first = config.coopPlayer1 != D::Auto ? config.coopPlayer1
+                    : hasBoth ? choose(D::Auto, config.coopPlayer2, {D::Gamepad1, D::Gamepad2})
+                              : choose(D::Auto, config.coopPlayer2, {D::Keyboard, D::Gamepad1});
+    const D second = hasBoth ? choose(config.coopPlayer2, first, {D::Gamepad2, D::Gamepad1})
+                             : choose(config.coopPlayer2, first, {D::Gamepad1, D::Keyboard});
+    return {first, second};
+}
+
+void setSplit(Coop split) { gSplit.store(split, std::memory_order_relaxed); }
+
+Coop getSplit() { return gSplit.load(std::memory_order_relaxed); }
+
+float getHalfAspect(float aspect, Coop split) {
+    return split == Coop::LeftRight ? aspect * 0.5f : split == Coop::TopBottom ? aspect * 2.0f : aspect;
+}
+
+ViewExtent getViewExtentOf(float aspect) {
+    // Windows have whole pixels: 1366x768 is 16:9 as well
+    if (std::abs(aspect / WII_ASPECT - 1.0f) < 0.005f) {
+        return {};
+    }
+    if (aspect > WII_ASPECT) {
+        return {aspect / WII_ASPECT, 1.0f};
+    }
+    return {1.0f, WII_ASPECT / aspect};
 }
 
 ViewExtent getViewExtent() {
@@ -1120,14 +1202,7 @@ ViewExtent getViewExtent() {
     } else if (mode == AspectMode::Auto) {
         aspect = gRuntimeAspect.load(std::memory_order_relaxed);
     }
-    // Windows have whole pixels: 1366x768 is 16:9 as well
-    if (std::abs(aspect / WII_ASPECT - 1.0f) < 0.005f) {
-        return {};
-    }
-    if (aspect > WII_ASPECT) {
-        return {aspect / WII_ASPECT, 1.0f};
-    }
-    return {1.0f, WII_ASPECT / aspect};
+    return getViewExtentOf(getHalfAspect(aspect, getSplit()));
 }
 
 } // namespace config

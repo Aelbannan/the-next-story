@@ -98,7 +98,7 @@ void WiiPad::Update() {
     for (int i = 0; i < CHANNEL_MAX; i++) {
         mFlags[i] &= ~FLAG_CLASSIC;
         if (!connected[i] && mStatus[i][0].wpad_err == WPAD_ERR_OK) {
-            if (i == 0) {
+            if (i <= 1) {  // only 0 in the game, which has no second player here
                 for (int key = 0; key < KEY_MAX; key++) {
                     Release(i, key);
                 }

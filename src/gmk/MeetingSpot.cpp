@@ -39,7 +39,7 @@ void MeetingSpot::Start() {
 void MeetingSpot::Execute() {
     bool cancel = !IsActive();
     if (!cancel) {
-        cancel = (atn::RenderManager::instance_->GetCamera().GetPosition() - mPosition).GetSquareLength() > 250000.0f;
+        cancel = atn::RenderManager::instance_->GetViewSquareDistance(mPosition) > 250000.0f;
     }
     if (!cancel && mPoint->mIntParams[3] == 1 && mActionState < 7) {
         PlayerTask* player = PlayerManager::instance_->GetCharaTop();

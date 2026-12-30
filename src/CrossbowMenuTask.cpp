@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "CoopPlayers.h"
 #include "GameTask.h"
 #include "GameUI.h"
 #include "Inventory.h"
@@ -40,12 +41,14 @@ CrossbowMenuTask::CrossbowMenuTask(atn::Task* parent)
     : atn::Task(parent), mCursor(0), mIsDirty(1), mDefaultItemId(ITEM_ARROW), mAnimeKind(ANIME_OPEN), mIsSingle(1) {
     mLayout = atn::D2A_Task::SetTask(this, "/data/d2anime/ui_bowgun_select.d2a", 0);
     mLayout->SetTaskPause(1);
+    mLayout->SetHudAnchor({tns::hud::HudAnchor::EDGE, 25.0f, 430.0f});
 }
 
 CrossbowMenuTask::~CrossbowMenuTask() {
-    if (instance_ != 0) {
+    if (instance_ == this) {
         instance_ = 0;
     }
+    CoopPlayers::Forget(this);
 }
 
 bool CrossbowMenuTask::Query() {

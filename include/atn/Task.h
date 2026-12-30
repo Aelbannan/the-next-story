@@ -21,6 +21,11 @@ public:
         TASK_FLAG_FREEZE = 4,          // FreezeTask
         TASK_FLAG_ROOT = 0x10,         // LoopExecute and the others work on it although it may have a parent
         TASK_FLAG_EXECUTED = 0x20,     // Execute has run once, Draw needs it
+        // Not in the game, for a split screen (CoopPlayers): whose picture has the task and everything below it. What
+        // only the second player sees is not drawn with the others, but by CoopPlayers::DrawSecond.
+        TASK_FLAG_VIEW_FIRST = 0x100,
+        TASK_FLAG_VIEW_SECOND = 0x200,
+        TASK_FLAG_VIEWS = TASK_FLAG_VIEW_FIRST | TASK_FLAG_VIEW_SECOND,
         TASK_FLAG_DELETE = 0xDEAD0000  // DeleteTask, all of these bits
     };
     explicit Task(Task* parent);
@@ -40,6 +45,8 @@ public:
     bool IsQueriedTask() const { return (mFlags & 2) == 2; }
     // The two bits that Draw() needs. Inlined in ResetShutdown::Update; the name is descriptive.
     void SetDrawnTask() { mFlags |= 0x22; }
+    void SetViews(unsigned int flags) { mFlags = (mFlags & ~TASK_FLAG_VIEWS) | flags; }  // TASK_FLAG_VIEW_
+    void DrawTree();  // not in the game: Draw() for this task and the ones below
     // Inlined in BattleTask::Explode; the name is descriptive.
     bool IsDeleteRequestedTask() const { return (mFlags & 0xDEAD0000) == 0xDEAD0000; }
     bool IsChildTaskAllQueried();

@@ -281,6 +281,7 @@ set(TNS_ATN_SOURCES
     src/atn/PostFxRain.cpp
     src/atn/Rain.cpp
     src/atn/RenderConfig.cpp
+    src/atn/RenderLists.cpp
     src/atn/RenderManager.cpp
     src/atn/SE.cpp
     src/atn/Scene.cpp
@@ -354,6 +355,7 @@ set(TNS_GAME_SOURCES
     src/ChaserNpc.cpp
     src/ColliAttrManager.cpp
     src/Config.cpp
+    src/CoopPlayers.cpp
     src/CopyRobotTask.cpp
     src/CosEditBase.cpp
     src/CosEditProtector.cpp

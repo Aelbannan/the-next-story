@@ -28,6 +28,7 @@
 #include "atn/PictureMotion.h"
 #include "atn/PostFxManager.h"
 #include "atn/RenderConfig.h"
+#include "atn/RenderLists.h"
 #include "atn/Scene.h"
 #include "atn/ShaderManager.h"
 #include "atn/SimpleVector.h"
@@ -44,6 +45,7 @@
 #include <revolution/SC.h>
 #include <revolution/VI.h>
 #include <string.h>
+#include <utility>
 
 unsigned char gIsDepthOnly;  // set while the shadow or the depth only pass is drawn
 
@@ -131,6 +133,8 @@ void RenderManager::CreateInstance() {
 RenderManager::RenderManager()
     : mUnk0FC(0.0f, 0.0f), mLayerNo(-1), mSceneCallbackParam(0),
       mDepthRampBuffer(0), mRampBuffer(0), mUseReflectionCamera(0), mIsFogSet(0) {
+    mIsSplit = mIsSecondPicture = false;
+    mOwnViews = VIEW_NONE;
     mReflectionEnabled = 0;
     mUseCameraPosition = 0;
     memset(mLists, 0, sizeof(mLists));
@@ -217,14 +221,70 @@ void RenderManager::AddRender(IRender* render, int layer, float depth) {
     if (mLayers[layer] == 0) {
         return;
     }
+    const int views = GetNewViews(layer);
+    if (views == VIEW_NONE) {
+        return;
+    }
     RenderCommand* command = (RenderCommand*)mCommands.Alloc(sizeof(RenderCommand));
     if (command != 0) {
         command->mRender = render;
         command->mDepth = depth;
+        command->mViews = views;
         command->mNext = 0;
         command->mNext = mLists[layer];
         mLists[layer] = command;
         mListSizes[layer]++;
+    }
+}
+
+int RenderManager::GetNewViews(int layer) const {
+    if (!mIsSplit) {
+        return VIEW_BOTH;
+    }
+    if (mOwnViews != VIEW_NONE) {
+        return mOwnViews;
+    }
+    switch (layer) {
+    case LAYER_2D_BLUR:
+    case LAYER_2D_3D:
+    case LAYER_2D_OBJECT:
+    case LAYER_DEBUG:
+        return VIEW_FIRST;  // most of it has been placed with the camera of the first player
+    default:
+        return VIEW_BOTH;
+    }
+}
+
+void RenderManager::KeepView(int view) {
+    for (int i = 0; i < LAYER_NUM; i++) {
+        if (i == LAYER_COMPOSITE) {
+            continue;  // textures for the others, drawn once
+        }
+        for (RenderCommand** link = &mLists[i]; *link != 0;) {
+            if (((*link)->mViews & view) == 0) {
+                *link = (*link)->mNext;
+                mListSizes[i]--;
+            } else {
+                link = &(*link)->mNext;
+            }
+        }
+    }
+}
+
+void RenderManager::SwapCameras() {
+    std::swap(mCamera, mOtherCamera);
+    std::swap(mDrawCamera, mOtherDrawCamera);
+}
+
+void RenderManager::StartSplit(const Camera& other) {
+    mIsSplit = true;
+    SetOtherCamera(other);
+}
+
+void RenderManager::EndSplit() {
+    if (mIsSplit) {
+        KeepView(VIEW_FIRST);
+        mIsSplit = false;
     }
 }
 
@@ -383,7 +443,7 @@ void RenderManager::Render() {
             while (tns::frame_rate::nextPicture(rate)) {
                 PictureMotion::Apply(this, rate);
                 tns::frame_rate::gIsBetween = true;
-                DrawPicture();
+                DrawViews();
                 tns::frame_rate::gIsBetween = false;
                 PictureMotion::Restore(this);
                 device->ShowPicture();
@@ -394,7 +454,7 @@ void RenderManager::Render() {
         PictureMotion::Clear();
     }
 
-    DrawPicture();
+    DrawViews();
     memset(mLists, 0, sizeof(mLists));
     memset(mListSizes, 0, sizeof(mListSizes));
     mCommands.Clear();
@@ -404,6 +464,44 @@ void RenderManager::Render() {
     mBeforeShowCallback();
     device->EndFrame();
     mAfterShowCallback();
+}
+
+void RenderManager::DrawViews() {
+    if (!mIsSplit) {
+        DrawPicture();
+        return;
+    }
+    static tns::NeverDestroyed<RenderLists> s_lists;
+    RenderLists& lists = s_lists.get();
+    const auto finishView = [this](int player) {
+        // As GraphicsDevice::EndFrame
+        GXSetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
+        GXSetColorUpdate(GX_TRUE);
+        if (gHostFinishView != nullptr) {
+            gHostFinishView(player);
+        }
+        if (player == 0) {
+            CopyFrameBuffer(GX_TRUE);  // only to clear it, with the color that BeginFrame has set
+        }
+    };
+
+    lists.Save(this);
+    KeepView(VIEW_FIRST);
+    DrawPicture();
+    finishView(0);
+
+    // What goes on with each picture has already done so
+    const bool isBetween = tns::frame_rate::gIsBetween;
+    lists.Restore(this);
+    SwapCameras();
+    KeepView(VIEW_SECOND);
+    tns::frame_rate::gIsBetween = true;
+    mIsSecondPicture = true;
+    DrawPicture();
+    mIsSecondPicture = false;
+    tns::frame_rate::gIsBetween = isBetween;
+    SwapCameras();
+    finishView(1);
 }
 
 void RenderManager::DrawPicture() {

@@ -106,6 +106,8 @@ public:
         LAYER_DEBUG = 19,
         LAYER_NUM = 20
     };
+    // Not in the game: the pictures of a split screen (CoopPlayers), also bits.
+    enum { VIEW_NONE = 0, VIEW_FIRST = 1, VIEW_SECOND = 2, VIEW_BOTH = 3 };
     // Function that is called at one point of a frame. main sets functions of the type void (*)(void*), see the type
     // information at 0x80756168. The name is in LastWorld_tools.rso, assigned by elimination.
     struct FrameCallbackEntry {
@@ -158,6 +160,30 @@ public:
     // Draws the lists. Not in the game as a function of its own: with the setting "frame_rate" Render does this more
     // than once. The additional pictures (tns::frame_rate::isBetween) are not the ones that the callbacks wait for.
     void DrawPicture();
+    // DrawPicture, or for a split screen one picture for each player, side by side.
+    void DrawViews();
+    // Splits the screen from the lists that are filled now on, or not anymore. `other` is what the second player sees;
+    // the first one has mCamera.
+    void StartSplit(const Camera& other);
+    void EndSplit();
+    bool IsSplit() const { return mIsSplit; }
+    void SetOtherCamera(const Camera& camera) {
+        mOtherCamera = camera;
+        mOtherDrawCamera = MakeDrawCamera(camera);
+    }
+    const Camera& GetOtherCamera() const { return mOtherCamera; }
+    void SwapCameras();  // the camera of the second player becomes that of the first one, and the other way round
+    // Whether the second player sees the place. The lists have everything that one of the two sees.
+    bool IsInOtherView(const Sphere& sphere) const {
+        return mIsSplit && mOtherDrawCamera.GetFrustum().IsInside(sphere);
+    }
+    bool IsInOtherView(const AABB& box) const { return mIsSplit && mOtherDrawCamera.GetFrustum().IsVisible(box); }
+    // From the camera, squared. On a split screen from the nearer one of the two.
+    float GetViewSquareDistance(const Vector3& position) const {
+        const float distance = (mCamera.GetPosition() - position).GetSquareLength();
+        const float other = mIsSplit ? (mOtherCamera.GetPosition() - position).GetSquareLength() : distance;
+        return other < distance ? other : distance;
+    }
     // 0x800BFAC4, empty; called once per frame by main behind ErrorMessage::Update. RenderConfig has the switches
     // "Show GPU Info" and "ScreenShot", which nothing reads; whether one of them belonged here is unknown.
     void fn_800BFAC4();
@@ -238,6 +264,9 @@ private:
     void CreateRampTexture(GXTexObj* texture);  // 0x800BC468, name descriptive
     void CreateDepthRamp(GXTexObj* texture, int bias);  // 0x800BC618, name descriptive
 
+    int GetNewViews(int layer) const;  // VIEW_ of a new command of the layer
+    void KeepView(int view);           // takes the commands for the other player out of the lists
+
     void CalcTextureMatrices();  // inlined in RenderManager::Render, the name is descriptive
 
 public:
@@ -260,6 +289,12 @@ public:
     // GXLoadPosMtxImm, its frustum (+0x204) is tested by Frustum::IsInside.
     Camera mCamera;
     Camera mDrawCamera;            // not in the game, see GetDrawCamera
+    // Not in the game, see StartSplit.
+    bool mIsSplit;
+    bool mIsSecondPicture;         // DrawViews draws the picture of the second player
+    int mOwnViews;                 // VIEW_ of the task that draws now, VIEW_NONE if it has none, see GetNewViews
+    Camera mOtherCamera;
+    Camera mOtherDrawCamera;
     int mLayerNo;                  // +0x2F8: index of the layer being drawn
     Scene* mScene;                 // +0x2FC: scene used when the model has none
     SceneCallback mSceneCallback;  // +0x300

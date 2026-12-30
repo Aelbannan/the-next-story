@@ -610,7 +610,7 @@ void Em403WarLion::ControlMotion() {
         walkSpeed = 0.0f;
         runSpeed = 0.1f * (speed / run - 1.0f) + 1.0f;
     }
-    if ((atn::RenderManager::instance_->GetCamera().GetPosition() - mPosition).GetSquareLength() > 250.0f * 250.0f) {
+    if (atn::RenderManager::instance_->GetViewSquareDistance(mPosition) > 250.0f * 250.0f) {
         mModel.SetActiveSetNum(1);
         mModel.SetMotionWeight(0, 1.0f);
         if (blend < 0.5f) {

@@ -340,6 +340,27 @@ public:
                              unsigned int oldCondition, const CharaTask* chara);  // 0x80101524, name descriptive
     // 0x801021B4, name descriptive: what the camera aims at
     void SetAimTarget(atn::ColliBase* colli, int enemy, int gimmick);
+    // Not in the game: what the reticle of one player is, for CoopPlayers.
+    struct Reticle {
+        int mShown = 0;
+        atn::Vector2 mStick = atn::Vector2(0.0f, 0.0f);
+        atn::Vector2 mPrevStick = atn::Vector2(0.0f, 0.0f);
+        atn::Vector2 mCenter = atn::Vector2(0.0f, 0.0f);
+        atn::Vector2 mCenterGoal = atn::Vector2(0.0f, 0.0f);
+        int mArrowShown = 0;
+        float mArrowAlpha = 0.0f;
+        atn::Vector3 mArrowDirection = atn::Vector3(0.0f, 0.0f, 1.0f);
+        atn::Vector3 mArrowGoalDirection = atn::Vector3(0.0f, 0.0f, 1.0f);
+        atn::Task* mChara = 0;
+        atn::Task* mGimmick = 0;
+        atn::ColliBase* mColli = 0;
+        int mOnGimmick = 0;
+        int mOnEnemy = 0;
+        float mTimer = 0.0f;
+    };
+    void SwapReticle(Reticle& other);
+    void UpdateReticle();
+    void DrawReticleLayouts();  // of the second player, while theirs is the one here
     void AddChara(BattleCharaTask* chara);  // 0x801027A4, name descriptive: adds the character to mHate
     // 0x80102824, name descriptive: replaces a character
     void ReplaceChara(const CharaTask* chara, BattleCharaTask* newChara);
@@ -579,6 +600,7 @@ public:
     BetoModel mBetoModel[8];                             // +0x0BA50
     atn::D2A_Task* mReticleTask;                         // +0x0CB30
     int mReticleShown;                                   // +0x0CB34
+    float mReticleTimer = 0.0f;                          // not in the game, only for DrawReticleLayouts
     atn::Vector2 mReticleStick;                          // +0x0CB38, stick of the frame before
     atn::Vector2 mReticlePrevStick;                      // +0x0CB40, the one before that
     atn::Vector2 mReticleCenter;                         // +0x0CB48, follows mReticleCenterGoal

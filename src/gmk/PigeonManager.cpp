@@ -94,7 +94,7 @@ void PigeonManager::Unit::Update() {
     matrix.SetTranslation(mPosition.x, mPosition.y, mPosition.z);
     int calculate = 1;
     mFrameCount++;
-    float distanceSq = (atn::RenderManager::instance_->GetCamera().GetPosition() - mPosition).GetSquareLength();
+    float distanceSq = atn::RenderManager::instance_->GetViewSquareDistance(mPosition);
     mModel.SetAttribute(atn::ModelBase::ATTRIBUTE_SKIP_HIDDEN_MOTION);
     const atn::RenderConfig* config = atn::RenderConfig::instance_;
     if (distanceSq > config->mHalfMotion * config->mHalfMotion) {

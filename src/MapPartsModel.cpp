@@ -119,8 +119,9 @@ bool MapPartsModel::Query() {
 void MapPartsModel::Execute() {}
 
 void MapPartsModel::Draw() {
-    if (mHasBox != 0 &&
-        !mBox.IsCenterInside(atn::Sphere(atn::RenderManager::instance_->GetCamera().GetTarget(), 1.0f))) {
+    const atn::RenderManager* render = atn::RenderManager::instance_;
+    if (mHasBox != 0 && !mBox.IsCenterInside(atn::Sphere(render->GetCamera().GetTarget(), 1.0f)) &&
+        !(render->IsSplit() && mBox.IsCenterInside(atn::Sphere(render->GetOtherCamera().GetTarget(), 1.0f)))) {
         return;
     }
 

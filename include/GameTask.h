@@ -361,6 +361,10 @@ public:
     // Inlined in Draw; the name is descriptive.
     void DrawBattleViewButton(GameUI* ui, int type);
 
+    // The displays of the player. Inlined in Draw; the name is descriptive.
+    void UpdatePlayerUI();
+    void DrawPlayerUI();  // not in the game: those of the second player, see CoopPlayers::DrawSecond
+
     static GameTask* instance_;               // 0x8087F430
 
     virtual ~GameTask();         // 0x80366454

@@ -567,6 +567,12 @@ Json getState() {
     }
     game.add("members", std::move(members));
     game.add("cameras", toArray(state.cameras));
+    Json coop = Json::object();
+    coop.add("active", Json(state.coopActive));
+    coop.add("members", toArray({static_cast<float>(state.coopMembers[0]), static_cast<float>(state.coopMembers[1])}));
+    coop.add("skills", toArray({static_cast<float>(state.coopSkills[0]), static_cast<float>(state.coopSkills[1])}));
+    coop.add("cameras", toArray(state.coopCameras));
+    game.add("coop", std::move(coop));
     game.add("enemies", Json(state.enemies));
     game.add("nearest_enemy", toArray(state.nearestEnemy));
     Json freeMemory = Json::array();
@@ -598,7 +604,14 @@ Json getState() {
     return result;
 }
 
-void releaseInput() { input_aurora::setOverride({}); }
+bool s_usesSecondPlayer = false; // a client has pressed something on that controller, which connects it
+
+void releaseInput() {
+    input_aurora::setOverride(0, {});
+    if (s_usesSecondPlayer) {
+        input_aurora::setOverride(1, {});
+    }
+}
 
 void disconnect() {
     if (s_activity == Activity::Screenshot && s_capture == CaptureStep::Started) {
@@ -920,9 +933,17 @@ void handle(const std::string& line) {
     if (command == "state") {
         reply("");
     } else if (command == "step") {
-        input_aurora::Override input;
-        if (readFrames(request, "frames", 1, frames, error) && readInput(request, input, error)) {
-            input_aurora::setOverride(input);
+        input_aurora::Override input, second;
+        const Json* player2 = request.find("player2");
+        if (player2 != nullptr && player2->type != Json::Type::Object) {
+            error = "player2 has to be an object with buttons, lstick and rstick";
+        } else if (readFrames(request, "frames", 1, frames, error) && readInput(request, input, error) &&
+                   (player2 == nullptr || readInput(*player2, second, error))) {
+            input_aurora::setOverride(0, input);
+            s_usesSecondPlayer = s_usesSecondPlayer || player2 != nullptr;
+            if (s_usesSecondPlayer) {
+                input_aurora::setOverride(1, second);
+            }
             startActivity(Activity::Step, frames);
         }
     } else if (command == "wait_until") {

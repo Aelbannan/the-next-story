@@ -17,6 +17,7 @@
 #include "GameEventScript.h"
 #include "GameMessageWindow.h"
 #include "GameScene.h"
+#include "CoopPlayers.h"
 #include "GameTask.h"
 #include "GameUI.h"
 #include "GlobalFlag.h"
@@ -590,6 +591,19 @@ GameState getState() {
             const atn::Vector3& position = camera.GetPosition();
             const atn::Vector3& target = camera.GetTarget();
             out.cameras = {position.x, position.y, position.z, target.x, target.y, target.z};
+        }
+        out.coopActive = CoopPlayers::IsActive();
+        for (int i = 0; i < CoopPlayers::PLAYER_NUM; i++) {
+            if (const PlayerTask* player = CoopPlayers::GetPlayer(i)) {
+                out.coopMembers[i] = player->GetCharaId();
+                out.coopSkills[i] = player->GetSkillPackNo();
+            }
+        }
+        if (out.coopActive && atn::RenderManager::Order() != nullptr) {
+            const atn::Camera& camera = atn::RenderManager::Order()->GetOtherCamera();
+            const atn::Vector3& position = camera.GetPosition();
+            const atn::Vector3& target = camera.GetTarget();
+            out.coopCameras = {position.x, position.y, position.z, target.x, target.y, target.z};
         }
     }
     out.busy = getBusyReason();

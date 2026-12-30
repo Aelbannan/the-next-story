@@ -45,9 +45,11 @@ void ModelInstance::AddRender(int drawFlag) {
     mEntry->mModel.SetAttribute(mAttributes);
 
     mFlag.mInView = 1;
-    if (!RenderManager::instance_->GetDrawCamera().GetFrustum().IsInside(sphere) && !PictureMotion::WasInView(sphere)) {
+    if (!RenderManager::instance_->GetDrawCamera().GetFrustum().IsInside(sphere) &&
+        !RenderManager::instance_->IsInOtherView(sphere) && !PictureMotion::WasInView(sphere)) {
         mFlag.mInView = 0;
     }
+    mFlag.mIsInAnyView = mFlag.mInView;
 
     mFlag.mReflectionInView = 0;
     Sphere reflected;
@@ -56,7 +58,8 @@ void ModelInstance::AddRender(int drawFlag) {
         if (entry->mModel.IsReflected() && entry->mModel.TestAttribute(ModelBase::ATTRIBUTE_REFLECT)) {
             reflected.mCenter = sphere.mCenter * entry->mModel.GetScene()->mReflectMatrix;
             reflected.mRadius = sphere.mRadius;
-            if (RenderManager::instance_->GetDrawCamera().GetFrustum().IsInside(reflected)) {
+            if (RenderManager::instance_->GetDrawCamera().GetFrustum().IsInside(reflected) ||
+                RenderManager::instance_->IsInOtherView(reflected)) {
                 mFlag.mReflectionInView = 1;
             }
         }
@@ -113,8 +116,7 @@ void ModelInstance::AddRender(int drawFlag) {
 
 void ModelInstance::UpdateLod() {
     if (mEntry->mModel.mLodNum > 1) {
-        const Camera& camera = RenderManager::instance_->GetCamera();
-        float distance = (mSphere.mCenter - camera.GetPosition()).GetLength() - mSphere.mRadius;
+        float distance = sqrtf(RenderManager::instance_->GetViewSquareDistance(mSphere.mCenter)) - mSphere.mRadius;
         distance = MAX(0.0f, distance);
         for (mLodNo = mEntry->mModel.mLodNum - 1; mLodNo != 0; mLodNo--) {
             float lodDistance = mEntry->mModel.mLod[mLodNo].mDistance;
@@ -248,6 +250,7 @@ void ModelInstance::VFunc05() {}
 
 void ModelInstance::Prerender(RenderManager* render) {
     if (mEntry->mModel.mLoadStep == 8) {
+        mFlag.mInView = mFlag.mIsInAnyView;
         if (mFlag.mInView != 0) {
             if (atn::RenderConfig::instance_->mOcclusionEnabled != 0) {
                 mFlag.mInView = render->IsBoxVisible(mAABB) & 1;

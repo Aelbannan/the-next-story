@@ -1,5 +1,6 @@
 #include "BattleCharaTask.h"
 
+#include "CoopPlayers.h"
 #include "AIManager.h"
 #include "ApplySkill.h"
 #include "Arms.h"
@@ -331,7 +332,7 @@ void BattleCharaTask::ExecuteChara() {
     } else if (!IsPausedTask() && !mInactive) {
         Update();
     } else {
-        float squareLength = (atn::RenderManager::instance_->GetCamera().GetPosition() - mPosition).GetSquareLength();
+        float squareLength = atn::RenderManager::instance_->GetViewSquareDistance(mPosition);
         UpdateEquipModels(squareLength);
     }
     if (mType == TYPE_ENEMY && IsLiving() && !IsUntargetable() && mAIData.mBattleMode != 0) {
@@ -1177,7 +1178,10 @@ void BattleCharaTask::ControlSwordButtons(GameTask* task, int helpAction, int he
                     break;
                 case db::PLAYER_TYPE_QUARK:
                 case db::PLAYER_TYPE_SEIREN:
-                    if (MP::Manager2::instance_ != 0 && mStatus.GetSkillPacks()[mSkillPackNo].mSkillIds[0] > 0 &&
+                    // Only the commands of the player start their attack in the story: the second player has none.
+                    if ((MP::Manager2::instance_ != 0 || (CoopPlayers::IsActive() && task->IsBattle())) &&
+                        mSkillPackNo < (int)mStatus.GetSkillPacks().size() &&
+                        mStatus.GetSkillPacks()[mSkillPackNo].mSkillIds[0] > 0 &&
                         mStatus.GetMPRate() >= 0.25f && !mStatus.CheckCondition(CharaStatus::COND_SILENCE)) {
                         StartCharge(db::GetSkill(mStatus.GetSkillPacks()[mSkillPackNo].mSkillIds[0]), 0, 0);
                     }

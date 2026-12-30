@@ -11,6 +11,10 @@ class Pad {
 public:
     enum Port { PORT_0, PORT_1, PORT_2, PORT_3 };
 
+    // Not in the game: the port that PORT_0 stands for. It is another one only while the second player of the co-op has
+    // their turn (CoopPlayers).
+    static int sPlayerPort;
+
     // On the classic controller the keys of the controller itself have other buttons: A and B the same, PLUS is x,
     // MINUS is y, ONE is minus, TWO is plus, C is L and Z is ZL.
     enum Key {

@@ -7,6 +7,7 @@
 #include <revolution/VI.h>
 
 #include "Config.h"
+#include "CoopPlayers.h"
 #include "ErrorManager.h"
 #include "Event/Manager.h"
 #include "HomeButtonMenu.h"
@@ -72,9 +73,11 @@ int main() {
             Event::Manager::s_Instance->mFps = gSystemProfiler->GetFps();
         }
 
+        CoopPlayers::EnableController();
         atn::Pad::instance_->Update();
         atn::RenderManager::instance_->Render();
 
+        CoopPlayers::Update();
         gSystemProfiler->mTask.Start();
         if (!HomeButtonMenu::instance_->IsOpen()) {
             gRootTask->LoopExecute();
@@ -82,8 +85,10 @@ int main() {
         }
         gSystemProfiler->mTask.End();
 
+        CoopPlayers::CheckBeforeDraw();
         gRootTask->DestroyDeletedRoot();
         gRootTask->DrawRoot();
+        CoopPlayers::DrawSecond();
         HomeButtonMenu::instance_->Update();
         if (Config::instance_->mDrawCollision) {
             atn::ColliList::instance_->DrawObjects(1, 0, Config::instance_->mDrawColliAttrColor, -1,

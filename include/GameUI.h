@@ -394,6 +394,7 @@ public:
     void InitMindows();       // 0x803CFC78, name descriptive, fills the debug folder
     void LoadCommonLayouts();  // 0x803D022C, name descriptive, loads the layouts that are always there
     void LoadBattleLayouts();  // 0x803D0B20, name descriptive
+    bool HasBattleLayouts() const { return mIsBattleLoaded != 0; }  // of the port
     // Of the port: what stays in its place when hud_scale changes the size of these layouts
     void SetCommonHudAnchors();
     void SetPartyHudAnchors(int friends);  // whenever their number changes
@@ -655,6 +656,8 @@ public:
     atn::D2A_Task* mCursor;                                   // +0x10F4
     atn::D2A_Task* mRotateRing;                               // +0x10F8
     int mIsRotateRingShown;                                   // +0x10FC, mRotateRing is shown in this frame
+    // Not in the game, where the camera reads GLOBAL_FLAG_ROTATE_RING_SHOWN: that is only for the first player.
+    int mWasRotateRingShown;
     // Half height on the screen of the picture that AutomaticDoor draws in mRotateRing.
     float mRotateRingSize;                                    // +0x1100
     atn::D2A_Task* mResultLvUp;                               // +0x1104

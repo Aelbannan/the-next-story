@@ -18,10 +18,16 @@ public:
     static PlayerManager* SetTask(atn::Task* parent);  // 0x80549D90, creates and returns instance_
     void CreatePlayer(int mapType);  // 0x80549F18, name descriptive
     void SetLeader(PlayerTask* player, int swapScriptId);  // 0x8054A0A0
+    // The script ids of two players and their places in the teams of the scene; part of SetLeader, name descriptive
+    void SwapScriptIds(PlayerTask* a, PlayerTask* b);
     void DeleteMembers();  // 0x8054A39C, name descriptive
 
     // 0x8000DCF4: SetLeader puts the leader at the top; name in LastWorld_tools.rso
     PlayerTask* GetLeader() { return mHead; }
+
+    // Not in the game, for CoopPlayers: the head of the list for a while, and back behind the one it was behind.
+    PlayerTask* MoveToFront(PlayerTask* player);
+    void MoveBehind(PlayerTask* player, PlayerTask* previous);
 
     PlayerTask* GetFirstPlayer() const { return mFirstPlayer; }  // 0x8000D9F0, name descriptive; inlined in 0x80370320
     // Inlined in GameTask::Query; the name is descriptive.

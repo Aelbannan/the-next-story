@@ -162,6 +162,7 @@ void MapPartsLocatorSet::Draw() {
     bool visible = true;
     if (TownTask::instance_ != 0 && !TownTask::instance_->IsFreezeTask()) {
         if (!atn::RenderManager::instance_->GetDrawCamera().GetFrustum().IsVisible(mBox) &&
+            !atn::RenderManager::instance_->IsInOtherView(mBox) &&
             !atn::PictureMotion::WasInView(mBox)) {
             visible = false;
         }

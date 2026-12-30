@@ -14,7 +14,8 @@ struct HudAnchor {
     enum Type {
         NONE,     // the layout keeps its size
         FIXED,    // mX and mY
-        VARIABLE  // the position variable mVariable of the layout, which the game moves
+        VARIABLE, // the position variable mVariable of the layout, which the game moves
+        EDGE      // mX and mY only say at which edges it is: it keeps its size
     };
     Type mType = NONE;
     float mX = 0.0f;
@@ -28,6 +29,29 @@ inline float getScale() { return config::getHudScale(); }
 
 // Moves `value` away from `anchor`, or closer to it.
 constexpr float scaleAbout(float value, float anchor, float scale) { return anchor + (value - anchor) * scale; }
+
+struct Offset {
+    float x, y;
+};
+
+// Half the size of what the layouts are made for, 640x448.
+constexpr float HALF_WIDTH = 320.0f, HALF_HEIGHT = 224.0f;
+
+// How far a display with this anchor is from the edges of a half of a split screen, which shows more than a layout:
+// the ones in the corners move there. What is in the middle third stays.
+constexpr float getEdgeOffset(float anchor, float half, float extent) {
+    const float side = anchor < half * (2.0f / 3.0f) ? -1.0f : anchor > half * (4.0f / 3.0f) ? 1.0f : 0.0f;
+    return side * (extent - 1.0f) * half;
+}
+
+// Nothing for a whole picture, where the displays are where the Wii version has them.
+inline Offset getEdgeOffset(float anchorX, float anchorY) {
+    if (config::getSplit() == config::Coop::Off) {
+        return {0.0f, 0.0f};
+    }
+    const config::ViewExtent extent = config::getViewExtent();
+    return {getEdgeOffset(anchorX, HALF_WIDTH, extent.x), getEdgeOffset(anchorY, HALF_HEIGHT, extent.y)};
+}
 
 struct Rect {
     float x, y, width, height;

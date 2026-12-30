@@ -10,6 +10,7 @@
 //
 //   {"cmd": "state"}
 //   {"cmd": "step", "frames": 8, "buttons": ["a"], "lstick": [0, 1], "rstick": [0, 0]}
+//   {"cmd": "step", "player2": {"buttons": ["a"], "lstick": [0, 1]}}   the second player of the setting "coop"
 //   {"cmd": "wait_until", "until": {"game.title_menu": true, "frame": {"ge": 100}}, "timeout_frames": 3600}
 //   {"cmd": "screenshot", "path": "/tmp/out.png", "timeout_frames": 600}
 //   {"cmd": "get_config"}
@@ -86,6 +87,11 @@ struct GameState {
     bool inBattle = false;
     std::vector<MemberState> members; // of the party on the map, the leader first
     std::vector<float> cameras;       // of the picture: position and target, 6 numbers. Empty while loading
+    // The setting "coop": is the screen split, whom the two control (chara ids, 0 for nobody) and the second camera
+    bool coopActive = false;
+    int coopMembers[2] = {0, 0};
+    int coopSkills[2] = {0, 0}; // number of the selected one
+    std::vector<float> coopCameras;
     uint32_t enemies = 0;             // that are alive and active
     std::vector<float> nearestEnemy;  // position of the one that is nearest to the leader, or empty
     std::array<uint32_t, 2> freeMemory{}; // the largest free piece of MEM1 and MEM2, in KB

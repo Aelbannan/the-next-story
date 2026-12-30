@@ -4,7 +4,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <utility>
 
+#include "CoopPlayers.h"
 #include "AIManager.h"
 #include "ArenaTask.h"
 #include "Arms.h"
@@ -978,9 +980,8 @@ void BattleTask::Execute() {
     }
 }
 
-// 0x800F5314
-// Moves the arrow of the target, draws the debug texts of the hate values and the ranges of the last attacks.
-void BattleTask::Draw() {
+// Moves the reticle and its arrow. Inlined in BattleTask::Draw, the name is descriptive.
+void BattleTask::UpdateReticle() {
     atn::Vector3 direction;
     direction = mArrowGoalDirection;
     if (mReticleShown != 0) {
@@ -1023,6 +1024,61 @@ void BattleTask::Draw() {
     mReticleArrowTask->GetVars().SetVariableFloat("arrowRot", angle);
     mReticleShown = 0;
     mArrowShown = 0;
+}
+
+void BattleTask::SwapReticle(Reticle& other) {
+    std::swap(mReticleShown, other.mShown);
+    std::swap(mReticleStick, other.mStick);
+    std::swap(mReticlePrevStick, other.mPrevStick);
+    std::swap(mReticleCenter, other.mCenter);
+    std::swap(mReticleCenterGoal, other.mCenterGoal);
+    std::swap(mArrowShown, other.mArrowShown);
+    std::swap(mArrowAlpha, other.mArrowAlpha);
+    std::swap(mArrowDirection, other.mArrowDirection);
+    std::swap(mArrowGoalDirection, other.mArrowGoalDirection);
+    std::swap(mReticleChara, other.mChara);
+    std::swap(mReticleGimmick, other.mGimmick);
+    std::swap(mReticleColli, other.mColli);
+    std::swap(mReticleOnGimmick, other.mOnGimmick);
+    std::swap(mReticleOnEnemy, other.mOnEnemy);
+    std::swap(mReticleTimer, other.mTimer);
+}
+
+// The layouts are those of the first player, who has been drawn already.
+void BattleTask::DrawReticleLayouts() {
+    if (mReticleTask == 0 || mReticleArrowTask == 0) {
+        return;
+    }
+    atn::D2A_Task* tasks[] = {mReticleTask, mReticleArrowTask};
+    float timers[2];
+    float steps[2];
+    int frozen[2];
+    for (int i = 0; i < 2; i++) {
+        timers[i] = tasks[i]->GetTimer();
+        steps[i] = tasks[i]->GetTimerStep();
+        frozen[i] = tasks[i]->IsFreezeTask();
+    }
+    mReticleTask->SetTimer(mReticleTimer);
+    UpdateReticle();
+    for (int i = 0; i < 2; i++) {
+        tasks[i]->DrawTree();
+    }
+    mReticleTimer = MIN(mReticleTask->GetLastFrame(), MAX(0.0f, mReticleTask->GetTimer() + mReticleTask->GetTimerStep()));
+    for (int i = 0; i < 2; i++) {
+        if (frozen[i]) {
+            tasks[i]->Freeze();
+        } else {
+            tasks[i]->Melt();
+        }
+        tasks[i]->SetTimer(timers[i]);
+        tasks[i]->SetTimerStep(steps[i]);
+    }
+}
+
+// 0x800F5314
+// Moves the arrow of the target, draws the debug texts of the hate values and the ranges of the last attacks.
+void BattleTask::Draw() {
+    UpdateReticle();
 
     if (GameTask::instance_ != 0 && GameTask::instance_->GetState() == GameTask::STATE_PLAY && mMoraleDebugMode != 0) {
         float width = 580.0f;
@@ -5789,8 +5845,9 @@ bool BattleTask::AddHitSPs(AttackInfo& info) {
             }
         }
     }
-    if (attacker->IsPlayer() && attacker->HasCrossbow() && CrossbowMenuTask::instance_ != 0) {
-        const db::Item* item = db::GetItem(CrossbowMenuTask::instance_->mItemIds[CrossbowMenuTask::instance_->mCursor]);
+    const CrossbowMenuTask* menu = CoopPlayers::GetCrossbowMenu(attacker);
+    if (attacker->IsPlayer() && attacker->HasCrossbow() && menu != 0) {
+        const db::Item* item = db::GetItem(menu->mItemIds[menu->mCursor]);
         if (item != 0) {
             for (int i = 0; i < 2; i++) {
                 const db::wp::SP& sp = item->mSPs[i];

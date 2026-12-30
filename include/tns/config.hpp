@@ -59,6 +59,21 @@ enum class MultiplayerMode {
     Wiimmfi, // that of Wiimmfi, or another one with `Multiplayer::wfcServer`
 };
 
+// How two players share the screen in the story, see tns/coop.hpp.
+enum class Coop {
+    Off,       // one player, as on the Wii
+    LeftRight, // player 1 has the left half
+    TopBottom, // player 1 has the upper half
+};
+
+// What a player of the co-op mode plays with. Without the mode the first player has the keyboard and any gamepad.
+enum class CoopDevice {
+    Auto,     // see getCoopDevices
+    Keyboard,
+    Gamepad1, // in the order in which they were connected
+    Gamepad2,
+};
+
 enum class OverlayCorner { Off, TopLeft, TopRight, BottomLeft, BottomRight };
 
 // The largest multiple that is no larger than about 4K
@@ -159,6 +174,10 @@ struct Config {
     // Of videos, which F9 starts and stops. No larger than the game's picture.
     int recordingHeight = 1080; // 720, 1080 or 1440
     RecordingQuality recordingQuality = RecordingQuality::Normal;
+
+    Coop coop = Coop::Off;
+    CoopDevice coopPlayer1 = CoopDevice::Auto;
+    CoopDevice coopPlayer2 = CoopDevice::Auto;
 
     // Used from the next login in the "Network" menu of the game on
     Multiplayer multiplayer;
@@ -264,6 +283,14 @@ struct ViewExtent {
     float y = 1.0f;
 };
 ViewExtent getViewExtent();
+// While the screen is split (tns/coop.hpp) that is the extent of one half: each is drawn like a window of its own.
+// Off for the whole picture. For any thread.
+void setSplit(Coop split);
+Coop getSplit();
+// Of a picture with this shape, width by height. Vanilla is that of the Wii version.
+ViewExtent getViewExtentOf(float aspect);
+// The shape of one half of such a picture.
+float getHalfAspect(float aspect, Coop split);
 
 // The setting `hudScale` as a factor: exactly 1 for the size of the Wii version. For any thread.
 float getHudScale();
@@ -279,6 +306,15 @@ float getLodDistance();
 float getDrawDistance();
 
 Multiplayer getMultiplayer();
+
+Coop getCoop();
+// Who has what with this number of gamepads, never Auto and never both the same. Auto: the first player takes the
+// keyboard and the second one the gamepad; with two gamepads each has one, and the keyboard is the first player's too.
+struct CoopDevices {
+    CoopDevice first;
+    CoopDevice second;
+};
+CoopDevices getCoopDevices(const Config& config, int gamepads);
 
 // How much room the graphics settings need for what is drawn, in multiples of Aurora's own size.
 int getDrawBufferScale(const Config& config);

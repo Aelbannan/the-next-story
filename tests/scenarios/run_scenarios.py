@@ -41,6 +41,7 @@ DEFAULT_CONFIG = {
     "controller": "classic",
     "mute": "true",
     "check_for_updates": "false",
+    "coop": "off",
     "multiplayer_mode": "off",
     "wfc_server": "",
     "wfc_nand_dir": "",
@@ -48,7 +49,7 @@ DEFAULT_CONFIG = {
 
 INPUT_KEYS = {"buttons", "lstick", "rstick"}
 STEP_KEYS = {
-    "step": INPUT_KEYS,
+    "step": INPUT_KEYS | {"player2"},
     "wait_until": {"timeout_frames"},
     "assert": set(),
     "screenshot": {"golden", "min_ssim", "region", "timeout_frames"},
@@ -196,7 +197,10 @@ class Session:
         return self.request({"cmd": "state"})
 
     def step(self, frames=1, **controls):
-        """`controls` are buttons, lstick and rstick. They are held for all of the frames."""
+        """`controls` are buttons, lstick, rstick, and player2 with an object of these.
+
+        They are held for all of the frames.
+        """
         reply = self.request({"cmd": "step", "frames": frames, **controls})
         allowed = {k: v for k, v in controls.items() if k in STEP_KEYS["step"]}
         self.steps.append({"step": frames, **allowed})
@@ -737,7 +741,7 @@ def take_screenshot(game, step, scenario, args, output):
 
 def run_step(game, step, scenario, args, output):
     if "step" in step:
-        controls = {k: step[k] for k in INPUT_KEYS if k in step}
+        controls = {k: step[k] for k in STEP_KEYS["step"] if k in step}
         return f"frame {game.step(step['step'], **controls)['frame']}"
     if "wait_until" in step:
         options = {"timeout_frames": step["timeout_frames"]} if "timeout_frames" in step else {}

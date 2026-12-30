@@ -2,6 +2,7 @@
 #include "GameScene.h"
 #include <boost/lexical_cast.hpp>
 
+#include "CoopPlayers.h"
 #include "GameEventScript.h"
 
 #include <macros.h>
@@ -1912,6 +1913,9 @@ void GameEventScript::Execute() {
     FindKeyBox();
     FindKeySphere();
     GameUI::instance_->mAccessPoints.clear();
+    if (GameUI* other = CoopPlayers::GetOtherUI(GameUI::instance_)) {
+        other->mAccessPoints.clear();
+    }
     ShowMarks(NpcManager::instance_, mScene->mNpcSetPointList, mNpcs, TRIGGER_NPC);
     ShowMarks(EnemyManager::instance_, mScene->GetEnemySetPointList(), mEnemies, TRIGGER_ENEMY);
     ShowMarks(FriendManager::instance_, mScene->mFriendSetPointList, mFriends, TRIGGER_FRIEND);
@@ -4848,6 +4852,7 @@ void GameEventScript::ExecComChangePlayer(ExecResult& result, const gs::Command*
         if (GameTask::instance_->GetCamera().GetMode() == GameCamera::MODE_BIRD_VIEW) {
             GameTask::instance_->EndBirdView(0);
         }
+        CoopPlayers::Leave();
         mIsScriptIdSwapped = com->mSwapScriptId;
         PlayerManager::instance_->SetLeader(static_cast<PlayerTask*>(chara), com->mSwapScriptId);
         GameTask::instance_->GetCamera().StartRollBack(1, 1, -1.0f);

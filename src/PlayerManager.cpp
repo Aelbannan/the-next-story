@@ -83,31 +83,7 @@ void PlayerManager::SetLeader(PlayerTask* player, int swapScriptId) {
         GameTask::instance_->SetGamePausePlayer(player);
     }
     if (swapScriptId != 0) {
-        int scriptId = mHead->GetScriptId();
-        mHead->SetScriptId(player->GetScriptId());
-        player->SetScriptId(scriptId);
-
-        GameScene* scene = GameTask::instance_->GetCurrentScene();
-        for (unsigned int i = 0; i < scene->mFriendTeamList.size(); i++) {
-            if (scene->mFriendTeamList[i].mLeader == mHead) {
-                scene->mFriendTeamList[i].mLeader = player;
-            } else if (scene->mFriendTeamList[i].mLeader == player) {
-                scene->mFriendTeamList[i].mLeader = mHead;
-            }
-            for (int j = 0; j < 32; j++) {
-                if (scene->mFriendTeamList[i].mMembers[j] == mHead) {
-                    scene->mFriendTeamList[i].mMembers[j] = player;
-                } else if (scene->mFriendTeamList[i].mMembers[j] == player) {
-                    scene->mFriendTeamList[i].mMembers[j] = mHead;
-                }
-            }
-        }
-
-        int i;
-        TeamAIManager* teamManager = TeamAIManager::instance_;
-        for (i = 0; i < (int)teamManager->GetTeamNum(); i++) {
-            teamManager->GetTeam(i).FindMembers();
-        }
+        SwapScriptIds(mHead, player);
     }
     if (mHead->GetCharaId() == db::CHARA_ID_ELZA) {
         mHead->ResetStrategyAi(0, atn::constant::VEC3_ZERO, 0.0f);
@@ -125,6 +101,59 @@ void PlayerManager::SetLeader(PlayerTask* player, int swapScriptId) {
     player->SetNext(mHead);
     mHead = player;
     mCount++;
+}
+
+// Inlined in PlayerManager::SetLeader, the name is descriptive.
+void PlayerManager::SwapScriptIds(PlayerTask* a, PlayerTask* b) {
+    int scriptId = a->GetScriptId();
+    a->SetScriptId(b->GetScriptId());
+    b->SetScriptId(scriptId);
+
+    GameScene* scene = GameTask::instance_->GetCurrentScene();
+    for (unsigned int i = 0; i < scene->mFriendTeamList.size(); i++) {
+        if (scene->mFriendTeamList[i].mLeader == a) {
+            scene->mFriendTeamList[i].mLeader = b;
+        } else if (scene->mFriendTeamList[i].mLeader == b) {
+            scene->mFriendTeamList[i].mLeader = a;
+        }
+        for (int j = 0; j < 32; j++) {
+            if (scene->mFriendTeamList[i].mMembers[j] == a) {
+                scene->mFriendTeamList[i].mMembers[j] = b;
+            } else if (scene->mFriendTeamList[i].mMembers[j] == b) {
+                scene->mFriendTeamList[i].mMembers[j] = a;
+            }
+        }
+    }
+
+    int i;
+    TeamAIManager* teamManager = TeamAIManager::instance_;
+    for (i = 0; i < (int)teamManager->GetTeamNum(); i++) {
+        teamManager->GetTeam(i).FindMembers();
+    }
+}
+
+PlayerTask* PlayerManager::MoveToFront(PlayerTask* player) {
+    PlayerTask* previous = 0;
+    for (PlayerTask* task = mHead; task != player; task = task->GetNext()) {
+        if (task == 0) {
+            return 0;  // not in the list
+        }
+        previous = task;
+    }
+    if (previous != 0) {
+        previous->SetNext(player->GetNext());
+        player->SetNext(mHead);
+        mHead = player;
+    }
+    return previous;
+}
+
+void PlayerManager::MoveBehind(PlayerTask* player, PlayerTask* previous) {
+    if (player != 0 && previous != 0) {
+        mHead = player->GetNext();
+        player->SetNext(previous->GetNext());
+        previous->SetNext(player);
+    }
 }
 
 PlayerTask* PlayerManager::GetPlayerByType(int playerType) {

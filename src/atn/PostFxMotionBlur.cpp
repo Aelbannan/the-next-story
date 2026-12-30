@@ -42,6 +42,14 @@ void PostFxMotionBlur::CreateFrames(int divisor) {
 }
 
 void PostFxMotionBlur::Render(RenderManager* render) {
+    if (render->IsSplit()) {
+        // The pictures that are kept would be those of both players. It begins again with the whole screen.
+        mFrameNo = -1;
+        mFrameNum = 0;
+        mIsEnabled = 0;
+        mFade = 0.0f;
+        return;
+    }
     if (!tns::frame_rate::isBetween()) {
         DrawBlur();
         return;

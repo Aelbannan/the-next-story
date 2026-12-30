@@ -103,7 +103,7 @@ void Chain::InitNodes() {
 }
 
 void Chain::Execute() {
-    if ((atn::RenderManager::instance_->GetCamera().GetPosition() - mPosition).GetSquareLength() > 300.0f * 300.0f) {
+    if (atn::RenderManager::instance_->GetViewSquareDistance(mPosition) > 300.0f * 300.0f) {
         return;
     }
 

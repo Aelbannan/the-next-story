@@ -77,6 +77,8 @@ public:
     void ExecuteChara();  // 0x800E2FE0, name descriptive: per-frame update; EnemyTask classes call it, too
     void UpdateAimTarget();  // 0x800E3F5C, name descriptive
     void DrawReticle();  // 0x800E426C, name descriptive
+    int GetSkillPackNo() const { return mSkillPackNo; }  // the two are not in the game, where it is always 0
+    void SetSkillPackNo(int no) { mSkillPackNo = no; }
     void ControlButtons(GameTask* task);  // 0x800E4278, name descriptive: the buttons that all weapons share
     void ExecActionMode();  // 0x800E589C, name descriptive
     void StartDiveByStick();  // 0x800E610C, name descriptive

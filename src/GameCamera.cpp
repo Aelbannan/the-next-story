@@ -10,6 +10,7 @@
 #include "Config.h"
 #include "GameScene.h"
 #include "GameTask.h"
+#include "GameUI.h"
 #include "MapTask.h"
 #include "PlayerManager.h"
 #include "Random.h"
@@ -906,7 +907,9 @@ void GameCamera::UpdateDefault(const CharaTask* player) {
         x += atn::Pad::instance_->Analog(atn::Pad::PORT_0, atn::Pad::ANALOG_STICK_LEFT_X, 0);
         y += atn::Pad::instance_->Analog(atn::Pad::PORT_0, atn::Pad::ANALOG_STICK_LEFT_Y, 0);
     }
-    if (atn::Pad::instance_->On(atn::Pad::PORT_0, atn::Pad::KEY_LEFT)) {
+    if (CoopPlayers::IsActive()) {
+        // The cross selects a character and a skill
+    } else if (atn::Pad::instance_->On(atn::Pad::PORT_0, atn::Pad::KEY_LEFT)) {
         x -= 0.9f;
     } else if (atn::Pad::instance_->On(atn::Pad::PORT_0, atn::Pad::KEY_RIGHT)) {
         x += 0.9f;
@@ -1469,7 +1472,7 @@ void GameCamera::UpdateShoot(const CharaTask* player) {
     center = mHipsPosition;
     atn::Vector3 offset(offsetX, offsetY, mShootParam.mOffsetZ);
     float step = -2.0f;
-    if (GameTask::instance_ && GameTask::instance_->GetGlobalFlag(GLOBAL_FLAG_ROTATE_RING_SHOWN)) {
+    if (GameUI::instance_ && GameUI::instance_->mWasRotateRingShown) {
         step = 2.0f;
     }
     mAimOffsetZAdd += step;
@@ -1696,7 +1699,7 @@ void GameCamera::UpdateCrouch(const CharaTask* player) {
     }
     atn::Vector3 offset(offsetX, offsetY, mAimOffsetZ);
     float step = -2.0f;
-    if (GameTask::instance_ && GameTask::instance_->GetGlobalFlag(GLOBAL_FLAG_ROTATE_RING_SHOWN)) {
+    if (GameUI::instance_ && GameUI::instance_->mWasRotateRingShown) {
         step = 2.0f;
     }
     mAimOffsetZAdd += step;
@@ -2483,7 +2486,7 @@ void GameCamera::StartShoot(const CharaTask* player) {
         atn::Vector3 center = player->GetModel()->GetNodeMatrix("hips")->GetTranslation();
         atn::Vector3 offset(x, y, mShootParam.mOffsetZ);
         float step = -2.0f;
-        if (GameTask::instance_ && GameTask::instance_->GetGlobalFlag(GLOBAL_FLAG_ROTATE_RING_SHOWN)) {
+        if (GameUI::instance_ && GameUI::instance_->mWasRotateRingShown) {
             step = 2.0f;
         }
         mAimOffsetZAdd += step;
@@ -2584,7 +2587,7 @@ void GameCamera::StartCrouch(const CharaTask* player) {
     }
     atn::Vector3 offset(x, y, mAimOffsetZ);
     float step = -2.0f;
-    if (GameTask::instance_ && GameTask::instance_->GetGlobalFlag(GLOBAL_FLAG_ROTATE_RING_SHOWN)) {
+    if (GameUI::instance_ && GameUI::instance_->mWasRotateRingShown) {
         step = 2.0f;
     }
     mAimOffsetZAdd += step;

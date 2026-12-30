@@ -1,6 +1,7 @@
 #include "TownTpcLoader.h"
 
 #include "CharaTask.h"
+#include "CoopPlayers.h"
 #include "GameEventScript.h"
 #include "GameScene.h"
 #include "GameTask.h"
@@ -69,6 +70,9 @@ void TownTpcLoader::DeleteNpcs() {
         }
         if (GameUI::instance_ != 0) {
             GameUI::instance_->RemoveChara(mCharas[i]);
+        }
+        if (GameUI* other = CoopPlayers::GetOtherUI(GameUI::instance_)) {
+            other->RemoveChara(mCharas[i]);
         }
         mCharas[i]->DeleteTask();
     }

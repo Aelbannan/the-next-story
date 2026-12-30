@@ -205,7 +205,7 @@ bool SwingObject::Query() {
 
 void SwingObject::Execute() {
     if (mId != 10042 &&
-        (atn::RenderManager::instance_->GetCamera().GetPosition() - mPosition).GetSquareLength() > 300.0f * 300.0f) {
+        atn::RenderManager::instance_->GetViewSquareDistance(mPosition) > 300.0f * 300.0f) {
         mModel.SetLodNo(MAX(0, mModel.GetLodNum() - 1));
         if (!mIsFarCalculated) {
             UpdateModelBase(mModel, 1);

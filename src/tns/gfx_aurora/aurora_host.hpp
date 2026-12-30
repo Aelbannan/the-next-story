@@ -103,6 +103,10 @@ void drawAmbientOcclusion(const View& view);
 void antiAlias(const View& view);
 void finishPicture(const View& view);
 
+// For a split screen (atn/PictureEffects.h): keeps what the frame buffer has as the picture of player 0 or 1. With that
+// of player 1 it draws both, each in its part of the frame buffer.
+void finishView(int player);
+
 // Whether the lighting of the draws from now on follows the setting "per_pixel_lighting", or is that of the Wii.
 void setSmoothLighting(bool smooth);
 // Tells Aurora which shaders the settings need. Once before aurora_initialize, so that it compiles them before the

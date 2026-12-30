@@ -735,10 +735,13 @@ bool ModelBase::TestVisible(RenderManager* render, const Frustum& frustum) {
 }
 
 void ModelBase::UpdateVisible(RenderManager* render) {
-    mIsVisible = TestVisible(render, render->GetCamera().GetFrustum()) ? 1 : 0;
-    mIsDrawn = mIsVisible;
+    // The second picture of a split screen comes after the first one: the game wants to know if one of them has it
+    const bool wasVisible = render->mIsSecondPicture && mIsVisible;
+    const bool isInThisView = TestVisible(render, render->GetCamera().GetFrustum());
+    mIsVisible = wasVisible || isInThisView ? 1 : 0;
+    mIsDrawn = isInThisView ? 1 : 0;
     // A model whose motion waits until the game sees it has no pose to draw
-    if (!mIsVisible && render->IsDrawnFurther() && !TestAttribute(ATTRIBUTE_SKIP_HIDDEN_MOTION)) {
+    if (!isInThisView && render->IsDrawnFurther() && (mIsVisible || !TestAttribute(ATTRIBUTE_SKIP_HIDDEN_MOTION))) {
         mIsDrawn = TestVisible(render, render->GetDrawCamera().GetFrustum()) ? 1 : 0;
     }
     if (mIsDrawn && TestAttribute(ATTRIBUTE_USE_REFLECTION)) {
@@ -1167,8 +1170,9 @@ void ModelBase::SetReflectivity(float rate) {
 void ModelBase::UpdateLod() {
     if (mLodNum > 1) {
         Sphere sphere = GetBoundSphere();
+        // Both pictures of a split screen show the same model: the closer camera decides.
         const Camera& camera = RenderManager::instance_->GetCamera();
-        float distance = (sphere.mCenter - camera.GetPosition()).GetLength() - sphere.mRadius;
+        float distance = sqrtf(RenderManager::instance_->GetViewSquareDistance(sphere.mCenter)) - sphere.mRadius;
         mSavedLodNo = mPose.mLodNo;
         distance = 0.0f > distance ? 0.0f : distance;
         float scale = tanf(camera.GetAngleOfView()) / tanf((float)M_PI / 3.0f);

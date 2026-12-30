@@ -2,6 +2,7 @@
 #ifndef GAMECAMERA_H
 #define GAMECAMERA_H
 
+#include "CoopPlayers.h"
 #include "Random.h"
 #include "atn/MathConstant.h"
 #include <macros.h>
@@ -294,7 +295,18 @@ public:
     }
     Attention& GetAttention() { return mAttention; }  // 0x80266164, name descriptive
 
+    // The debug folder shows the members of one camera and belongs to it: a copy has none, and an assignment leaves
+    // both cameras theirs. Everything else is copied.
+    class OwnMindows : public atn::MindowsScopePtr {
+    public:
+        OwnMindows() {}
+        OwnMindows(const OwnMindows&) : atn::MindowsScopePtr() {}
+        OwnMindows& operator=(const OwnMindows&) { return *this; }
+    };
+
     GameCamera();   // 0x8037D8B8
+    GameCamera(const GameCamera&) = default;
+    GameCamera& operator=(const GameCamera&) = default;
     ~GameCamera();  // 0x8037DC68
 
     void InitParams();  // 0x8037DD00, name descriptive: default values of the parameters
@@ -415,6 +427,7 @@ public:
 
     // Inlined in 52 places, for example gmk::ShakeCamera; the name is descriptive.
     void SetShake(int frame, float x, float y) {
+        CoopPlayers::ShakeSecond(frame, x, y);
         mShake.mTime %= 2;
         mShake.mFrame = frame;
         mShake.mX = x;
@@ -460,7 +473,7 @@ public:
     Param mFixParam;                   // +0x738, menu "Fix"
     Param mFixRotYParam;               // +0x774, menu "FixRotY"
     Param mWallUpParam;                // +0x7B0, menu "WallUp"
-    atn::MindowsScopePtr mMindows;     // +0x7EC
+    OwnMindows mMindows;               // +0x7EC
     int mDrawDebugInfo;                // +0x7F0, menu
     int mIsRollBack;                   // +0x7F4
     float mRollBackRotationY;          // +0x7F8, not set by the constructor

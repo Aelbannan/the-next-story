@@ -1,4 +1,5 @@
 #include "boost/function.h"  // before atn/Task.h and atn/Csv.h: order of the class names at 0x80737848
+#include "CoopPlayers.h"
 #include "CharaTask.h"
 
 #include <algorithm>
@@ -1858,7 +1859,7 @@ void CharaTask::MoveWithTurn(float speed, const atn::Vector3& targetRotation, fl
         if (mNoCollision) {
             collides = false;
         }
-        float squareDistance = (atn::RenderManager::instance_->GetCamera().GetPosition() - mPosition).GetSquareLength();
+        float squareDistance = atn::RenderManager::instance_->GetViewSquareDistance(mPosition);
         if (squareDistance > 450.0f * 450.0f) {
             collides = false;
         } else if (squareDistance > 200.0f * 200.0f && GetUpdateCount() % 2 != 0) {
@@ -2234,7 +2235,7 @@ void CharaTask::MoveLockOn(float speed, const atn::Vector3& targetRotation, floa
         velocity.y = -6.0f;
     }
     bool canTurn = true;
-    if ((atn::RenderManager::instance_->GetCamera().GetPosition() - mPosition).GetSquareLength() < 450.0f * 450.0f) {
+    if (atn::RenderManager::instance_->GetViewSquareDistance(mPosition) < 450.0f * 450.0f) {
         atn::ColliResult entry;
         atn::Vector3 start;
         start = position;
@@ -2934,7 +2935,7 @@ void CharaTask::ControlMotion() {
     if (IsNpc() || TownTask::instance_ != 0) {
         distance = atn::RenderConfig::instance_->mHalfMotion;
     }
-    if ((atn::RenderManager::instance_->GetCamera().GetPosition() - mPosition).GetSquareLength() >
+    if (atn::RenderManager::instance_->GetViewSquareDistance(mPosition) >
         distance * distance) {
         mModel.SetActiveSetNum(1);
         mModel.SetMotionWeight(0, 1.0f);
@@ -3388,7 +3389,7 @@ void CharaTask::Update() {
     }
 
     int calculate = 1;
-    float squareDistance = (atn::RenderManager::instance_->GetCamera().GetPosition() - mPosition).GetSquareLength();
+    float squareDistance = atn::RenderManager::instance_->GetViewSquareDistance(mPosition);
     int cull = !mNoCull && (IsNpc() || (GetType() != TYPE_PLAYER && mMainArms == 0) || IsModelResidentMap());
     if (GameTask::instance_ != 0 && GameTask::instance_->mActionCameraChara == this) {
         cull = 0;
@@ -4116,6 +4117,86 @@ inline bool CharaTask::IsShieldShown() {
     return shield;
 }
 
+// Is it near enough to the camera, but not so near that it is in the way? Inlined in CharaTask::DrawRegister, the name
+// is descriptive.
+bool CharaTask::IsShownToCamera(float cameraSquareDistance) {
+    if (mCtrlMode == CONTROL_MODE_EVENT) {
+        return true;
+    }
+    if ((IsNpc() || TownTask::instance_ != 0) &&
+        cameraSquareDistance > tns::draw_distance::scaleSquareDistance(360000.0f)) {
+        return false;
+    }
+    if (GameTask::instance_ != 0 && GameTask::instance_->GetCamera().GetMode() != GameCamera::MODE_BIRD_VIEW) {
+        atn::Vector3 position;
+        if (mNeckNodeNo >= 0) {
+            position = mModel.GetNodeMatrix(mNeckNodeNo)->GetTranslation();
+        } else if (mReferenceNodeNo >= 0) {
+            position = mModel.GetNodeMatrix(mReferenceNodeNo)->GetTranslation();
+        } else {
+            position = mPosition;
+        }
+        atn::Vector3 screen = atn::RenderManager::instance_->GetScreenPosition(position);
+        float squareDistance =
+            screen.z < 0.0f
+                ? 0.0f
+                : (atn::RenderManager::instance_->GetCamera().GetPosition() - position).GetSquareLengthXZ();
+        if (mType == TYPE_PLAYER) {
+            int check = 1;
+            if (GameTask::instance_->GetCamera().GetMode() == GameCamera::MODE_SHOOT) {
+                check = 0;
+            } else if (GameTask::instance_->GetCamera().GetMode() == GameCamera::MODE_CROUCH) {
+                check = mCrouch && !HasArms();
+            }
+            if (check) {
+                // Is the camera inside the character?
+                atn::Vector3 camera = atn::RenderManager::instance_->GetCamera().GetPosition();
+                const atn::Matrix3x4* head = mModel.GetNodeMatrix("head");
+                const atn::Matrix3x4* neck = mModel.GetNodeMatrix("neck");
+                const atn::Matrix3x4* hips = mModel.GetNodeMatrix("hips");
+                const atn::Matrix3x4* rightShoulder = mModel.GetNodeMatrix("rightshoulder");
+                const atn::Matrix3x4* rightLeg = mModel.GetNodeMatrix("rightupleg");
+                const atn::Matrix3x4* leftShoulder = mModel.GetNodeMatrix("leftshoulder");
+                const atn::Matrix3x4* leftLeg = mModel.GetNodeMatrix("leftupleg");
+                if (head != 0 && neck != 0 && hips != 0 && rightShoulder != 0 && rightLeg != 0 &&
+                    leftShoulder != 0 && leftLeg != 0) {
+                    atn::Sphere sphere;
+                    sphere.mCenter = head->GetTranslation();
+                    sphere.mCenter.y += 0.7f;
+                    sphere.mRadius = 2.3f;
+                    if ((camera - sphere.mCenter).GetSquareLength() < sphere.mRadius * sphere.mRadius) {
+                        return false;
+                    }
+                    atn::Capsule capsule;
+                    capsule.mStart = neck->GetTranslation();
+                    capsule.mStart.y -= 0.2f;
+                    capsule.mEnd = hips->GetTranslation();
+                    capsule.mRadius = 1.9f;
+                    if (atn::GetSquareDistance(camera, capsule, 0) < capsule.mRadius * capsule.mRadius) {
+                        return false;
+                    }
+                    capsule.mStart = rightShoulder->GetTranslation();
+                    capsule.mEnd = rightLeg->GetTranslation();
+                    capsule.mRadius = 1.9f;
+                    if (atn::GetSquareDistance(camera, capsule, 0) < capsule.mRadius * capsule.mRadius) {
+                        return false;
+                    }
+                    capsule.mStart = leftShoulder->GetTranslation();
+                    capsule.mEnd = leftLeg->GetTranslation();
+                    capsule.mRadius = 1.9f;
+                    if (atn::GetSquareDistance(camera, capsule, 0) < capsule.mRadius * capsule.mRadius) {
+                        return false;
+                    }
+                }
+            }
+        } else if (mBoss != 1 && squareDistance < 25.0f &&
+                   atn::RenderManager::instance_->GetCamera().GetPosition().y - position.y < 20.0f) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // 0x80149A30
 void CharaTask::DrawRegister() {
     if (!Config::instance_->GetDrawChara()) {
@@ -4127,83 +4208,11 @@ void CharaTask::DrawRegister() {
     if (mSwallowed) {
         return;
     }
-    float cameraSquareDistance =
-        (atn::RenderManager::instance_->GetCamera().GetPosition() - mPosition).GetSquareLength();
-    if (mCtrlMode != CONTROL_MODE_EVENT) {
-        mModel.mBoundScale = 1.0f;
-        if ((IsNpc() || TownTask::instance_ != 0) &&
-            cameraSquareDistance > tns::draw_distance::scaleSquareDistance(360000.0f)) {
-            return;
-        }
-        if (GameTask::instance_ != 0 && GameTask::instance_->GetCamera().GetMode() != GameCamera::MODE_BIRD_VIEW) {
-            atn::Vector3 position;
-            if (mNeckNodeNo >= 0) {
-                position = mModel.GetNodeMatrix(mNeckNodeNo)->GetTranslation();
-            } else if (mReferenceNodeNo >= 0) {
-                position = mModel.GetNodeMatrix(mReferenceNodeNo)->GetTranslation();
-            } else {
-                position = mPosition;
-            }
-            atn::Vector3 screen = atn::RenderManager::instance_->GetScreenPosition(position);
-            float squareDistance =
-                screen.z < 0.0f
-                    ? 0.0f
-                    : (atn::RenderManager::instance_->GetCamera().GetPosition() - position).GetSquareLengthXZ();
-            if (mType == TYPE_PLAYER) {
-                int check = 1;
-                if (GameTask::instance_->GetCamera().GetMode() == GameCamera::MODE_SHOOT) {
-                    check = 0;
-                } else if (GameTask::instance_->GetCamera().GetMode() == GameCamera::MODE_CROUCH) {
-                    check = mCrouch && !HasArms();
-                }
-                if (check) {
-                    // Is the camera inside the character?
-                    atn::Vector3 camera = atn::RenderManager::instance_->GetCamera().GetPosition();
-                    const atn::Matrix3x4* head = mModel.GetNodeMatrix("head");
-                    const atn::Matrix3x4* neck = mModel.GetNodeMatrix("neck");
-                    const atn::Matrix3x4* hips = mModel.GetNodeMatrix("hips");
-                    const atn::Matrix3x4* rightShoulder = mModel.GetNodeMatrix("rightshoulder");
-                    const atn::Matrix3x4* rightLeg = mModel.GetNodeMatrix("rightupleg");
-                    const atn::Matrix3x4* leftShoulder = mModel.GetNodeMatrix("leftshoulder");
-                    const atn::Matrix3x4* leftLeg = mModel.GetNodeMatrix("leftupleg");
-                    if (head != 0 && neck != 0 && hips != 0 && rightShoulder != 0 && rightLeg != 0 &&
-                        leftShoulder != 0 && leftLeg != 0) {
-                        atn::Sphere sphere;
-                        sphere.mCenter = head->GetTranslation();
-                        sphere.mCenter.y += 0.7f;
-                        sphere.mRadius = 2.3f;
-                        if ((camera - sphere.mCenter).GetSquareLength() < sphere.mRadius * sphere.mRadius) {
-                            return;
-                        }
-                        atn::Capsule capsule;
-                        capsule.mStart = neck->GetTranslation();
-                        capsule.mStart.y -= 0.2f;
-                        capsule.mEnd = hips->GetTranslation();
-                        capsule.mRadius = 1.9f;
-                        if (atn::GetSquareDistance(camera, capsule, 0) < capsule.mRadius * capsule.mRadius) {
-                            return;
-                        }
-                        capsule.mStart = rightShoulder->GetTranslation();
-                        capsule.mEnd = rightLeg->GetTranslation();
-                        capsule.mRadius = 1.9f;
-                        if (atn::GetSquareDistance(camera, capsule, 0) < capsule.mRadius * capsule.mRadius) {
-                            return;
-                        }
-                        capsule.mStart = leftShoulder->GetTranslation();
-                        capsule.mEnd = leftLeg->GetTranslation();
-                        capsule.mRadius = 1.9f;
-                        if (atn::GetSquareDistance(camera, capsule, 0) < capsule.mRadius * capsule.mRadius) {
-                            return;
-                        }
-                    }
-                }
-            } else if (mBoss != 1 && squareDistance < 25.0f &&
-                       atn::RenderManager::instance_->GetCamera().GetPosition().y - position.y < 20.0f) {
-                return;
-            }
-        }
-    } else {
-        mModel.mBoundScale = 1.3f;
+    CoopPlayers::AddOverheadTexts(this);
+    float cameraSquareDistance = atn::RenderManager::instance_->GetViewSquareDistance(mPosition);
+    mModel.mBoundScale = mCtrlMode != CONTROL_MODE_EVENT ? 1.0f : 1.3f;
+    if (!IsShownToCamera(cameraSquareDistance)) {
+        return;
     }
 
     if (GameTask::instance_ != 0 && TownTask::instance_ == 0) {
@@ -4476,21 +4485,27 @@ void CharaTask::DrawRegister() {
         }
     }
 
+    if (!HasOverheadTexts()) {
+        return;
+    }
+    if (mSurrounded && BattleTask::instance_ != 0) {
+        BattleTask::instance_->SetSurroundEffect(this);
+    }
+    DrawOverheadTexts();
+}
+
+// The next two are inlined in CharaTask::DrawRegister, the names are descriptive.
+bool CharaTask::HasOverheadTexts() const {
     bool hide = false;
     if (GameTask::instance_ != 0 && GameTask::instance_->GetState() == GameTask::STATE_EVENT &&
         Event::Manager::s_Instance != 0 &&
         Event::Manager::s_Instance->IsBlackMaskActive()) {
         hide = true;
     }
-    if (IsPausedTask()) {
-        return;
-    }
-    if (hide) {
-        return;
-    }
-    if (mSurrounded && BattleTask::instance_ != 0) {
-        BattleTask::instance_->SetSurroundEffect(this);
-    }
+    return !IsPausedTask() && !hide;
+}
+
+void CharaTask::DrawOverheadTexts() {
     if (MP::Manager2::instance_ == 0 || MP::Manager2::instance_->IsPlayRunning()) {
         if ((mStatus.mSkillFlags & db::Skill::FLAG_HASTE) == db::Skill::FLAG_HASTE) {
             atn::Vector3 position = GetOverheadPosition();
@@ -4600,6 +4615,13 @@ void CharaTask::DrawRegister() {
                                                   size, size, text, 0xA0FFC040, true, 1, 0.0f, false, 0, 0.0f, 0.0f,
                                                   0xFF000000);
         }
+    }
+}
+
+void CharaTask::DrawOverheadTextsAgain() {
+    const atn::Vector3& camera = atn::RenderManager::instance_->GetCamera().GetPosition();
+    if (IsShownToCamera((camera - mPosition).GetSquareLength()) && HasOverheadTexts()) {
+        DrawOverheadTexts();
     }
 }
 
@@ -8134,7 +8156,7 @@ void CharaTask::SetPlayerTarget(CharaTask* chara, int silent) {
     if (mLockOnTarget != chara) {
         mLockOnTarget = chara;
         if (GameUI::instance_ != 0) {
-            GameUI::instance_->SetPlayerTarget(chara);
+            CoopPlayers::GetUI(this)->SetPlayerTarget(chara);
             if (!silent) {
                 if (chara != 0) {
                     atn::SE::Play(sSoundNames[8], 1.0f, 0, -1);

@@ -25,6 +25,9 @@
 // A gamepad has the buttons of the Classic Controller where they are on it: A is the right button, B
 // the lower one. The triggers are L and R, the shoulder buttons ZL and ZR. With the Nunchuk the lower
 // button is A, and the right button and the right trigger are B.
+//
+// With the setting "coop" the game sees a second controller on channel 1. The settings coop_player1 and coop_player2 say
+// who has which device; the keys are the same for either player.
 
 #include <string>
 #include <vector>
@@ -55,8 +58,14 @@ struct Override {
     float rightStick[2] = {0.0f, 0.0f}; // only on the Classic Controller
 };
 bool isButton(const std::string& name);
-// Held from the next update() on, until this is called again.
-void setOverride(const Override& input);
+// Held from the next update() on, until this is called again. Player 1 is the second one, whose controller is connected
+// from the first call on.
+void setOverride(int player, const Override& input);
+
+// --- The second player, see tns/coop.hpp ---
+
+// What the player (0 or 1) plays with, like "Keyboard" or the name of a gamepad. Empty if it is not connected.
+std::string getDeviceName(int player);
 
 } // namespace input_aurora
 } // namespace tns

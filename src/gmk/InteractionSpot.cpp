@@ -49,7 +49,7 @@ void InteractionSpot::Start() {
 void InteractionSpot::Execute() {
     bool cancel = !IsActive();
     if (!cancel) {
-        cancel = (atn::RenderManager::instance_->GetCamera().GetPosition() - mPosition).GetSquareLength() > 250000.0f;
+        cancel = atn::RenderManager::instance_->GetViewSquareDistance(mPosition) > 250000.0f;
     }
     if (cancel) {
         if (mActionState != 0) {

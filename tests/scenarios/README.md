@@ -37,7 +37,7 @@ material. Keep them in a directory outside of it.
 
 | Step | Meaning |
 | --- | --- |
-| `step` | Lets that many frames pass. `buttons`, `lstick` and `rstick` are held meanwhile. |
+| `step` | Lets that many frames pass. `buttons`, `lstick` and `rstick` are held meanwhile. `player2` is an object with the same three for the second player of `coop`. |
 | `wait_until` | Lets frames pass until all conditions hold. Fails after `timeout_frames` (3600). |
 | `assert` | Fails unless all conditions hold now. |
 | `screenshot` | Saves the game's next picture. With `"golden": true` it is compared with `<goldens>/<scenario>/<screenshot>.png`. `min_ssim` is 0.95 by default. `region` is the part to compare, `[left, top, right, bottom]` from 0 to 1. |
@@ -169,6 +169,8 @@ There is no command for the party. The game has none either: the points and the 
 who comes along, and a changed party would break them.
 
 Buttons: `a b x y plus minus home l r zl zr up down left right`. Sticks are `[x, y]` from -1 to 1, with y up.
+`step` can have `"player2": {"buttons": ["a"], "lstick": [0, 1], "rstick": [0, 0]}` too. The first one, also an empty
+`{}`, connects the controller of the second player; from then on a `step` without it releases their buttons.
 Input adds to that of real controllers. A screenshot is the game's own picture, without the settings
 window. Relative paths are relative to the game's working directory.
 
@@ -178,7 +180,8 @@ window. Relative paths are relative to the game's working directory.
           "title_menu": true, "title_choice": 0, "menu": "title_load", "save_slot": -1, "save_slot_used": false,
           "busy": "title", "task": "", "loading": false, "map": "", "chapter": 0,
           "event": "", "event_name": "", "movie": false, "in_battle": false, "members": [], "cameras": [], "enemies": 0,
-          "nearest_enemy": [], "free_memory": [1024, 8192]}}
+          "nearest_enemy": [], "coop": {"active": false, "members": [1, 0], "skills": [0, 0], "cameras": []},
+          "free_memory": [1024, 8192]}}
 ```
 
 If `ok` is false there is an `error`. An `id` in the request comes back in the reply.
@@ -198,6 +201,7 @@ If `ok` is false there is an `error`. An `id` in the request comes back in the r
 | `members` | The party on the map, the leader first, with `id`, `active`, `position`, `yaw` in degrees, `hp` and `hp_ratio`. Those that are not active wait for the story |
 | `cameras` | Position and target of the camera, 6 numbers; empty while loading |
 | `enemies`, `nearest_enemy` | How many are alive and active, and the position of the nearest one, or `[]` |
+| `coop` | The split screen: whether it is `active`, the ids of the two characters in `members` (0: nobody), their selected `skills`, and `cameras` of the second player like those above |
 | `free_memory` | The largest free piece of MEM1 and of MEM2, in KB |
 
 To add a field, extend `GameState` in `src/tns/test_rpc/test_rpc.hpp`, the state in `test_rpc.cpp` and `getState`

@@ -178,8 +178,12 @@ void D2A_Task::UpdateParts() {
 
 void D2A_Task::DrawParts() {
     using tns::hud::HudAnchor;
-    const float scale = MIN(tns::hud::getScale(), mHudAnchor.mMaxScale);
-    if (mHudAnchor.mType == HudAnchor::NONE || scale == 1.0f) {
+    const float scale = mHudAnchor.mType == HudAnchor::EDGE ? 1.0f : MIN(tns::hud::getScale(), mHudAnchor.mMaxScale);
+    tns::hud::Offset offset = {0.0f, 0.0f};
+    if (mHudAnchor.mType == HudAnchor::FIXED || mHudAnchor.mType == HudAnchor::EDGE) {
+        offset = tns::hud::getEdgeOffset(mHudAnchor.mX, mHudAnchor.mY);
+    }
+    if (mHudAnchor.mType == HudAnchor::NONE || (scale == 1.0f && offset.x == 0.0f && offset.y == 0.0f)) {
         mData.Draw();
         return;
     }
@@ -195,7 +199,8 @@ void D2A_Task::DrawParts() {
     }
     const Matrix3x4 matrix = DrawHelper::instance_->mMatrix;
     const Matrix3x4 textMatrix = DrawHelper::instance_->mTextMatrix;
-    const Matrix3x4 change = TransMatrix(anchor) * (ScaleMatrix(scale, scale, 1.0f) * TransMatrix(anchor * -1.0f));
+    const Vector3 place(anchor.x + offset.x, anchor.y + offset.y, 0.0f);
+    const Matrix3x4 change = TransMatrix(place) * (ScaleMatrix(scale, scale, 1.0f) * TransMatrix(anchor * -1.0f));
     DrawHelper::instance_->mMatrix = matrix * change;
     DrawHelper::instance_->mTextMatrix = textMatrix * change;
     mData.Draw();

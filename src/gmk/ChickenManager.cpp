@@ -98,7 +98,7 @@ void ChickenManager::Unit::Update() {
     matrix.SetTranslation(mPosition.x, mPosition.y, mPosition.z);
     mModel.UpdateLod();
     int calculate = 1;
-    float distanceSq = (atn::RenderManager::instance_->GetCamera().GetPosition() - mPosition).GetSquareLength();
+    float distanceSq = atn::RenderManager::instance_->GetViewSquareDistance(mPosition);
     const atn::RenderConfig* config = atn::RenderConfig::instance_;
     // BUG: mFrameCount is never counted up, as PigeonManager does, so the half rate has no effect.
     if (distanceSq > config->mHalfMotion * config->mHalfMotion) {

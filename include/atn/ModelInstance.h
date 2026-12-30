@@ -54,7 +54,10 @@ public:
             unsigned char mInView : 1;  // LAYER_3D_OBJECT and LAYER_3D_ALPHA. The names of the three are descriptive.
             unsigned char mIsOccluder : 1;  // LAYER_OCCLUSION_CPU, only cleared
             unsigned char mReflectionInView : 1;  // LAYER_REFLECT
-            unsigned char mRest : 5;
+            // As mInView before Prerender looks for what hides it, which it does for each of several pictures: those in
+            // between of the frame rate and both halves of a split screen
+            unsigned char mIsInAnyView : 1;
+            unsigned char mRest : 4;
         };
     };
 

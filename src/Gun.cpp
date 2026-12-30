@@ -1,5 +1,6 @@
 #include "Gun.h"
 
+#include "CoopPlayers.h"
 #include "CharaTask.h"
 #include "CrossbowMenuTask.h"
 #include "Inventory.h"
@@ -37,8 +38,9 @@ void Gun::DrawRegister() {
     }
     int arrowVisible = 1;
     int bananaVisible = 0;
-    if (CrossbowMenuTask::instance_ != 0) {
-        switch (CrossbowMenuTask::instance_->mItemIds[CrossbowMenuTask::instance_->mCursor]) {
+    const CrossbowMenuTask* menu = CoopPlayers::GetCrossbowMenu(mOwner);
+    if (menu != 0) {
+        switch (menu->mItemIds[menu->mCursor]) {
         case ITEM_PRANK_BANANA:
             bananaVisible = Inventory::instance_ != 0 && Inventory::instance_->GetItemNum(ITEM_PRANK_BANANA) > 0;
             arrowVisible = 0;

@@ -9,6 +9,7 @@
 #include "atn/MatrixUtil.h"
 #include "atn/ModelBase.h"
 #include "atn/ModelInstance.h"
+#include "atn/RenderLists.h"
 #include "atn/RenderManager.h"
 #include "atn/Video.h"
 #include "tns/frame_rate.hpp"
@@ -155,22 +156,17 @@ struct MovingShape {
     unsigned int mCount;
 };
 
-struct SavedLists {
-    HostVector<char> mCommands;
-    HostVector<char> mShapeCommands;
-    RenderCommand* mLists[RenderManager::LAYER_NUM];
-    int mListSizes[RenderManager::LAYER_NUM];
-    int mReflectionEnabled;
-    int mHelperLayer;
-    int mEffectDrawGroup;
-};
-
 struct State {
     bool mHasLast = false;
     unsigned int mUpdate = 1;
     Camera mLastCamera;
     Camera mLastDrawCamera;
     float mCameraStep = 0.0f;
+    // The same for the picture of the second player
+    bool mHasLastOther = false;
+    Camera mLastOtherCamera;
+    Camera mLastOtherDrawCamera;
+    float mOtherCameraStep = 0.0f;
     std::unordered_map<const void*, ModelPlace, std::hash<const void*>, std::equal_to<const void*>,
                        tns::HostAllocator<std::pair<const void* const, ModelPlace>>>
         mPlaces;
@@ -179,9 +175,11 @@ struct State {
     ShapeList mLastShapes;
 
     // Of the update that is being drawn
-    SavedLists mSaved;
+    RenderLists mSaved;
     Camera mCamera;
     Camera mDrawCamera;
+    Camera mOtherCamera;
+    Camera mOtherDrawCamera;
     HostVector<Moving> mMoving;
     HostVector<NodePath> mNodes;
     HostVector<Matrix3x4> mCurrent;
@@ -220,6 +218,16 @@ bool IsSameShot(const Camera& last, const Camera& current, float lastStep) {
         up += a.m[i][1] * b.m[i][1];
     }
     return direction > MIN_CAMERA_COS && up > MIN_CAMERA_COS;
+}
+
+// How far the camera came with this update, for the next one.
+float GetCameraStep(bool hasLast, const Camera& last, const Camera& current, float lastStep) {
+    if (!hasLast) {
+        return 0.0f;
+    }
+    return getLastStep(last.GetInverseViewMtx().GetTranslation().GetDistance(
+                           current.GetInverseViewMtx().GetTranslation()),
+                       lastStep, MAX_CAMERA_STEP);
 }
 
 Camera MixCamera(const Camera& a, const Camera& b, float rate) {
@@ -615,7 +623,7 @@ public:
                     continue;
                 }
                 // Everything in this memory is a command
-                AddCommand(layer, static_cast<DrawHelper::DrawCommand*>(command->mRender));
+                AddCommand(layer, command->mViews, static_cast<DrawHelper::DrawCommand*>(command->mRender));
             }
         }
         std::sort(mList.mShapes.begin(), mList.mShapes.end(), [](const Shape& a, const Shape& b) {
@@ -660,9 +668,10 @@ private:
         }
     }
 
-    void AddCommand(int layer, DrawHelper::DrawCommand* command) {
+    void AddCommand(int layer, int views, DrawHelper::DrawCommand* command) {
         KeyMaker key;
         key.AddValue(layer);
+        key.AddValue(views);  // both players have the same displays
         const unsigned int first = static_cast<unsigned int>(mList.mPoints.size());
         if (DrawHelper::ComDrawTexture* texture = dynamic_cast<DrawHelper::ComDrawTexture*>(command)) {
             key.AddValue(1);
@@ -816,43 +825,6 @@ bool HasMovie(const RenderManager* render) {
     return false;
 }
 
-// The buffer has no memory before its first use.
-void SaveBuffer(HostVector<char>& saved, const CommandBuffer& buffer) {
-    if (buffer.GetUsed() != 0) {
-        saved.assign(buffer.GetData(), buffer.GetData() + buffer.GetUsed());
-    } else {
-        saved.clear();
-    }
-}
-
-void SaveLists(State& state, const RenderManager* render) {
-    SavedLists& saved = state.mSaved;
-    SaveBuffer(saved.mCommands, render->mCommands);
-    SaveBuffer(saved.mShapeCommands, DrawHelper::instance_->mCommands);
-    memcpy(saved.mLists, render->mLists, sizeof(saved.mLists));
-    memcpy(saved.mListSizes, render->mListSizes, sizeof(saved.mListSizes));
-    saved.mReflectionEnabled = render->mReflectionEnabled;
-    saved.mHelperLayer = DrawHelper::instance_->mLayer;
-    saved.mEffectDrawGroup = EffectManager::instance_ != 0 ? EffectManager::instance_->mDrawGroup : 0;
-}
-
-void RestoreLists(State& state, RenderManager* render) {
-    SavedLists& saved = state.mSaved;
-    // The textures that are put together for the update are ready now
-    saved.mLists[RenderManager::LAYER_COMPOSITE] = 0;
-    saved.mListSizes[RenderManager::LAYER_COMPOSITE] = 0;
-    render->mCommands.Restore(saved.mCommands.data(), static_cast<int>(saved.mCommands.size()));
-    DrawHelper::instance_->mCommands.Restore(saved.mShapeCommands.data(),
-                                             static_cast<int>(saved.mShapeCommands.size()));
-    memcpy(render->mLists, saved.mLists, sizeof(saved.mLists));
-    memcpy(render->mListSizes, saved.mListSizes, sizeof(saved.mListSizes));
-    render->mReflectionEnabled = saved.mReflectionEnabled;
-    DrawHelper::instance_->mLayer = saved.mHelperLayer;
-    if (EffectManager::instance_ != 0) {
-        EffectManager::instance_->mDrawGroup = saved.mEffectDrawGroup;
-    }
-}
-
 }  // namespace
 
 bool PictureMotion::Begin(RenderManager* render) {
@@ -868,12 +840,17 @@ bool PictureMotion::Begin(RenderManager* render) {
     // A copy of the picture that the game asks for is one of the update itself
     if (!state.mHasLast || !render->mResolveCommands.empty() ||
         (HomeButtonMenu::instance_ != 0 && HomeButtonMenu::instance_->IsOpen()) ||
-        !IsSameShot(state.mLastCamera, render->mCamera, state.mCameraStep) || HasMovie(render)) {
+        state.mHasLastOther != render->mIsSplit ||
+        !IsSameShot(state.mLastCamera, render->mCamera, state.mCameraStep) ||
+        (render->mIsSplit && !IsSameShot(state.mLastOtherCamera, render->mOtherCamera, state.mOtherCameraStep)) ||
+        HasMovie(render)) {
         return false;
     }
     state.mCamera = render->mCamera;
     state.mDrawCamera = render->mDrawCamera;
-    SaveLists(state, render);
+    state.mOtherCamera = render->mOtherCamera;
+    state.mOtherDrawCamera = render->mOtherDrawCamera;
+    state.mSaved.Save(render);
     ForEachModel(render, [&](ModelBase* model, ModelInstance* instance) { CollectModel(state, model, instance); });
     state.mMixed.resize(state.mCurrent.size());
     CollectParticles(state);
@@ -884,6 +861,9 @@ bool PictureMotion::Begin(RenderManager* render) {
 void PictureMotion::Apply(RenderManager* render, float rate) {
     State& state = GetState();
     render->SetCamera(MixCamera(state.mLastCamera, state.mCamera, rate));
+    if (render->mIsSplit) {
+        render->SetOtherCamera(MixCamera(state.mLastOtherCamera, state.mOtherCamera, rate));
+    }
     for (const Moving& moving : state.mMoving) {
         ApplyModel(state, moving, rate);
     }
@@ -899,13 +879,15 @@ void PictureMotion::Restore(RenderManager* render) {
     State& state = GetState();
     render->mCamera = state.mCamera;
     render->mDrawCamera = state.mDrawCamera;
+    render->mOtherCamera = state.mOtherCamera;
+    render->mOtherDrawCamera = state.mOtherDrawCamera;
     for (const Moving& moving : state.mMoving) {
         RestoreModel(state, moving);
     }
     for (const MovingParticle& moving : state.mMovingParticles) {
         RestoreParticle(state, moving);
     }
-    RestoreLists(state, render);  // with the shapes
+    state.mSaved.Restore(render);  // with the shapes
 }
 
 void PictureMotion::Record(RenderManager* render) {
@@ -920,13 +902,14 @@ void PictureMotion::Record(RenderManager* render) {
     RecordParticles(state);
     state.mLastShapes.Clear();
     ShapeCollector(state.mLastShapes, 0).Collect(render);
-    state.mCameraStep =
-        state.mHasLast ? getLastStep(state.mLastCamera.GetInverseViewMtx().GetTranslation().GetDistance(
-                                         render->mCamera.GetInverseViewMtx().GetTranslation()),
-                                     state.mCameraStep, MAX_CAMERA_STEP)
-                       : 0.0f;
+    state.mCameraStep = GetCameraStep(state.mHasLast, state.mLastCamera, render->mCamera, state.mCameraStep);
+    state.mOtherCameraStep = GetCameraStep(state.mHasLastOther && render->mIsSplit, state.mLastOtherCamera,
+                                           render->mOtherCamera, state.mOtherCameraStep);
     state.mLastCamera = render->mCamera;
     state.mLastDrawCamera = render->mDrawCamera;
+    state.mHasLastOther = render->mIsSplit;
+    state.mLastOtherCamera = render->mOtherCamera;
+    state.mLastOtherDrawCamera = render->mOtherDrawCamera;
     state.mHasLast = true;
     state.mUpdate++;
 }
@@ -941,12 +924,14 @@ void PictureMotion::Clear() {
 
 bool PictureMotion::WasInView(const Sphere& sphere) {
     const State& state = GetState();
-    return state.mHasLast && state.mLastDrawCamera.GetFrustum().IsInside(sphere);
+    return (state.mHasLast && state.mLastDrawCamera.GetFrustum().IsInside(sphere)) ||
+           (state.mHasLastOther && state.mLastOtherDrawCamera.GetFrustum().IsInside(sphere));
 }
 
 bool PictureMotion::WasInView(const AABB& box) {
     const State& state = GetState();
-    return state.mHasLast && state.mLastDrawCamera.GetFrustum().IsVisible(box);
+    return (state.mHasLast && state.mLastDrawCamera.GetFrustum().IsVisible(box)) ||
+           (state.mHasLastOther && state.mLastOtherDrawCamera.GetFrustum().IsVisible(box));
 }
 
 }  // namespace atn

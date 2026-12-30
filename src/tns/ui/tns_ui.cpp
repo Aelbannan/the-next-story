@@ -10,6 +10,7 @@
 #include "../../../include/tns/graphics_presets.hpp"
 #include "../../../include/tns/net_status.hpp"
 #include "../gfx_aurora/aurora_host.hpp"
+#include "../gfx_aurora/input_aurora.hpp"
 #include "../gfx_aurora/screenshot.hpp"
 #include "../recording/recorder.hpp"
 #include "../update/update_checker.hpp"
@@ -37,6 +38,7 @@
 #include <vector>
 
 namespace host = tns::aurora_host;
+namespace input_aurora = tns::input_aurora;
 
 namespace tns {
 namespace ui {
@@ -578,6 +580,10 @@ constexpr Choice kRecordingHeights[] = {{"720p", "720"}, {"1080p", "1080"}, {"14
 constexpr Choice kRecordingQualities[] = {{"Normal", "normal"}, {"High", "high"}};
 constexpr Choice kMultiplayerModes[] = {{"Off (Vanilla)", "off"}, {"Local Network", "lan"}, {"Direct", "direct"},
                                            {"WFC Server", "wfc"}, {"Wiimmfi", "wiimmfi"}};
+constexpr Choice kCoopLayouts[] = {
+    {"Off (Vanilla)", "off"}, {"Side by Side", "left_right"}, {"Top / Bottom", "top_bottom"}};
+constexpr Choice kCoopDevices[] = {
+    {"Automatic", "auto"}, {"Keyboard", "keyboard"}, {"Gamepad 1", "gamepad1"}, {"Gamepad 2", "gamepad2"}};
 constexpr Choice kCorners[] = {{"Off", "off"},
                                {"Top Left", "top-left"},
                                {"Top Right", "top-right"},
@@ -873,6 +879,40 @@ void drawRecording(const config::Config& c) {
                  "recordings", kDim);
 }
 
+void drawCoop(const config::Config& c) {
+    const bool isOff = c.coop == config::Coop::Off;
+    heading("Split Screen");
+    cycleRow("Story Co-op",
+             "Player 2 plays an ally in the story, with a camera and displays of their own. The screen is split while an "
+             "ally is there to play. Menus, events and dialogues have the whole screen, and Player 1 controls them.",
+             "coop", kCoopLayouts, static_cast<int>(c.coop));
+
+    heading("Controllers");
+    cycleRow("Player 1",
+             "Automatic: the keyboard, and the first of two gamepads.",
+             "coop_player1", kCoopDevices, static_cast<int>(c.coopPlayer1), isOff);
+    cycleRow("Player 2",
+             "Automatic: the gamepad, or the second of two. A device that the other player has is not taken away.",
+             "coop_player2", kCoopDevices, static_cast<int>(c.coopPlayer2), isOff);
+
+    heading("Status");
+    for (int i = 0; i < 2; i++) {
+        const std::string device = input_aurora::getDeviceName(i);
+        infoValueRow(i == 0 ? "coop_device1" : "coop_device2", i == 0 ? "Player 1 plays with" : "Player 2 plays with",
+                     "The keys are the same for both players, see the tab Input.",
+                     isOff ? "Off" : device.empty() ? "Not connected" : device.c_str(),
+                     isOff || device.empty() ? kDim : kText);
+    }
+
+    heading("Controls of Both Players");
+    infoValueRow("coop_member", "Next Ally",
+                 "Takes another member of the party. Whom the other player has is always left out.",
+                 "D-pad Right / Right arrow");
+    infoValueRow("coop_skill", "Next Skill",
+                 "Which skill or magic circle the charge casts. With a crossbow it is still the first bolt.",
+                 "D-pad Left / Left arrow");
+}
+
 void drawMultiplayer(const config::Config& c) {
     using State = net::NetStatus::State;
     heading("Connection");
@@ -1016,6 +1056,7 @@ constexpr TabDef kTabs[] = {
     {"Input", &drawInput},
     {"Audio", &drawAudio},
     {"Recording", &drawRecording},
+    {"Co-op", &drawCoop},
     {"Multiplayer", &drawMultiplayer},
     {"Actions", &drawActions},
     {"About", &drawAbout},

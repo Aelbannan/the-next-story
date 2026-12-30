@@ -14,6 +14,7 @@ SystemProfiler* gSystemProfiler;
 
 int main(int argc, char** argv) {
     tns_tests::testConfig();
+    tns_tests::testCoop();
     tns_tests::testDrawDistance();
     tns_tests::testFrameRate();
     tns_tests::testGraphicsPresets();

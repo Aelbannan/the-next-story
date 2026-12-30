@@ -156,10 +156,12 @@ void MiniMapTask::Draw() {
     // hud_scale: the upper right corner stays
     const float hudScale = tns::hud::getScale();
     const atn::Matrix3x4 drawMatrix = atn::DrawHelper::instance_->mMatrix;
-    if (hudScale != 1.0f) {
+    const tns::hud::Offset offset = tns::hud::getEdgeOffset(mParam.mX + mParam.mWidth, mParam.mY);
+    if (hudScale != 1.0f || offset.x != 0.0f || offset.y != 0.0f) {
         const atn::Vector3 corner(mParam.mX + mParam.mWidth, mParam.mY, 0.0f);
+        const atn::Vector3 place(corner.x + offset.x, corner.y + offset.y, 0.0f);
         atn::DrawHelper::instance_->mMatrix =
-            drawMatrix * (atn::TransMatrix(corner) *
+            drawMatrix * (atn::TransMatrix(place) *
                           (atn::ScaleMatrix(hudScale, hudScale, 1.0f) * atn::TransMatrix(corner * -1.0f)));
     }
 
@@ -220,9 +222,7 @@ void MiniMapTask::Draw() {
         }
     }
 
-    if (hudScale != 1.0f) {
-        atn::DrawHelper::instance_->mMatrix = drawMatrix;
-    }
+    atn::DrawHelper::instance_->mMatrix = drawMatrix;
 
     mCamera.SetProjection(atn::Camera::CAM_PROJECTION_ORTHO);
     mCamera.SetPosition(position.x, 100.0f, position.z);
@@ -472,6 +472,9 @@ void MiniMapTask::Render(atn::RenderManager* render) {
     if (tns::hud::getScale() != 1.0f) {
         rect = tns::hud::scaleRect(rect, mParam.mX + mParam.mWidth, mParam.mY, tns::hud::getScale()); // as in Draw
     }
+    const tns::hud::Offset offset = tns::hud::getEdgeOffset(mParam.mX + mParam.mWidth, mParam.mY);
+    rect.x += offset.x;
+    rect.y += offset.y;
     vertices[0].Set(atn::Vector3(rect.x, rect.y, 0.0f), 0xFFFFFFFF, atn::Vector4(min, min, 0.0f, 0.0f));
     vertices[1].Set(atn::Vector3(rect.x + rect.width, rect.y, 0.0f), 0xFFFFFFFF,
                     atn::Vector4(max, min, 1.0f, 0.0f));

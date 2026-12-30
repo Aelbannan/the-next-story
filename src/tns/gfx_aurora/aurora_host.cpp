@@ -2,6 +2,7 @@
 
 #include "aurora_host.hpp"
 #include "../../../include/tns/config.hpp"
+#include "../../../include/tns/coop.hpp"
 #include "../audio/audio_output.hpp"
 #include "ambient_occlusion.hpp"
 #include "aurora_abi.hpp"
@@ -264,8 +265,9 @@ constexpr Rect kFullRect = {0.0f, 0.0f, 1.0f, 1.0f};
 // The uniforms of the shader
 struct BlitUniforms {
     Rect rect;
-    float opaque; // 1: black around the rectangle, and no transparency in it
-    float padding[3];
+    float opaque; // 1: no transparency in the rectangle
+    float border; // 1: black around it
+    float padding[2];
 };
 
 // Draws `source` into a rectangle. The render thread does it later, with what is in s_blits.
@@ -281,8 +283,9 @@ struct UiImage {
     wgpu::Texture texture;
 };
 
-// Rings. The render thread is at most two frames behind, with up to three blits in each.
-std::array<Blit, 16> s_blits;
+// Rings. The render thread is at most two frames behind, with up to three blits in each, and two more for each picture
+// of a split screen, of which "frame_rate" shows some in the same frame.
+std::array<Blit, 64> s_blits;
 uint32_t s_nextBlit = 0;
 std::array<std::unique_ptr<UiImage>, 4> s_uiImages;
 uint32_t s_nextUiImage = 0;
@@ -298,7 +301,7 @@ struct BlitPipeline {
 } s_blitPipeline;
 
 constexpr const char* kBlitShader = R"(
-struct Uniforms { rect: vec4f, opaque: f32 }
+struct Uniforms { rect: vec4f, opaque: f32, border: f32 }
 @group(0) @binding(0) var<uniform> u: Uniforms;
 @group(0) @binding(1) var source: texture_2d<f32>;
 @group(0) @binding(2) var linear: sampler;
@@ -315,7 +318,7 @@ struct Vertex { @builtin(position) position: vec4f, @location(0) uv: vec2f }
     let color = textureSampleLevel(source, linear, uv, 0.0);
     let inside = all(uv >= vec2f(0.0)) && all(uv <= vec2f(1.0));
     return vec4f(select(vec3f(0.0), color.rgb, inside),
-                 max(u.opaque, select(0.0, color.a, inside)));
+                 select(u.border, max(u.opaque, color.a), inside));
 }
 )";
 
@@ -360,8 +363,8 @@ void drawBlit(const gfx::DrawContext& context, const wgpu::RenderPassEncoder& pa
     pass.Draw(3);
 }
 
-void blit(const wgpu::TextureView& source, const Rect& rect, bool opaque) {
-    const BlitUniforms uniforms = {rect, opaque ? 1.0f : 0.0f, {}};
+void blit(const wgpu::TextureView& source, const Rect& rect, bool opaque, bool border) {
+    const BlitUniforms uniforms = {rect, opaque ? 1.0f : 0.0f, border ? 1.0f : 0.0f, {}};
     const uint32_t index = s_nextBlit++ % s_blits.size();
     s_blits[index] = {source, gfx::push_uniform(reinterpret_cast<const uint8_t*>(&uniforms),
                                                 sizeof(uniforms))};
@@ -435,7 +438,7 @@ bool blitUi() {
     if (!gfx::push_encoder_task(s_uiImageTask, &index, sizeof(index))) {
         return false;
     }
-    blit(view, kFullRect, false);
+    blit(view, kFullRect, false, false);
     return true;
 }
 
@@ -759,7 +762,7 @@ void copyDisplay(void* xfb, bool clear) {
         video_capture::capture(picture.color, size.width, size.height, false);
     }
     if (rect && picture.color != nullptr) {
-        blit(picture.color, *rect, true);
+        blit(picture.color, *rect, true, true);
     }
     screenshot::captureRequested(s_frame);
 #ifdef TNS_HAS_TEST_RPC
@@ -776,7 +779,7 @@ void copyDisplay(void* xfb, bool clear) {
     }
 
     if (!clear && picture.color != nullptr) {
-        blit(picture.color, kFullRect, true); // the game goes on drawing on it
+        blit(picture.color, kFullRect, true, true); // the game goes on drawing on it
     }
 }
 
@@ -835,6 +838,29 @@ void antiAlias(const View& view) {
 }
 
 void finishPicture(const View& view) { picture_finish::draw(normalizeView(view)); }
+
+void finishView(int player) {
+    static gfx::ResolvedTargets s_first; // of the same frame
+    const config::Coop split = config::getSplit();
+    const auto getRect = [split](int index) {
+        const coop::Area area = coop::getArea(split, index);
+        return Rect{area.x, area.y, area.width, area.height};
+    };
+    GXFlush();
+    gfx::ResolvedTargets picture;
+    if (!gfx::resolve_pass({}, picture)) {
+        picture = {};
+    }
+    if (player == 0) {
+        s_first = picture;
+        return;
+    }
+    if (s_first.color != nullptr && picture.color != nullptr) {
+        blit(s_first.color, getRect(0), true, true);
+        blit(picture.color, getRect(1), true, false);
+    }
+    s_first = {};
+}
 
 void setSmoothLighting(bool smooth) {
     static uint8_t s_lightOptions = 0; // Aurora's default

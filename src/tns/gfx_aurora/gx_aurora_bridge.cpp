@@ -210,6 +210,7 @@ static const bool s_hasEffects = [] {
     atn::gHostAntiAlias = antiAlias;
     atn::gHostFinishPicture = finishPicture;
     atn::gHostSetSmoothLighting = host::setSmoothLighting;
+    atn::gHostFinishView = host::finishView;
     return true;
 }();
 

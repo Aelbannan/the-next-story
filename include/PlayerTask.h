@@ -14,6 +14,7 @@ class PlayerTask : public BattleCharaTask {
 public:
     PlayerTask(atn::Task* parent, int type, int charaId);  // 0x8054A530
     virtual ~PlayerTask();                                 // slot 0, 0x8054A5C8
+    virtual void Execute();                                // inherited in the game; for CoopPlayers
     // Added after the slots of BattleCharaTask. EnemyTask adds a slot of its own at the same place
     // (0x80180594); GameScene::CountLookTargets adds up the results of one list, 0x8036DDD4 tests for zero.
     virtual int IsLookTarget() { return 0; }               // slot 59, 0x8036545C, name descriptive

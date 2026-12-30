@@ -1,5 +1,6 @@
 #include "PlayerTask.h"
 
+#include "CoopPlayers.h"
 #include "FriendArganan.h"
 #include "MemoryTag.h"
 #include "PlayerManager.h"
@@ -24,9 +25,16 @@ PlayerTask::PlayerTask(atn::Task* parent, int type, int charaId) : BattleCharaTa
 }
 
 PlayerTask::~PlayerTask() {
+    CoopPlayers::Forget(this);
     if (PlayerManager::instance_ != 0) {
         PlayerManager::instance_->RemoveChara(this);
     }
+}
+
+void PlayerTask::Execute() {
+    CoopPlayers::Execution execution(this);
+    CoopPlayers::Scope scope(this == CoopPlayers::GetPlayer(CoopPlayers::PLAYER_SECOND));
+    ExecuteChara();
 }
 
 void PlayerTask::LinkTail(PlayerTask* task) {

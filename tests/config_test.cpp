@@ -57,6 +57,7 @@ bool isEqual(const Config& a, const Config& b) {
            a.frameRate == b.frameRate && a.recordingHeight == b.recordingHeight &&
            a.recordingQuality == b.recordingQuality && a.checkForUpdates == b.checkForUpdates &&
            a.windowWidth == b.windowWidth && a.windowHeight == b.windowHeight &&
+           a.coop == b.coop && a.coopPlayer1 == b.coopPlayer1 && a.coopPlayer2 == b.coopPlayer2 &&
            a.fpsOverlay == b.fpsOverlay && a.asyncShaders == b.asyncShaders &&
            a.hudScale == b.hudScale && a.texturePacks == b.texturePacks &&
            a.texturePackDir == b.texturePackDir && a.buttonPrompts == b.buttonPrompts &&
@@ -85,6 +86,9 @@ Config makeUnusual() {
     config.aspect = AspectMode::Ultrawide;
     config.vsync = false;
     config.frameRate = tns::config::FrameRate::Uncapped;
+    config.coop = Coop::TopBottom;
+    config.coopPlayer1 = CoopDevice::Gamepad2;
+    config.coopPlayer2 = CoopDevice::Keyboard;
     config.recordingHeight = 1440;
     config.recordingQuality = RecordingQuality::High;
     config.checkForUpdates = true;
@@ -483,6 +487,11 @@ void testGraphicsSettings() {
 
     CHECK(getDrawBufferScale(Config()) == 1);
     CHECK(getDrawBufferScale(wanted) > 1);
+    Config split;
+    split.coop = Coop::LeftRight;
+    CHECK(getDrawBufferScale(split) == 2);
+    split.coop = Coop::TopBottom;
+    CHECK(getDrawBufferScale(split) == 2);
 }
 
 void testMultiplayerSettings() {
@@ -545,6 +554,42 @@ void testMultiplayerSettings() {
     CHECK(getMultiplayer().mode == MultiplayerMode::Lan && getMultiplayer().port == 2000);
     set(Config());
     CHECK(getMultiplayer().mode == MultiplayerMode::Off);
+}
+
+void testCoopSettings() {
+    CHECK(Config().coop == Coop::Off);
+    CHECK(readIni("coop = left_right").coop == Coop::LeftRight);
+    CHECK(readIni("coop = Horizontal").coop == Coop::LeftRight);
+    CHECK(readIni("coop = top_bottom").coop == Coop::TopBottom);
+    CHECK(readIni("coop = vertical").coop == Coop::TopBottom);
+    CHECK(readIni("coop = vertical\ncoop = off").coop == Coop::Off);
+    CHECK(readIni("coop = 3", 1).coop == Coop::Off);
+    CHECK(readIni("coop_player1 = gamepad2").coopPlayer1 == CoopDevice::Gamepad2);
+    CHECK(readIni("coop_player2 = keyboard").coopPlayer2 == CoopDevice::Keyboard);
+    CHECK(readIni("coop_player2 = gamepad3", 1).coopPlayer2 == CoopDevice::Auto);
+
+    Config wanted;
+    wanted.coop = Coop::TopBottom;
+    wanted.coopPlayer1 = CoopDevice::Gamepad1;
+    wanted.coopPlayer2 = CoopDevice::Gamepad2;
+    CHECK(isEqual(readIni(toIni(wanted)), wanted));
+
+    // The command line wins over the environment
+    Warnings warnings;
+    gVariables = {{"TNS_COOP", "top_bottom"}, {"TNS_COOP_PLAYER1", "gamepad1"}, {"TNS_COOP_PLAYER2", "gamepad2"}};
+    CHECK(isEqual(load("", {}, lookUp, warnings), wanted));
+    wanted.coop = Coop::LeftRight;
+    wanted.coopPlayer2 = CoopDevice::Keyboard;
+    CHECK(isEqual(load("", parse("--coop", "left_right", "--coop-player2=keyboard"), lookUp, warnings), wanted));
+    gVariables.clear();
+    CHECK(warnings.empty());
+    CHECK(!parse("--coop", "three").error.empty());
+
+    set(wanted);
+    CHECK(getCoop() == Coop::LeftRight);
+    CHECK(getSplit() == Coop::Off); // not before the second player joins
+    set(Config());
+    CHECK(getCoop() == Coop::Off);
 }
 
 void testCommandLine() {
@@ -614,7 +659,7 @@ void testCommandLine() {
                                "--no-per-pixel-lighting", "--lod-distance", "--draw-distance", "--glow",
                                "--sharpening", "--picture-brightness", "--picture-contrast",
                                "--picture-saturation", "--check-for-updates", "--no-check-for-updates",
-                               "--mp-mode", "--mp-host", "--mp-port",
+                               "--mp-mode", "--mp-host", "--mp-port", "--coop", "--coop-player1", "--coop-player2",
                                "--version", "--help",
                                "-h"}) {
         CHECK(std::strstr(getHelpText(), option) != nullptr);
@@ -706,7 +751,7 @@ void testList() {
     const Config unusual = makeUnusual();
     Config copy;
     const auto settings = listSettings(unusual);
-    CHECK(settings.size() == 38);
+    CHECK(settings.size() == 41);
     for (const auto& [key, value] : settings) {
         CHECK(applySetting(copy, key, value) == Applied::Yes);
     }
@@ -871,6 +916,7 @@ void tns_tests::testConfig() {
     testPresentationSettings();
     testGraphicsSettings();
     testMultiplayerSettings();
+    testCoopSettings();
     testCommandLine();
     testPrecedence();
     testFile();

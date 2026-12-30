@@ -1,5 +1,7 @@
 #include "atn/Task.h"
 
+#include "atn/RenderManager.h"
+
 namespace atn {
 
 // 0x8087EFF0, set by DeleteTask() so that DestroyDeletedRoot() searches the tree for tasks to delete.
@@ -171,18 +173,31 @@ void Task::DrawRoot() {
     DrawChildren();
 }
 
+void Task::DrawTree() {
+    if (mFlags & (TASK_FLAG_DELETE | TASK_FLAG_FREEZE)) {
+        return;
+    }
+    if ((mFlags & (TASK_FLAG_QUERIED | TASK_FLAG_EXECUTED)) == (TASK_FLAG_QUERIED | TASK_FLAG_EXECUTED)) {
+        Draw();
+    }
+    if (!(mFlags & (TASK_FLAG_DELETE | TASK_FLAG_FREEZE))) {
+        DrawChildren();
+    }
+}
+
 void Task::DrawChildren() {
     Task* task = GetFirstChild();
     if (task != 0) {
         do {
-            if (!(task->mFlags & (TASK_FLAG_DELETE | TASK_FLAG_FREEZE))) {
-                if ((task->mFlags & (TASK_FLAG_QUERIED | TASK_FLAG_EXECUTED)) == (TASK_FLAG_QUERIED |
-                                                                                  TASK_FLAG_EXECUTED)) {
-                    task->Draw();
+            const unsigned int views = task->mFlags & TASK_FLAG_VIEWS;
+            if (views != TASK_FLAG_VIEW_SECOND) {
+                int& ownViews = RenderManager::instance_->mOwnViews;
+                const int parentViews = ownViews;
+                if (views != 0) {
+                    ownViews = (views & TASK_FLAG_VIEW_SECOND) != 0 ? RenderManager::VIEW_BOTH : RenderManager::VIEW_FIRST;
                 }
-                if (!(task->mFlags & (TASK_FLAG_DELETE | TASK_FLAG_FREEZE))) {
-                    task->DrawChildren();
-                }
+                task->DrawTree();
+                ownViews = parentViews;
             }
             task = task->GetNextSibling();
         } while (task != 0);

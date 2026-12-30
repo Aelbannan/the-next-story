@@ -313,6 +313,7 @@ add_executable(tns_tests EXCLUDE_FROM_ALL
     tests/main.cpp
     tests/button_glyphs_test.cpp
     tests/config_test.cpp
+    tests/coop_test.cpp
     tests/draw_distance_test.cpp
     tests/frame_rate_test.cpp
     tests/graphics_presets_test.cpp

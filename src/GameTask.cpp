@@ -6,6 +6,7 @@
 #include <string.h>
 
 
+#include "CoopPlayers.h"
 #include "AIManager.h"
 #include "ApplySkill.h"
 #include "ArenaTask.h"
@@ -459,6 +460,13 @@ GameTask::GameTask(atn::Task* parent, const Option& option)
     mFadeColor = atn::FadeColor::SetTask(this, 10, 0xFF000000, 0);
     mFadeCapture = atn::FadeCapture::SetTask(this, 30, 0xFFFFFFFF, 0xFF000000, 0);
     mActionCamera.mGameCamera = &mCamera;
+    // Whose half of a split screen has them (CoopPlayers)
+    GameUI::instance_->SetViews(TASK_FLAG_VIEW_FIRST);
+    CrossbowMenuTask::instance_->SetViews(TASK_FLAG_VIEW_FIRST);
+    BattleResult::instance_->SetViews(TASK_FLAG_VIEWS);
+    MenuCommonTask::instance_->SetViews(TASK_FLAG_VIEWS);
+    mFadeColor->SetViews(TASK_FLAG_VIEWS);
+    mFadeCapture->SetViews(TASK_FLAG_VIEWS);
     mFadeColor->mTime = 0;
     mFadeColor->mStart = 0;
     mFadeColor->mDuration = 1;
@@ -501,6 +509,7 @@ GameTask::GameTask(atn::Task* parent, const Option& option)
 
 // 0x80366454
 GameTask::~GameTask() {
+    CoopPlayers::Leave();
     instance_ = 0;
     if (mGamePauseTask != 0) {
         mGamePauseTask->DeleteTask();
@@ -1081,6 +1090,7 @@ void GameTask::Execute() {
                 BattleTask::instance_->ReleaseBattleResource();
                 PopupTask::instance_->DeleteLayouts();
                 GameUI::instance_->ReleaseBattleLayouts();
+                CoopPlayers::ReleaseBattleLayouts();
             }
             GameUI::instance_->ClearAll();
             GameUI::instance_->SetTaskPause(1);
@@ -1520,6 +1530,7 @@ void GameTask::Execute() {
                 }
             }
         }
+        CoopPlayers::UpdateSecond();
         mActionCamera.Update();
         break;
     case STATE_GAME_OVER:
@@ -1798,6 +1809,32 @@ inline void GameTask::DrawBattleViewButton(GameUI* ui, int type) {
     }
 }
 
+void GameTask::UpdatePlayerUI() {
+    if (CrossbowMenuTask::instance_->IsFreezeTask()) {
+        CrossbowMenuTask::instance_->Open();
+    }
+    CrossbowMenuTask::instance_->FreezeTask();
+    PlayerTask* player = PlayerManager::instance_->GetCharaTop();
+    if (mState == STATE_PLAY && mCamera.mMode != GameCamera::MODE_BIRD_VIEW &&
+        mCamera.mMode != GameCamera::MODE_CHANT) {
+        if ((player->mMainArms != 0 && player->mMainArms->GetCategory() == ArmsParam::CATEGORY_CROSSBOW) ||
+            (player->mCrouch &&
+             (player->GetCharaId() == db::CHARA_ID_MP_ZANGURG || player->GetCharaId() == db::CHARA_ID_MP_BERITH))) {
+            CrossbowMenuTask::instance_->MeltTask();
+        }
+    }
+    GameUI::instance_->UpdateScreen();
+    GameUI::instance_->UpdateBattleLayouts();
+}
+
+void GameTask::DrawPlayerUI() {
+    UpdatePlayerUI();
+    if (mCamera.mMode == GameCamera::MODE_SHOOT || mCamera.mMode == GameCamera::MODE_CROUCH) {
+        PlayerManager::instance_->GetCharaTop()->DrawReticle();
+    }
+    GameUI::instance_->UpdateTacViewCursor(0, 0);
+}
+
 // 0x8036B7F4
 void GameTask::Draw() {
     if (Config::instance_->GetDrawGameInfo() != 0) {
@@ -1886,21 +1923,7 @@ void GameTask::Draw() {
         mFadeCapture->CaptureScreen();
         mFadeCaptureLayer = -1;
     }
-    if (CrossbowMenuTask::instance_->IsFreezeTask()) {
-        CrossbowMenuTask::instance_->Open();
-    }
-    CrossbowMenuTask::instance_->FreezeTask();
-    PlayerTask* player = PlayerManager::instance_->GetCharaTop();
-    if (mState == STATE_PLAY && mCamera.mMode != GameCamera::MODE_BIRD_VIEW &&
-        mCamera.mMode != GameCamera::MODE_CHANT) {
-        if ((player->mMainArms != 0 && player->mMainArms->GetCategory() == ArmsParam::CATEGORY_CROSSBOW) ||
-            (player->mCrouch &&
-             (player->GetCharaId() == db::CHARA_ID_MP_ZANGURG || player->GetCharaId() == db::CHARA_ID_MP_BERITH))) {
-            CrossbowMenuTask::instance_->MeltTask();
-        }
-    }
-    GameUI::instance_->UpdateScreen();
-    GameUI::instance_->UpdateBattleLayouts();
+    UpdatePlayerUI();
 
     int type = SetConfig::instance_->GetSwingReplay();
     bool showIcon = false;
@@ -2551,6 +2574,9 @@ bool GameTask::CanOpenMenu() {
 
 // 0x8036E430
 void GameTask::OpenFieldMenu(int page, int pageParam) {
+    if (CoopPlayers::IsSecondTurn()) {
+        return;
+    }
     mFadeCapture->mLayer = atn::RenderManager::LAYER_2D_OBJECT;
     mFadeCapture->CaptureScreen();
     mOpenMenuRequest = 1;
@@ -2719,6 +2745,7 @@ void GameTask::CloseLibrary() {
 
 // 0x8036EA6C
 void GameTask::PauseGame(int state) {
+    CoopPlayers::Leave();
     mPrevState = mState;
     mState = state;
     switch (state) {
@@ -2924,6 +2951,7 @@ inline void GameTask::ShowLearnedSkill(PlayerTask* player, int no) {
 // 0x8036F268
 void GameTask::ChangeMap(int mapType, int mapId, int mapSubId, int pointId, int arg5, GameSaveData* saveData,
                          int fadeLayer, int unused) {
+    CoopPlayers::Leave();
     if (saveData == 0) {
         mPlayerStatusSave->Save();
     }
@@ -3094,6 +3122,7 @@ void GameTask::ChangeMap(int mapType, int mapId, int mapSubId, int pointId, int 
 
 // 0x8036FB4C
 void GameTask::StartWarp(int pointId) {
+    CoopPlayers::Leave();
     mState = STATE_WARP;
     mScene->mEventScript->SetTaskPause(1);
     PlayerManager::instance_->SetTaskPause(1);
@@ -3445,6 +3474,7 @@ void GameTask::RequestGameOver() {
 
 // 0x80370CD0
 void GameTask::StartGameOver() {
+    CoopPlayers::Leave();
     if (GameBgm::instance_ != 0) {
         GameBgm::instance_->ChangeBgm(0, 0.0f, 30, 1, 0);
     }
@@ -3578,6 +3608,7 @@ void GameTask::SetGamePausePlayer(PlayerTask* player) {
 
 // 0x80371334
 void GameTask::StartEvent() {
+    CoopPlayers::Leave();
     mState = STATE_EVENT;
     GameUI::instance_->GetMessageWindow()->Close(1);
     GameUI::instance_->GetTextMessageWindow()->Close(1);
@@ -3664,6 +3695,7 @@ void GameTask::ClearEventTime() {
 
 // 0x80371790
 void GameTask::StartLevelUpView() {
+    CoopPlayers::Leave();
     const atn::static_vector<Inventory::CharaExpData, 8>& levelUps = Inventory::instance_->mMemberExps;
     int count = 0;
     CharaTask* first = 0;
@@ -3994,6 +4026,7 @@ static void EndBattleView(GameUI* ui) {
 
 // 0x803731E8
 void GameTask::StartReplay() {
+    CoopPlayers::Leave();
     mState = STATE_REPLAY;
     mReplayFrame = 88;
     mReplayReadyTime = 15;
@@ -4200,6 +4233,10 @@ void GameTask::ForceReplay() {
 
 // 0x80373FC4
 void GameTask::OpenBattleView() {
+    if (CoopPlayers::IsSecondTurn()) {
+        return;  // the commands are for the whole party
+    }
+    CoopPlayers::Leave();
     mState = STATE_BATTLE_VIEW;
     mBattleViewButtonTime = 2;
     mActionCamera.mIsBirdView = 1;
@@ -4300,6 +4337,7 @@ void GameTask::CloseBattleView() {
 
 // 0x80374710
 void GameTask::StartBirdView(int pointId) {
+    CoopPlayers::Leave();
     PlayerTask* player = PlayerManager::instance_->GetCharaTop();
     mCamera.SetMode(GameCamera::MODE_BIRD_VIEW);
     atn::Vector3 position = player->GetPosition();
@@ -4849,6 +4887,7 @@ void GameTask::StartAutoSave() {
     if (Config::instance_->mIsDemo == 0 && mIsDungeonFinished == 0 && mSaveWait == 0) {
         GameSaveWriteBuffer* buffer = mSaveBuffer.get();
         if (buffer != 0 && !mGameSaveBackground->IsProcessing()) {
+            CoopPlayers::Leave();
             buffer->GetGameSaveData()->Save();
             buffer->GetGameSaveDataHeader()->Create(*buffer->GetGameSaveData(), atn::GetCalenderTime());
             if (mIsUnsaved != 0) {
